@@ -1,11 +1,11 @@
 name: deploy
 
-# 自動では動かさない。Actions の画面から手で実行する。
-# push のたびに本番が入れ替わるのは、まだ望んでいないため。
-# 自動デプロイに切り替えるなら on: push: branches: [main] を足す（門と順序はこのまま）。
+# main に打つ版のタグ（vX.Y.Z。scripts/version.sh tag）でだけ動く。main への push では動かない。
+# 本番に出た版をタグで言えるように、出すたびに版を上げて、タグから出す（手で実行する口は無い。
+# 途中で落ちたら、タグを打ち直さず、その実行をやり直す）。
 #
 # 本番へ出す道はこれ1本で、順序はこう決めてある。
-#   1. main か・id が入っているか・写しを暗号化する公開鍵があるか（guard）——
+#   1. 版のタグが正しいか・id が入っているか・写しを暗号化する公開鍵があるか（guard）——
 #      どれかを満たさなければ何もせず止まる
 #   2. check.yml と同じ門（型・lint・テスト・写しの戻し・ビルド・fit・admin）
 #   3. 本番 D1 の写し（定義と中身の2本）と Time Travel の栞を、暗号化して artifact に残す
@@ -19,13 +19,14 @@ name: deploy
 # `d1 migrations apply` は当てた移行を D1 の d1_migrations に記録していて、未適用の
 # ものだけを当てる——何も無ければ何もしないので、毎回流して困ることは無い。
 on:
-  workflow_dispatch:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 # GITHUB_TOKEN に持たせるのは、リポジトリを読むことだけ（既定の書き込み権を渡さない）
 permissions:
   contents: read
 
-# 続けて2回押しても、移行と出す作業が並んで走らない。後から押したほうは待つ
+# 続けて2つ打っても、移行と出す作業が並んで走らない。後から打ったほうは待つ
 # （取り消さない——途中まで流した移行を止めると、どこまで当たったか追えなくなる）
 concurrency:
   group: deploy-production
@@ -39,19 +40,19 @@ jobs:
   guard:
     runs-on: ubuntu-latest
     steps:
-      # Actions の画面ではどのブランチからでも実行できる。本番に出すのは main だけ。
-      # ただしこの if は**実行したブランチの** deploy.yml に書いてあるので、そのブランチで
-      # 消せる——守りとしては数えない（分かりやすく止めるための1段）。守りは GitHub の
-      # 側にある: environment の production の Deployment branches を main だけにし、
+      # version.sh がタグの全部と main の履歴を見るので、浅い取り出しにしない
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # main にあるコミットか・番号が連番か・package.json の版と同じか。ただしこの確認は
+      # **タグを打ったコミットの** deploy.yml に書いてあるので、そのコミットで消せる——守りとしては
+      # 数えない（分かりやすく止めるための1段）。守りは GitHub の側にある: `v*` のタグを
+      # 作れるのを管理者だけにし、environment の production に `v*` のタグだけを許し、
       # 承認者を付け、CLOUDFLARE_API_TOKEN はその environment の secret にだけ置く
       # （README の「本番に出す」）
-      - name: main から実行しているか
-        if: github.ref != 'refs/heads/main'
-        run: |
-          echo "::error::本番へ出せるのは main だけです（いまは ${GITHUB_REF}）"
-          exit 1
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 版のタグが正しいか
+        run: ./scripts/version.sh verify "$GITHUB_REF_NAME"
 
       # TO_BE_CREATED のままでは、移行も deploy も API に拒まれる。そうなる前に、
       # 何を直せばいいかを言って止まる（check の dry-run は id を見ないので緑のまま）
@@ -70,7 +71,7 @@ jobs:
   deploy:
     needs: check
     runs-on: ubuntu-latest
-    # 承認者と「main だけ」は Settings → Environments → production で付ける（README）。
+    # 承認者と「版のタグだけ」は Settings → Environments → production で付ける（README）。
     # トークンはその environment の secret にだけ置く——リポジトリの secret に置くと、
     # environment を外した workflow（どのブランチにでも書ける）から承認なしで読める
     environment: production
