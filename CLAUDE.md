@@ -1,6 +1,6 @@
 # このリポジトリでの書き方
 
-実行・検査・デプロイは `README.md`、画面と遷移は `docs/`。ここは決まりと理由だけを書く。
+手順・画面・遷移は `docs/`。ここは決まりと理由だけを書く。
 
 ## 決まりごと
 
@@ -75,7 +75,7 @@ Story の `h2`、`/all` の Profile の `h3`）は `--fs-lg` で線を引かな�
 `src/ui/AdminForm.tsx`。
 
 **ルートは責務ごとのモジュールに分け、層の向きを守る**（公開は `src/routes/public/`、
-管理は `src/routes/admin/`。一覧は README の「どこに何があるか」）。
+管理は `src/routes/admin/`。一覧は docs/development.md の「どこに何があるか」）。
 - DB の層（`src/db/`）と規則（`src/blocks.ts`・`src/domain.ts`・`src/lib/`）は UI とルートを
   読まない。UI と DB が共有する型は `src/domain.ts`（`test/source.test.ts` の「層の向き」）
 - 公開ページと管理画面が同じ答えを要るものは `src/blocks.ts` に1本だけ置く（`blockShown`・
@@ -283,7 +283,7 @@ Projects・Profile・Contact・打ち込むブロックがそれぞれ1ページ
   だけ。見出しより前に子を足すなら全ページに足すか、錨の測り方と一緒に決め直す（`check:fit` が
   1px 以内を測る）
 - **レイアウトは `check:fit` が測る。** 設計サイズは3つ（正は `scripts/lib/viewports.mjs`）で、
-  **390 と 768 は指で測る**。測るものは README の「確かめる」
+  **390 と 768 は指で測る**。測るものは docs/development.md の「確かめる」
 
 ### 見出しと文書
 
@@ -466,11 +466,11 @@ URL を動かすなら前の URL は転送で残す（貼られたリンクを�
 **サイト全体の文言と連絡先** → 管理画面の「サイト設定」。初期値と検査は `src/site.ts`。
 
 **管理画面に入れるアカウントを替える** → `wrangler.toml` の `[vars]` と D1 の `user_identities` /
-`owner_claims` の行。コードは触らない（手順は README の「管理画面に入る」）。
+`owner_claims` の行。コードは触らない（手順は docs/admin.md）。
 
 **ロゴの素材の形や色を変える** → `src/ui/logo.ts`（読み込みの幕のロゴも同じ形から描く。素材に焼く色 `LOGO_COLORS` は `:root` の段と同じ値。
 `test/theme.test.ts` が突き合わせる）→ `node scripts/logo/export.mjs` で素材を書き直す → `npm test`。
-字の形（`src/ui/letters.ts`）を変えたら書体も組み直す（README の「見出しの書体を組み直す」）。
+字の形（`src/ui/letters.ts`）を変えたら書体も組み直す（docs/development.md の「見出しの書体を組み直す」）。
 
 ## 触るときの作法
 
@@ -481,7 +481,7 @@ URL を動かすなら前の URL は転送で残す（貼られたリンクを�
 - `npm run typecheck` `npm run lint` `npm test` を通してから push する。CSS・
   マークアップの高さを触ったら `npm run check:fit`、管理画面のフォームを触ったら
   `check:admin`、公開の補助を触ったら `check:site`（`npm test` は workerd の中なので版面を持たない）。**成功行を毎回読む**
-  （URL の数が README の表より減っていたら測れていない。読み方は README の「確かめる」）
+  （URL の数が docs/development.md の表より減っていたら測れていない）
 - `check:fit` は使い捨ての D1 に中身を入れて測る。数（名前の上限）は `src/blocks.ts` をそのまま読む
   （`scripts/lib/ts-import.mjs`。Node の型の読み飛ばしなので、`src/` に enum のような「型を落とす
   だけでは動かない」書き方を持ち込まない）
@@ -514,7 +514,7 @@ URL を動かすなら前の URL は転送で残す（貼られたリンクを�
   新しいコード」（流し忘れ）も起きる。先のリリースで読む側を合わせ（列を落とすなら先に読まなくする）、
   `test/deploy.test.ts` の「前の DB ＋ 今のコード」のように、移行の前後で同じ HTML になることを
   確かめる。前の形を外してよいのは、どの環境にも当たったあと
-- `0006`・`0007` の移行は旧認証列も同時に落とした。それより前の Worker へ戻すなら D1 も戻す（README）。
+- `0006`・`0007` の移行は旧認証列も同時に落とした。それより前の Worker へ戻すなら D1 も戻す。
 - **`seed.sql` はローカルの開発・検査専用で、中身を全部消す。** `db:seed:local` だけが
   流す。本番への seed 経路は作らず、内容は管理画面から登録する。作品の検査画像は
   `scripts/fixtures/media/` に置き、ローカルの KV にだけ投入する（public/ に含めない）。
@@ -522,7 +522,7 @@ URL を動かすなら前の URL は転送で残す（貼られたリンクを�
 ### 本番へ出す道
 
 - **本番へは main の版のタグ `vX.Y.Z` からだけ**（`scripts/version.sh`）。**頼まれずに打たない**
-- **移行は deploy がいつも流す**（`.github/workflows/deploy.yml`。順序は README の「出す」）。
+- **移行は deploy がいつも流す**（`.github/workflows/deploy.yml`。順序は docs/deploy.md の「出す」）。
   移行を流さないと 500 か、無い列の名前が字のまま出る（SQLite が文字列として読む）ので、選択肢に戻さない。門は
   `check.yml` を `workflow_call` で呼び、2か所に書き写さない
 - **本番の守りは GitHub の側に置く。** `v*` のタグを守り、environment `production` に

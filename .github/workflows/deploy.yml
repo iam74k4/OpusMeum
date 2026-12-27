@@ -50,7 +50,7 @@ jobs:
       # 数えない（分かりやすく止めるための1段）。守りは GitHub の側にある: `v*` のタグを
       # 作れるのを管理者だけにし、environment の production に `v*` のタグだけを許し、
       # 承認者を付け、CLOUDFLARE_API_TOKEN はその environment の secret にだけ置く
-      # （README の「本番に出す」）
+      # （docs/deploy.md の「本番に出す」）
       - name: 版のタグが正しいか
         run: ./scripts/version.sh verify "$GITHUB_REF_NAME"
 
@@ -71,7 +71,7 @@ jobs:
   deploy:
     needs: check
     runs-on: ubuntu-latest
-    # 承認者と「版のタグだけ」は Settings → Environments → production で付ける（README）。
+    # 承認者と「版のタグだけ」は Settings → Environments → production で付ける（docs/deploy.md）。
     # トークンはその environment の secret にだけ置く——リポジトリの secret に置くと、
     # environment を外した workflow（どのブランチにでも書ける）から承認なしで読める
     environment: production
@@ -95,14 +95,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::environment production の secret に CLOUDFLARE_API_TOKEN がありません（README の「本番に出す」）"
+            echo "::error::environment production の secret に CLOUDFLARE_API_TOKEN がありません（docs/deploy.md の「本番に出す」）"
             exit 1
           fi
 
       # 移行を当てる前の本番を、戻せる形で残す。
       # - 写しは定義（--no-data）と中身（--no-schema）の2本。空の D1 に定義 → 中身の順で
       #   流し、続き番号（sqlite_sequence）を置き直せば、その時点の中身が再現できる
-      #   （README の「戻す」）。1本の export は戻せない
+      #   （docs/deploy.md の「戻す」）。1本の export は戻せない
       #   ——表を作った順に書くので、子の表の行が親の表の CREATE より前に来る。戻せることは
       #   check の `npm run check:restore` が毎回確かめている
       # - 栞（bookmark）は Time Travel でこの時点へ戻すための印（Workers の有料プランで30日、
@@ -127,7 +127,7 @@ jobs:
       # このリポジトリは公開で、artifact は GitHub に入れる人なら誰でも落とせる。写しには
       # 下書き・削除した画像の控え（archive/）・メンバーの連絡先・ログインの紐づけが入るので、
       # age の公開鍵（.github/backup-recipients.txt）で暗号化した1つのファイルだけを置き、
-      # 平文の backup/ は置かない。開けるのは秘密鍵を持つ持ち主の手元だけ（README の「戻す」）。
+      # 平文の backup/ は置かない。開けるのは秘密鍵を持つ持ち主の手元だけ（docs/deploy.md の「戻す」）。
       # 秘密鍵は Actions に渡さない——ここで開く場面は無い
       - name: 写しを暗号化する
         run: |

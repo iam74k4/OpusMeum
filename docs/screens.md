@@ -3,7 +3,7 @@
 公開は6種類（トップのページの並び・全体・メンバー個別・作品1件・機械に読ませる2本・
 画像）で、ページの数は構成しだいに変わる。管理は資源の編集・設定・プレビュー。ルートの登録は
 `src/routes/public/routes.ts` と `src/routes/admin/index.ts`（描くのはその隣の資源ごとの
-モジュール。一覧は README の「構成」）。
+モジュール。一覧は docs/development.md の「構成」）。
 
 どの応答にも（公開・管理・404・500・リダイレクト）`src/index.tsx` のミドルウェアが
 CSP（`default-src 'self'; script-src 'none'; object-src 'none'; base-uri 'none';

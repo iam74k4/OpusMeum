@@ -101,7 +101,7 @@ const LoginPage = (props: {
       {props.error ? <p class="banner banner--error">{props.error}</p> : null}
       {props.providers.length === 0 ? (
         <p class="banner banner--error">
-          ログインの設定がまだありません（README の「管理画面に入る」）。
+          ログインの設定がまだありません（docs/admin.md の「管理画面に入る」）。
         </p>
       ) : null}
       {props.providers.map((provider) => (
@@ -137,7 +137,7 @@ const notConfigured = (c: Context<AppEnv>, provider: ProviderKey) =>
   c.html(
     <AuthProblem
       title={`${PROVIDER_LABEL[provider]} でのログインはまだ使えません`}
-      detail="クライアント ID とシークレットが設定されていません（README の「管理画面に入る」）。"
+      detail="クライアント ID とシークレットが設定されていません（docs/admin.md の「管理画面に入る」）。"
     />,
     503,
   )
@@ -172,7 +172,7 @@ authRoutes.get('/login', (c) =>
   1つの IP の速さを下げるだけ。IP の数によらず止められるのは、ボットを落とす WAF の
   カスタムルール（/admin/auth/ の下の start に Managed Challenge）か、手前に置く
   Cloudflare Access。どちらもコードの外の設定で、持ち主がダッシュボードで置かない限り
-  無い（README「管理画面に入る」）。
+  無い（docs/admin.md「管理画面に入る」）。
 
   それでも IP ごとに数えるのは、持ち主を締め出す道を作らないため。全体の上限（有効な
   state の行数など）にすると、叩く側がその数を埋め続けるだけで、別の場所から入ろうと

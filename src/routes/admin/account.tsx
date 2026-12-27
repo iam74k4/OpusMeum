@@ -16,7 +16,7 @@ export const accountRoutes = new Hono<AppEnv>()
   ログインに使えるアカウントの一覧と、「すべての端末からログアウト」。
 
   紐づけも外しもここからはしない。紐づくのは OWNER_… と一致するアカウントで
-  初めてログインしたときだけで、外すのは D1 の行を消す（README）。画面から
+  初めてログインしたときだけで、外すのは D1 の行を消す（docs/admin.md）。画面から
   外せると、セッションを盗んだ人が持ち主のアカウントを外して締め出せる。
 */
 accountRoutes.get('/account', async (c) => {

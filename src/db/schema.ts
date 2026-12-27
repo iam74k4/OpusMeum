@@ -498,7 +498,7 @@ export const userIdentities = sqliteTable(
   （提供元, 値）の組ごとに1行で、1つの組が owner を作れるのは1度きり。
 
   環境変数は「最初の紐づけ」のためのもの。これが無かったころは [vars] が残って
-  いるかぎり何度でも効いた——README のとおり user_identities の行を消して紐づけを
+  いるかぎり何度でも効いた——docs/admin.md のとおり user_identities の行を消して紐づけを
   外しても、同じアカウントの次のログインで owner に紐づき直り、同じ確認済みの
   アドレスを持つ別の Google アカウント（別の sub）も並んで入れた。いまは、使った組が
   ここに残るので、どちらも 403 になる。
@@ -508,7 +508,7 @@ export const userIdentities = sqliteTable(
   userForIdentity が「この組を取ったのが自分か」を同じ batch の中で確かめるために
   使う（取った往復だけが user_identities を書く）。
 
-  外したアカウントをまた使うときは、ここの行も消す（README「紐づけを外す」）。
+  外したアカウントをまた使うときは、ここの行も消す（docs/admin.md「紐づけを外す」）。
   環境変数を別の値に書き換えれば、新しい組として1度だけ効く。
 */
 export const ownerClaims = sqliteTable(

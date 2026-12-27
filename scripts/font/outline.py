@@ -15,7 +15,7 @@ path、字の箱）を JSON で標準入力に渡す。ここは輪郭にして�
 作った日時は書かない（同じ形から同じバイト列ができる——ファイルの名前が中身の版を持つ）。
 
 使い方: python3 scripts/font/outline.py <出力の woff2> < 骨組みの JSON
-要るもの: fonttools・skia-pathops・brotli（README の「見出しの書体を組み直す」）
+要るもの: fonttools・skia-pathops・brotli（docs/development.md の「見出しの書体を組み直す」）
 """
 
 import json
