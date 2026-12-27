@@ -525,9 +525,9 @@ URL を動かすなら前の URL は転送で残す（貼られたリンクを�
 - **移行は deploy がいつも流す**（`.github/workflows/deploy.yml`。順序は README の「出す」）。
   移行を流さないと 500 か、無い列の名前が字のまま出る（SQLite が文字列として読む）ので、選択肢に戻さない。門は
   `check.yml` を `workflow_call` で呼び、2か所に書き写さない
-- **本番の守りは GitHub の側に置く。** `v*` のタグを守り、environment `production` は
-  `v*` のタグだけに、Required reviewers を付け、`CLOUDFLARE_API_TOKEN` はその environment の secret に**だけ**
-  置く。deploy.yml の「版のタグが正しいか」は YAML にあって消せるので、守りに数えない
+- **本番の守りは GitHub の側に置く。** `v*` のタグを守り、environment `production` に
+  許すのをそれだけにし、承認者を付け、`CLOUDFLARE_API_TOKEN` はその secret に**だけ**
+  置く。deploy.yml の確認は YAML にあって消せるので、守りに数えない
 - workflow の中では、トークンは **wrangler を呼ぶ step の `env` にだけ**渡す（job の env に置くと
   `npm ci` の install スクリプトや action から読める）。`permissions: contents: read`。action は
   **commit の SHA で固定**し、行末にタグ名を残す（`test/deploy.test.ts` が形を見る）
