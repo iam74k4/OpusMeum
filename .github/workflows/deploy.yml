@@ -1,8 +1,8 @@
 name: deploy
 
-# main に打つ版のタグ（vX.Y.Z。scripts/version.sh tag）でだけ動く。main への push では動かない。
-# 本番に出た版をタグで言えるように、出すたびに版を上げて、タグから出す（手で実行する口は無い。
-# 途中で落ちたら、タグを打ち直さず、その実行をやり直す）。
+# develop から main へのプルリクエストをマージすると、auto-release.yml が版のタグ（vX.Y.Z）を打ち、
+# tag の入力を付けて main から始める。本番に出た版をタグで言えるように、出すたびに版を上げて、
+# タグの中身を出す（途中で落ちたら、タグを打ち直さず、その実行をやり直す）。
 #
 # 本番へ出す道はこれ1本で、順序はこう決めてある。
 #   1. 版のタグが正しいか・id が入っているか・写しを暗号化する公開鍵があるか（guard）——
@@ -19,14 +19,18 @@ name: deploy
 # `d1 migrations apply` は当てた移行を D1 の d1_migrations に記録していて、未適用の
 # ものだけを当てる——何も無ければ何もしないので、毎回流して困ることは無い。
 on:
-  push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 本番に出す版のタグ（vX.Y.Z）
+        required: true
+        type: string
 
 # GITHUB_TOKEN に持たせるのは、リポジトリを読むことだけ（既定の書き込み権を渡さない）
 permissions:
   contents: read
 
-# 続けて2つ打っても、移行と出す作業が並んで走らない。後から打ったほうは待つ
+# 続けて2つ出しても、移行と出す作業が並んで走らない。後から始めたほうは待つ
 # （取り消さない——途中まで流した移行を止めると、どこまで当たったか追えなくなる）
 concurrency:
   group: deploy-production
@@ -39,20 +43,22 @@ concurrency:
 jobs:
   guard:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # version.sh がタグの全部と main の履歴を見るので、浅い取り出しにしない
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag }}
           fetch-depth: 0
 
-      # main にあるコミットか・番号が連番か・package.json の版と同じか。ただしこの確認は
-      # **タグを打ったコミットの** deploy.yml に書いてあるので、そのコミットで消せる——守りとしては
-      # 数えない（分かりやすく止めるための1段）。守りは GitHub の側にある: `v*` のタグを
-      # 作れるのを管理者だけにし、environment の production に `v*` のタグだけを許し、
-      # 承認者を付け、CLOUDFLARE_API_TOKEN はその environment の secret にだけ置く
+      # main にあるコミットか・番号が連番か・package.json の版と同じか。動くのは main の
+      # deploy.yml で、本番の鍵を守るのは GitHub の側——environment の production に main だけを
+      # 許し、承認者を付け、CLOUDFLARE_API_TOKEN はその environment の secret にだけ置く
       # （docs/deploy.md の「本番に出す」）
       - name: 版のタグが正しいか
-        run: ./scripts/version.sh verify "$GITHUB_REF_NAME"
+        env:
+          TAG: ${{ inputs.tag }}
+        run: ./scripts/version.sh verify "$TAG"
 
       # TO_BE_CREATED のままでは、移行も deploy も API に拒まれる。そうなる前に、
       # 何を直せばいいかを言って止まる（check の dry-run は id を見ないので緑のまま）
@@ -67,11 +73,14 @@ jobs:
   check:
     needs: guard
     uses: ./.github/workflows/check.yml
+    with:
+      ref: ${{ inputs.tag }}
 
   deploy:
     needs: check
     runs-on: ubuntu-latest
-    # 承認者と「版のタグだけ」は Settings → Environments → production で付ける（docs/deploy.md）。
+    timeout-minutes: 30
+    # 承認者と「main だけ」は Settings → Environments → production で付ける（docs/deploy.md）。
     # トークンはその environment の secret にだけ置く——リポジトリの secret に置くと、
     # environment を外した workflow（どのブランチにでも書ける）から承認なしで読める
     environment: production
@@ -79,6 +88,8 @@ jobs:
     # npm ci（依存の install スクリプト）も action も読める
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

@@ -299,7 +299,7 @@ scripts/
 .github/dependabot.yml  依存の更新（月に1度、npm と action をそれぞれ1本の PR に）。脆弱性の修正はリポジトリの設定の Dependabot が出す
 .github/workflows/
   check.yml          PR ごとの門。deploy からも同じものを呼ぶ（workflow_call）
-  deploy.yml         本番へ出す道（main に打つ版のタグだけ・門 → 写し → 移行 → deploy）
+  deploy.yml         本番へ出す道（版のタグの中身だけ・門 → 写し → 移行 → deploy）
 drizzle/             生成されたマイグレーション（手で書かない）
 test/                workerd 上で動くテスト
 docs/                画面一覧と画面遷移図

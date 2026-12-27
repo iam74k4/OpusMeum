@@ -288,15 +288,20 @@ describe('本番へ出す道', () => {
   const deploy = uncommented(deployYml)
   const scripts = (JSON.parse(packageJson) as { scripts: Record<string, string> }).scripts
 
-  it('deploy は版のタグからだけ、check と同じ門を通ってから出る', () => {
-    // 動き出すのは vX.Y.Z のタグだけ。ブランチの push や手の実行からは出さない
+  it('deploy は版のタグの中身だけを、check と同じ門を通してから出す', () => {
+    // 始めるのは auto-release.yml（main へのマージ）で、版のタグを必ず渡す。push では動かない
     const on = deploy.slice(deploy.search(/^on:/m), deploy.search(/^permissions:/m))
-    expect(on).toContain("tags: ['v[0-9]+.[0-9]+.[0-9]+']")
-    expect(on).not.toMatch(/branches|workflow_dispatch|schedule|workflow_run/)
+    expect(on).toMatch(/workflow_dispatch:\s*\n\s*inputs:\s*\n\s*tag:/)
+    expect(on).toMatch(/required: true/)
+    expect(on).not.toMatch(/push|branches|schedule|workflow_run/)
+    // どの job も、タグの中身を取り出す。門（check.yml）にも同じタグを渡す
+    expect(deploy.match(/uses: actions\/checkout@/g)).toHaveLength(2)
+    expect(deploy.match(/ref: \$\{\{ inputs\.tag \}\}/g)).toHaveLength(3)
+    expect(uncommented(checkYml).match(/ref: \$\{\{ inputs\.ref \}\}/g)).toHaveLength(2)
     // main にあるか・連番か・package.json と同じ版かを、門より前（guard）に確かめる。
     // 浅い取り出しでは、タグと main の履歴が見えない
     const guard = deploy.slice(deploy.search(/^ {2}guard:/m), deploy.search(/^ {2}check:/m))
-    expect(guard).toContain('./scripts/version.sh verify "$GITHUB_REF_NAME"')
+    expect(guard).toContain('./scripts/version.sh verify "$TAG"')
     expect(guard).toMatch(/fetch-depth: 0/)
     expect(deploy).toMatch(/check:\s*\n\s*needs: guard/)
     expect(deploy).toContain('uses: ./.github/workflows/check.yml')

@@ -31,28 +31,19 @@ const environment = {
   reviewers: [{ type: 'User', id: 118629892 }],
   deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
 }
-// 版のタグ（v*）は付け替えも削除も誰にも許さず、作るのは管理者（RepositoryRole の 5）だけにする。
-// タグはどのブランチのコミットにも打てるので、production に v* を許す前に守っておく
-const versionTags = { ref_name: { include: ['refs/tags/v*'], exclude: [] } }
+// 版のタグ（v*）は付け替えも削除も誰にも許さない。作るのは制限しない（auto-release.yml が打てなくなる）
 const tagRulesets = [
   {
     name: '版のタグは動かさない',
     target: 'tag',
     enforcement: 'active',
-    conditions: versionTags,
+    conditions: { ref_name: { include: ['refs/tags/v*'], exclude: [] } },
     rules: [{ type: 'update' }, { type: 'deletion' }, { type: 'non_fast_forward' }],
     bypass_actors: [],
   },
-  {
-    name: '版のタグは管理者だけが打つ',
-    target: 'tag',
-    enforcement: 'active',
-    conditions: versionTags,
-    rules: [{ type: 'creation' }],
-    bypass_actors: [{ actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' }],
-  },
 ]
-const allowedTag = { name: 'v*', type: 'tag' }
+// タグはどのブランチのコミットにも打てるので、production には main だけを許す
+const allowedBranch = { name: 'main', type: 'branch' }
 const protection = {
   required_status_checks: { strict: true, contexts: ['check', 'fit'] },
   enforce_admins: true,
@@ -69,7 +60,7 @@ const protection = {
 if (!process.argv.includes('--apply')) {
   console.log(
     JSON.stringify(
-      { repository, tagRulesets, production: environment, allowedTag, main: protection },
+      { repository, tagRulesets, production: environment, allowedBranch, main: protection },
       null,
       2,
     ),
@@ -85,13 +76,14 @@ if (!process.argv.includes('--apply')) {
   const { branch_policies: policies } = await api(
     'environments/production/deployment-branch-policies',
   )
-  const isAllowed = (policy) => policy.name === allowedTag.name && policy.type === allowedTag.type
+  const isAllowed = (policy) =>
+    policy.name === allowedBranch.name && policy.type === allowedBranch.type
   if (policies.some((policy) => !isAllowed(policy)))
     throw new Error(
-      'production に v* のタグ以外の許可ルールがあります（前の設定の main など）。Settings → Environments → production で外してから、もう一度実行してください',
+      'production に main 以外の許可ルールがあります（前の設定の v* のタグなど）。Settings → Environments → production で外してから、もう一度実行してください',
     )
   if (!policies.length)
-    await api('environments/production/deployment-branch-policies', 'POST', allowedTag)
+    await api('environments/production/deployment-branch-policies', 'POST', allowedBranch)
   await api('branches/main/protection', 'PUT', protection)
   const saved = await api('environments/production')
   const branch = await api('branches/main/protection')
@@ -105,7 +97,7 @@ if (!process.argv.includes('--apply')) {
   )
     throw new Error('設定の読み戻しが一致しません')
   console.log(
-    '✓ 版のタグ: 付け替え / 削除を禁止・作成は管理者のみ。production: 本人の承認・版のタグのみ。main: PR・最新の check / fit・会話解決を必須化。強制 push / 削除を禁止',
+    '✓ 版のタグ: 付け替え / 削除を禁止。production: 本人の承認・main のみ。main: PR・最新の check / fit・会話解決を必須化。強制 push / 削除を禁止',
   )
   console.log(
     'CLOUDFLARE_API_TOKEN は production の Environment secrets に設定してください（このスクリプトでは読み書きしません）',
