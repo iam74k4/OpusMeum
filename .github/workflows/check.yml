@@ -9,12 +9,14 @@ on:
   # そのまま呼ぶ。門を2か所に書き写すと、片方だけ弱くなる（以前の deploy は型とテストしか
   # 通していなかった）
   workflow_call:
+    inputs:
+      ref:
+        type: string
 
 # 同じプルリクエストに続けて push したら、前の実行は捨てる。
-# deploy から呼ばれた実行は ref が版のタグなので、プルリクエストの実行とは別の組になり、
-# deploy の門が取り消されることは無い
+# deploy から呼ばれた実行は版のタグ（inputs.ref）で別の組にし、deploy の門が取り消されないようにする
 concurrency:
-  group: check-${{ github.event_name }}-${{ github.ref }}
+  group: check-${{ github.event_name }}-${{ inputs.ref || github.ref }}
   cancel-in-progress: true
 
 # 読むだけ。secret も使わない（本番のトークンは deploy.yml の environment の中にだけある）
@@ -26,8 +28,11 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -72,8 +77,11 @@ jobs:
   # 上の job より時間がかかるが、並んで走るので待ちは増えない。
   fit:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
