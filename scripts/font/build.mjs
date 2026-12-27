@@ -10,7 +10,7 @@
     _headers・Stylesheets の preload）を新しい名前に書き換え、前のファイルを消す
   - 全部の太さを組み終えてから書く——途中で落ちたときに、片方だけ新しい書体が残らないように
 
-  Python の fonttools・skia-pathops・brotli が要る（README の「見出しの書体を組み直す」）。
+  Python の fonttools・skia-pathops・brotli が要る（docs/development.md の「見出しの書体を組み直す」）。
   python3 以外を使うなら FONT_PYTHON で渡す。
 */
 

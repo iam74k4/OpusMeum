@@ -824,19 +824,19 @@ describe('パスワードのログインは無い', () => {
 /*
   SEC-N1。環境変数（OWNER_GITHUB_ID / OWNER_GOOGLE_EMAIL）で owner に紐づけるのは、
   その値ごとに1度きり（使った記録は owner_claims）。以前は [vars] が残っているかぎり
-  ずっと効き、README のとおり紐づけを外しても次のログインで紐づき直り、同じ確認済みの
+  ずっと効き、docs/admin.md のとおり紐づけを外しても次のログインで紐づき直り、同じ確認済みの
   アドレスを持つ別の Google アカウント（別の sub）も並んで入れた。
 */
 describe('環境変数で紐づけるのは値ごとに1度きり', () => {
   const claims = () => db().select().from(schema.ownerClaims)
 
-  it('README のとおり紐づけを外すと、同じアカウントでもう一度入っても紐づき直らない', async () => {
+  it('docs/admin.md のとおり紐づけを外すと、同じアカウントでもう一度入っても紐づき直らない', async () => {
     expect((await signInWith('github', github().handlers)).status).toBe(303)
     expect(await claims()).toEqual([
       expect.objectContaining({ provider: 'github', value: '1001', subject: '1001' }),
     ])
 
-    // README「紐づけを外す」: user_identities の行とセッションを消す
+    // docs/admin.md「紐づけを外す」: user_identities の行とセッションを消す
     await env.DB.prepare("DELETE FROM user_identities WHERE provider = 'github'").run()
     await env.DB.prepare('DELETE FROM sessions').run()
     vi.restoreAllMocks()
@@ -845,7 +845,7 @@ describe('環境変数で紐づけるのは値ごとに1度きり', () => {
     expect(sessionCookie(again)).toBeUndefined()
     expect(await identities()).toHaveLength(0)
 
-    // また使うときは記録の行も消す（README）
+    // また使うときは記録の行も消す（docs/admin.md）
     await env.DB.prepare("DELETE FROM owner_claims WHERE provider = 'github'").run()
     vi.restoreAllMocks()
     expect((await signInWith('github', github().handlers)).status).toBe(303)

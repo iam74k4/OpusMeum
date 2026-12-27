@@ -27,7 +27,7 @@ if (lines.some((line) => line.startsWith('AGE-SECRET-KEY-'))) {
     [
       '.github/backup-recipients.txt に秘密鍵（AGE-SECRET-KEY-1…）が書かれています。',
       'コミットした秘密鍵は履歴に残るので、その鍵は捨てて作り直してください。',
-      'ここに書くのは age-keygen -y が出す公開鍵（age1…）だけです（README の「本番に出す」）。',
+      'ここに書くのは age-keygen -y が出す公開鍵（age1…）だけです（docs/deploy.md の「本番に出す」）。',
     ].join('\n'),
   )
   process.exit(1)
@@ -43,7 +43,7 @@ if (lines.length === 0 || wrong.length > 0) {
       '鍵を作り、公開鍵（age1…）を1行に1本書いてコミットしてください:',
       '  age-keygen -o opusmeum-backup.key   # 秘密鍵。パスワードマネージャーへ移す',
       '  age-keygen -y opusmeum-backup.key   # 公開鍵',
-      '（README の「本番に出す」）',
+      '（docs/deploy.md の「本番に出す」）',
     ].join('\n'),
   )
   process.exit(1)

@@ -48,7 +48,7 @@ jobs:
 
       # deploy が残す D1 の写し（定義と中身の2本）が、空の D1 に戻せるか。使い捨ての
       # D1 に seed と上限ちょうどの fixture を入れ、deploy と同じ形で export して、
-      # README の「戻す」の順で流し、全部の表の全部の行を突き合わせる。
+      # docs/deploy.md の「戻す」の順で流し、全部の表の全部の行を突き合わせる。
       # 1本の export は戻せなかった（子の表の行が親の CREATE より前に来る）
       - name: 写しから戻せるか
         run: npm run check:restore

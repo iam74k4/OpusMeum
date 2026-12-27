@@ -8,7 +8,7 @@
   前に来て、空の D1 に流すと `no such table: main.items` で止まる（頭の
   `PRAGMA defer_foreign_keys=TRUE` は、親の表そのものが無いときは救えない）。
   いまは定義（--no-data）と中身（--no-schema）の2本に分けて取り、定義 → 中身の順に
-  流して、最後に続き番号（sqlite_sequence）を写しの行で置き直す（README の「戻す」）。
+  流して、最後に続き番号（sqlite_sequence）を写しの行で置き直す（docs/deploy.md の「戻す」）。
   ここではその手順をそのまま、手元の使い捨ての D1 で通す。
 
   1. 使い捨ての置き場に移行を流し、seed と check:fit の上限ちょうどの fixture と、
@@ -123,9 +123,9 @@ try {
   await run(['d1', 'export', 'opusmeum', '--local', '--no-data', `--output=${schema}`], source)
   await run(['d1', 'export', 'opusmeum', '--local', '--no-schema', `--output=${rows}`], source)
 
-  // 3. 空の D1 に、定義 → 中身 → 続き番号の順で（README の「戻す」と同じ順）。
+  // 3. 空の D1 に、定義 → 中身 → 続き番号の順で（docs/deploy.md の「戻す」と同じ順）。
   //    中身の行を入れると SQLite が sqlite_sequence に自分で行を作り、写しの末尾の
-  //    sqlite_sequence の行がそこへもう1行ずつ重なる（一意の制約が無い）。README の
+  //    sqlite_sequence の行がそこへもう1行ずつ重なる（一意の制約が無い）。docs/deploy.md の
   //    grep と同じ行を抜き、DELETE のあとに流し直す
   const sequence = join(source, 'sequence.sql')
   const sequenceRows = (await readFile(rows, 'utf8'))

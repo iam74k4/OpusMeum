@@ -175,7 +175,7 @@ export function ownerValue(env: OwnerEnv, identity: Identity): string | null {
   2. 無ければ、環境変数の値に当たり（ownerValue）、しかもその値をまだ使って
      いない（owner_claims に行が無い）ときだけ owner に紐づける。
      環境変数は「最初の紐づけ」のためのもので、ずっと効く鍵ではない。
-     値を使った記録が残るので、README のとおり紐づけを外す（user_identities の
+     値を使った記録が残るので、docs/admin.md のとおり紐づけを外す（user_identities の
      行を消す）と、同じアカウントでもう一度入っても紐づき直らない。同じ確認済みの
      アドレスを持つ別の Google アカウント（別の sub）も入れない
   3. どれにも当たらなければ null（呼ぶ側が 403 にする）
