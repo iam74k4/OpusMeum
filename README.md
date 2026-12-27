@@ -408,12 +408,26 @@ Worker を出して `/admin` にログインしたら、サイト設定・プロ
 
 ### 出す
 
-ふだんは Actions の **deploy** ワークフロー（手動実行）から出す。やることは決まっていて、
-選ぶものは無い。
+`main` に版のタグを打つと、**deploy** ワークフローが動く。
 
-1. main から実行しているか、`wrangler.toml` の id が入っているか、写しを暗号化する公開鍵
-   （`.github/backup-recipients.txt`）があるかを見る（違えば止まる。ただし main だけを
-   通す守りは、下の environment の設定のほう）
+```bash
+scripts/version.sh check   # 何を打つかを見る。何も変えない
+scripts/version.sh tag     # main の先頭に vX.Y.Z を打って push する
+```
+
+版の決まりは全リポジトリで同じで、`scripts/version.sh`（どこでも同じ中身）が守る。
+このリポジトリの設定は `scripts/version.conf`。
+
+- 版は `X.Y.Z`（`package.json`）。本番に出すたびに上げる。出したら、次のプルリクエストで
+  `npm version minor --no-git-tag-version` のように次の版へ上げておく
+- タグは版と同じ番号で1回だけ。連番で、打ち直しも付け替えもしない。途中で落ちたら、
+  Actions の画面からその実行をやり直す。中身を直すなら、版を1つ上げて新しいタグで出す
+
+ワークフローがやることは決まっていて、選ぶものは無い。
+
+1. 版のタグが正しいか（`main` にあるか・連番か・`package.json` と同じか）、`wrangler.toml` の
+   id が入っているか、写しを暗号化する公開鍵（`.github/backup-recipients.txt`）があるかを見る
+   （違えば止まる。ただし守りは、下のタグと environment の設定のほう）
 2. check と同じ門を通す（型・lint・テスト・`check:restore`・`check:media-restore`・ビルド・
    `check:fit`・`check:admin`。`check.yml` をそのまま呼ぶ）
 3. 本番 D1 の写し（`wrangler d1 export` の定義 `schema-<sha>.sql` と中身
@@ -433,15 +447,18 @@ Worker を出して `/admin` にログインしたら、サイト設定・プロ
 
 使う前に、リポジトリの設定を用意する。**どれも必須で、最初に deploy を実行するより前に**
 済ませる（environment が無いまま実行すると、GitHub は保護の無い `production` を自動で作る。
-承認も「main だけ」も、YAML ではなくこの設定が守っている）。
+承認も「版のタグだけ」も、YAML ではなくこの設定が守っている）。
 
-1. Settings → Environments → New environment で `production` を作る
-2. Deployment protection rules で **Required reviewers** に自分を付ける。deploy の最後の
-   job はこの environment で動くので、承認するまで本番に触れない
-3. **Deployment branches and tags** を「Selected branches and tags」にし、`main` だけを
-   足す。承認と同じく GitHub の側で効く——deploy.yml の「main から実行しているか」は、
-   実行したブランチ自身の YAML に書いてあるので、そのブランチで消せる（分かりやすく
-   止めるための1段で、守りではない）
+1. Settings → Rules → Rulesets で `v*` のタグを守る。付け替えと削除は誰にも許さず（bypass は空）、
+   作成は Repository admin だけにする。タグはどのブランチのコミットにも打てるので、これが無いと
+   main に入っていない YAML を本番の environment で動かせる。**3 より先に済ませる**
+2. Settings → Environments → New environment で `production` を作り、Deployment protection rules で
+   **Required reviewers** に自分を付ける。deploy の最後の job はこの environment で動くので、
+   承認するまで本番に触れない
+3. **Deployment branches and tags** を「Selected branches and tags」にし、**タグの `v*`** だけを
+   足す（前に足した `main` は、先に外す）。deploy.yml の「版のタグが正しいか」は、タグを打った
+   コミットの YAML に書いてあるので、そのコミットで消せる（分かりやすく止めるための1段で、
+   守りではない）
 4. `CLOUDFLARE_API_TOKEN`（対象アカウントの D1・Workers Scripts・Workers KV Storage の編集と、デプロイに必要な設定権限を持つトークン）を、この
    environment の **Environment secrets にだけ**置く。**リポジトリの secret
    （Settings → Secrets and variables → Actions → Repository secrets）には置かない**——
@@ -459,9 +476,9 @@ deploy.yml の中でも、トークンは wrangler を呼ぶ step にだけ渡�
 action は commit の SHA で固定してある（上げるときは `git ls-remote --tags
 https://github.com/actions/<名前>` で引き直し、行末のタグ名も直す）。
 
-続けて2回押しても並んでは走らない（2本目は1本目が終わるまで待つ）。
+続けて2つ打っても並んでは走らない（2本目は1本目が終わるまで待つ）。
 
-手元から出すなら `npm run db:migrate && npm run deploy`（どちらも先に id の番兵を通る）。
+手元から出すなら、版のタグを打ったコミットか（`scripts/version.sh at-tag`）を確かめてから `npm run db:migrate && npm run deploy`（どちらも先に id の番兵を通る）。
 門は通らないので、先に `npm run typecheck` `npm run lint` `npm test`
 `npm run check:restore` `npm run check:media-restore` `npm run check:fit` `npm run check:admin`
 を自分で通すこと。
@@ -849,8 +866,8 @@ scripts/
 .github/backup-recipients.txt  deploy の写しを暗号化する age の公開鍵（秘密鍵は置かない）
 .github/dependabot.yml  依存の更新（月に1度、npm と action をそれぞれ1本の PR に）。脆弱性の修正はリポジトリの設定の Dependabot が出す
 .github/workflows/
-  check.yml          push と PR ごとの門。deploy からも同じものを呼ぶ（workflow_call）
-  deploy.yml         本番へ出す道（main だけ・門 → 写し → 移行 → deploy）
+  check.yml          PR ごとの門。deploy からも同じものを呼ぶ（workflow_call）
+  deploy.yml         本番へ出す道（main に打つ版のタグだけ・門 → 写し → 移行 → deploy）
 drizzle/             生成されたマイグレーション（手で書かない）
 test/                workerd 上で動くテスト
 docs/                画面一覧と画面遷移図

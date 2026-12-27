@@ -1,18 +1,18 @@
 name: check
 
+# プルリクエストで1回だけ走らせる。push でも走らせると、同じ中身を2回（マージの後も入れて3回）
+# 確かめることになる
 on:
-  push:
-    branches: ['**']
   pull_request:
+  workflow_dispatch:
   # deploy.yml が本番へ出す前に、これと同じ門（型・lint・テスト・写しの戻し・ビルド・fit・admin）を
   # そのまま呼ぶ。門を2か所に書き写すと、片方だけ弱くなる（以前の deploy は型とテストしか
   # 通していなかった）
   workflow_call:
 
-# 同じブランチに続けて push したら、前の実行は捨てる。
-# 名前に event_name を入れるのは、deploy から呼ばれた実行（workflow_dispatch）を
-# 同じ main への push の実行と同じ組にしないため——組が同じだと、push が deploy の
-# 門を取り消してしまう
+# 同じプルリクエストに続けて push したら、前の実行は捨てる。
+# deploy から呼ばれた実行は ref が版のタグなので、プルリクエストの実行とは別の組になり、
+# deploy の門が取り消されることは無い
 concurrency:
   group: check-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true

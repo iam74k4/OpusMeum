@@ -288,8 +288,17 @@ describe('本番へ出す道', () => {
   const deploy = uncommented(deployYml)
   const scripts = (JSON.parse(packageJson) as { scripts: Record<string, string> }).scripts
 
-  it('deploy は main からだけ、check と同じ門を通ってから出る', () => {
-    expect(deploy).toMatch(/if: github\.ref != 'refs\/heads\/main'/)
+  it('deploy は版のタグからだけ、check と同じ門を通ってから出る', () => {
+    // 動き出すのは vX.Y.Z のタグだけ。ブランチの push や手の実行からは出さない
+    const on = deploy.slice(deploy.search(/^on:/m), deploy.search(/^permissions:/m))
+    expect(on).toContain("tags: ['v[0-9]+.[0-9]+.[0-9]+']")
+    expect(on).not.toMatch(/branches|workflow_dispatch|schedule|workflow_run/)
+    // main にあるか・連番か・package.json と同じ版かを、門より前（guard）に確かめる。
+    // 浅い取り出しでは、タグと main の履歴が見えない
+    const guard = deploy.slice(deploy.search(/^ {2}guard:/m), deploy.search(/^ {2}check:/m))
+    expect(guard).toContain('./scripts/version.sh verify "$GITHUB_REF_NAME"')
+    expect(guard).toMatch(/fetch-depth: 0/)
+    expect(deploy).toMatch(/check:\s*\n\s*needs: guard/)
     expect(deploy).toContain('uses: ./.github/workflows/check.yml')
     expect(deploy).toMatch(/deploy:\s*\n\s*needs: check/)
     expect(uncommented(checkYml)).toMatch(/^\s*workflow_call:/m)
