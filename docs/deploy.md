@@ -101,7 +101,8 @@ Worker を出して `/admin` にログインしたら、サイト設定・プロ
    そこに置くと、environment を外した workflow をどのブランチにでも書けば、承認も
    ブランチの制限も通らずに読める。前にリポジトリの secret に置いていたなら、
    environment の側に置き直してからリポジトリの側を消す
-5. Settings → Branches で `main` を保護する。PR、最新の `check` / `fit` 成功、会話の解決を必須にし、管理者にも適用。強制 push と削除は禁止。1人運用のためレビュー人数は0（本番の承認は production 側）。
+5. Settings → Branches で `main` を保護する。PR、`check` / `fit` / `version` の成功、会話の解決を必須にし（「最新の `main` を取り込んでいること」は付けない。
+   `develop` → `main` のマージが2回目から止まる）、管理者にも適用。強制 push と削除は禁止。1人運用のためレビュー人数は0（本番の承認は production 側）。
 
 設定内容は `node scripts/setup-production.mjs` で表示し、`--apply` で適用できる。
 GitHub 連携に Administration / Environments の書き込み権限が必要。403 の場合は設定できていない。

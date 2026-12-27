@@ -45,7 +45,9 @@ const tagRulesets = [
 // タグはどのブランチのコミットにも打てるので、production には main だけを許す
 const allowedBranch = { name: 'main', type: 'branch' }
 const protection = {
-  required_status_checks: { strict: true, contexts: ['check', 'fit'] },
+  // strict（最新の main を取り込んでいること）は付けない。develop → main のマージコミットは develop に無いので、
+  // 付けると次のリリースから毎回止まる
+  required_status_checks: { strict: false, contexts: ['check', 'fit', 'version'] },
   enforce_admins: true,
   required_pull_request_reviews: {
     dismiss_stale_reviews: true,
@@ -97,7 +99,7 @@ if (!process.argv.includes('--apply')) {
   )
     throw new Error('設定の読み戻しが一致しません')
   console.log(
-    '✓ 版のタグ: 付け替え / 削除を禁止。production: 本人の承認・main のみ。main: PR・最新の check / fit・会話解決を必須化。強制 push / 削除を禁止',
+    '✓ 版のタグ: 付け替え / 削除を禁止。production: 本人の承認・main のみ。main: PR・check / fit / version・会話解決を必須化。強制 push / 削除を禁止',
   )
   console.log(
     'CLOUDFLARE_API_TOKEN は production の Environment secrets に設定してください（このスクリプトでは読み書きしません）',
