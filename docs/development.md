@@ -196,7 +196,7 @@ src/
     auth.ts          セッション（D1 にはハッシュで置く）と、通してよいアカウントの判定
     oauth.ts         GitHub / Google との約束（認可 URL・トークンの交換・id_token の検査）
     format.ts        テキストの解釈とフォーム値の受け取り（と、配列を束に分ける chunk）
-    figure.ts        紹介文の段落のうち、図で見せるもの（マス目・作品の並び）の見分け
+    figure.ts        紹介文の段落のうち、図で見せるもの（マス目・作品の並び・小見出しに載せる絵）の見分けと検査
     page-cache.ts    公開ページの写し（Cache API）と、その版（KV の site:version）の上げ方
     sequence.ts      サイトのページの並びから目次と印を組む（tableOfContents。重なりは例外）
     image.ts         受け取る画像の種類（IMAGE_FORMATS。中身の先頭のバイトで決める）
@@ -244,6 +244,7 @@ src/
     form-behavior.ts 編集画面の部品の切り替え・字数・一覧をさがす欄（admin-behavior.ts の1本に入る）
     components.tsx   画面を組む部品。main の直接の子は Screen / Hero だけが作る
                      外枠はどれも HtmlDocument で <html> を開く（DOCTYPE を出す）
+    pictures.tsx     個人ページの About の小見出しに載せる絵（ロゴ・マス目・輪・問答・発表・アプリ）
     icons.tsx        インライン SVG（ロゴの Wordmark。上の帯・ログイン・読み込みの幕が同じ1つを描く）
     letters.ts       字の形の正（ロゴの OPUSMEUM と英大文字の書体 OpusMeum Display の同じ1組。JSX を持たない）
     logo.ts          ロゴの字の並び・印・共有カードと素材に焼く色の正（印は額と落款の絵。JSX を持たない）

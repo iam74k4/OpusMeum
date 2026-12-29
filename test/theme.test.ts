@@ -1588,6 +1588,13 @@ describe('文字の段', () => {
     )
   })
 
+  it('About の図の字は和文の最小から。塗ったマスは強制色でも塗りを残す', () => {
+    // 図の字を SVG に入れると、絵と一緒に縮んで電話の2列で 11px を割った（src/ui/pictures.tsx）
+    expect(bodyOf(sheet, '.picture {')).toContain('font-size: var(--fs-meta)')
+    const forced = blockAt(sheet, '@media (forced-colors: active) {')
+    expect(bodyOf(forced, '.picture__grid > .on {')).toContain('background: CanvasText')
+  })
+
   it('等幅の書体を持たない。英大文字の見出しと札はロゴと同じ字（--font-caps）', () => {
     /*
       前は英字の札（技術の小見出し・見出しの件数・404 の番号・ADMIN）が等幅で、節の見出し

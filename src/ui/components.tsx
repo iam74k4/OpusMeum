@@ -22,7 +22,7 @@ import {
   type StoryPart,
   totalOf,
 } from '../domain'
-import { type Amount, figureOf } from '../lib/figure'
+import { type Amount, figureOf, pictureOf } from '../lib/figure'
 import {
   type CareerDetail,
   type CareerGroup,
@@ -71,6 +71,7 @@ import {
   XIcon,
 } from './icons'
 import { iconSvg } from './logo'
+import { PictureFrame } from './pictures'
 
 /*
   画面はこの部品だけで組む。新しい見た目が要るときは、まずここに足してから使う。
@@ -1429,7 +1430,9 @@ export const shownPairs = (pairs: Pair[]) => pairs.some((pair) => pair.title)
   個人ページの About（全体ページの Profile の About も同じ）。紹介の段落（小見出しの無い頭の
   塊）→ 小見出しの塊（Work / Personal …）の順に積み、小見出しの塊は
   並べる幅があれば横に並べる（経歴の Experience / Education と同じ決め方。.story-parts--columns）。
-  作品の Story は同じ StoryParts を縦のまま使う（上から順に読む話なので並べない）
+  作品の Story は同じ StoryParts を縦のまま使う（上から順に読む話なので並べない）。
+
+  絵の載る塊（src/lib/figure.ts の pictureOf）が1つでもあれば、小見出しの塊は PictureParts で並べる
 */
 export const AboutParts = ({
   parts,
@@ -1447,10 +1450,46 @@ export const AboutParts = ({
   return (
     <div class="about">
       {lead.length ? <StoryParts parts={lead} level={level} works={linked} /> : null}
-      {headed.length ? <StoryParts parts={headed} level={level} works={linked} columns /> : null}
+      {headed.some(pictureOf) ? (
+        <PictureParts parts={headed} level={level} works={linked} />
+      ) : headed.length ? (
+        <StoryParts parts={headed} level={level} works={linked} columns />
+      ) : null}
     </div>
   )
 }
+
+/*
+  絵を上に載せた塊の並び（絵 → 小見出し → 文）。絵と小見出しだけを追っても何をしてきた人かが
+  分かるように、1画面に2〜3列で並べる（.picture-parts）。小見出しは Work / Personal の札
+  （.side-head）ではなく内容を言う字なので、大きく太い
+*/
+const PictureParts = ({
+  parts,
+  level,
+  works,
+}: {
+  parts: StoryPart[]
+  level: 3 | 4
+  works: IconItem[]
+}) => (
+  <div class="picture-parts">
+    {parts.map((part) => {
+      const picture = pictureOf(part)
+      const Heading = level === 3 ? 'h3' : 'h4'
+      return (
+        <div key={part.heading}>
+          {picture ? <PictureFrame picture={picture} /> : null}
+          <Heading class="picture-parts__title">{part.heading}</Heading>
+          <AboutNote
+            paragraphs={picture ? part.paragraphs.slice(1) : part.paragraphs}
+            works={works}
+          />
+        </div>
+      )
+    })}
+  </div>
+)
 
 /*
   紹介文の段落の並び。図になる段落（src/lib/figure.ts）だけを、文の並びの中で図に替える。
@@ -1462,6 +1501,8 @@ const AboutNote = ({ paragraphs, works }: { paragraphs: string[]; works: IconIte
     {paragraphs.map((text) => {
       const figure = figureOf(text)
       if (figure?.kind === 'amounts') return <Amounts key={text} rows={figure.rows} />
+      // 絵は塊の頭だけ（PictureParts が載せる）。ほかの所に置いた行は、保存で弾く前の行なので描かない
+      if (figure?.kind === 'picture') return null
       if (figure && works.length) return <Works key={text} items={works} />
       return <ProseBlocks key={text} blocks={prose(text)} />
     })}

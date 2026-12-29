@@ -127,7 +127,7 @@ JSON-LD はデータ。プレビューは実行script無し。動かない手は
 画像は説明・番号・原寸リンク付き。アイコン（`icon_url`）は題の左。その下に「Story」（`ItemStory`。`id="story"`・`h2`）。
 **本文は個人開発も業務も同じテンプレート**（`STORY_SECTIONS`）。開く式は `src/blocks.ts` の
 `itemStory` 1本（ページ・全体ページ・転送が読む）。本文の無い作品は小節を出さない。
-- 作品同士をめくる手は置かない（前の `…/<slug>/story` は下の「前の URL は殺さない」）
+- 作品同士をめくる手は置かない
 - 「← Projects」（`BackLink`）は一覧のその作品の行（`/projects#item-<slug>`。行の id は
   `src/ui/components.tsx` の `itemCardId`）へ。Projects を置いていなければ出さない
 - `/all` では Projects の節の行の下に小節で並べる（`ItemStories`）。行の中に入れない
@@ -215,6 +215,9 @@ admin.css が `navigation: none` で打ち消し、動きを減らす設定で�
 
 **飾りの形を持たない。** 字と罫線だけで組む。経歴の行はどれも同じ形で、いまの行にも印を付けない（`test/theme.test.ts` の
 「天体の飾りを持たない」）。印（`src/ui/icons.tsx`）も直線と正円だけで、線の端は直角・角は尖らせる。
+
+**例外は About の小見出しに載せる図だけ**（`src/ui/pictures.tsx`。持ち主の指定）。図の字は
+SVG に入れない（縮む）。
 
 ### 一覧と画面の組み方
 
@@ -311,7 +314,7 @@ Projects・Profile・Contact・打ち込むブロックがそれぞれ1ページ
 **足元は著作権表示とサイトの行き先だけ**（「© 年 OpusMeum」と、GitHub → Instagram → X → Discord → Mail の
 順の行き先。アイコンだけで、名前は読み上げに渡す。`src/ui/components.tsx` の `SiteSocials`）。
 名前・職種・一言と `/all` への1本は置かない（`/all` は sitemap と全体プレビューから）。
-Instagram・X・Discord は空なら出さない（Discord は URL が無ければ Contact へ）。誰のサイトかは入口の札と Profile が言う。入口の大見出しは職種で、その人の一文（`members.headline`）は入口に出さない。
+Instagram・X・Discord は空なら出さない（Discord は URL が無ければ Contact へ）。誰のサイトかは入口の札と Profile が言う。入口の大見出しは職種。
 顔は名札（個人ページの頭と、左の柱。`Nameplate`）にだけ。
 **行き先の違う同じ名前の札を並べない**——2人以上のサイトの個人ページでは、その人の札（`OwnSocials`）が読み上げの名前でその人を名乗る（`aria-label="青木 春香の GitHub"`。見た目の字を
 含める、WCAG 2.5.3）。足元のほうは外さない。

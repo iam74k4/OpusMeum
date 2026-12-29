@@ -239,6 +239,30 @@ function bio(shape) {
 }
 
 /*
+  絵を上に載せた塊の紹介文（src/lib/figure.ts の pictureOf）。絵の種類を1つずつと、絵の無い塊を
+  1つ。小見出しは上限の 24 字、図の中の字は折り返す長さ
+*/
+function picturedBio() {
+  const pictures = [
+    '図 | ロゴ | C# | .NET',
+    `${words(10, 1)} | 40 | 人日\n実績 | 4 | 人日`,
+    `図 | 輪 | テスト | エビデンス | ${words(12, 2)} | 再テスト`,
+    `図 | 問答 | ドキュメント | ${words(12, 3)} | 回答`,
+    `図 | 発表 | ${words(30, 4)}`,
+    '図 | アプリ',
+    '',
+  ]
+  return [
+    text(120, 1),
+    ...pictures.flatMap((picture, i) => [
+      `${words(24, i)}:`,
+      ...(picture ? [picture] : []),
+      text(40 + i * 15, i + 2),
+    ]),
+  ].join('\n\n')
+}
+
+/*
   Contact の受付状況と相談の流れ。状態は文のいちばん長い「着手は先」、ほかの3行は上限ちょうど
   （src/site.ts の SITE_SETTING_LIMITS）、相談の流れは5組（4列の画面で2段に折り返す）
 */
@@ -287,7 +311,10 @@ function memberRows() {
   })
   return [
     // 長い職種。名札と Team のカードで氏名の下に出る
-    heavy(1, 'aoki', '青木 春香', 'シニアソフトウェアエンジニア / テックリード', 'even'),
+    {
+      ...heavy(1, 'aoki', '青木 春香', 'シニアソフトウェアエンジニア / テックリード', 'even'),
+      bio: picturedBio(),
+    },
     heavy(2, 'ishida', '石田 湊', 'Senior Software Engineer / Tech Lead', 'lump'),
     light(3, 'ueno', '上野 真央', 'Designer', true),
     light(4, 'eguchi', '江口 大和', 'プロダクトマネージャー', false),

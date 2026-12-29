@@ -2647,6 +2647,43 @@ describe('個人ページは1ページ', () => {
     expect(whole).not.toContain('class="works"')
   })
 
+  it('小見出しのすぐ下の「図 | …」は、小見出しの上に載る絵になる', async () => {
+    await seedMember({
+      bio: [
+        '紹介の文です。',
+        '自動化:',
+        '図 | 輪 | テスト | エビデンス | 修正 | 再テスト',
+        '自動化の文です。',
+        'アプリ:',
+        '図 | アプリ',
+        'アプリの文です。',
+        '図の無い話:',
+        '図の無い文です。',
+      ].join('\n\n'),
+    })
+
+    // 全体ページの Profile でも同じ絵を出す（小見出しの段だけが変わる）
+    for (const [path, level] of [
+      ['/members/okazaki', 'h3'],
+      ['/all', 'h4'],
+    ] as const) {
+      const html = await okText(path)
+      const parts = html.split('<div class="picture-parts">')[1] ?? ''
+      // 絵 → 小見出し → 文。図の行は字のまま出さない
+      expect(parts, path).toMatch(
+        new RegExp(
+          `^<div><div class="picture" role="img" aria-label="テスト、エビデンス、修正、再テストの繰り返し">.*?</div></div><${level} class="picture-parts__title">自動化</${level}><div class="bio"><p>自動化の文です。</p>`,
+        ),
+      )
+      expect(parts, path).toContain('aria-label="Mac と iPhone のアプリの画面"')
+      expect(html, path).not.toContain('図 |')
+      // 図の行の無い塊は、小見出しと文だけが並ぶ
+      expect(parts, path).toContain(
+        `<div><${level} class="picture-parts__title">図の無い話</${level}><div class="bio"><p>図の無い文です。</p>`,
+      )
+    }
+  })
+
   it('並べる作品が無ければ、[Projects] の段落はリンクのまま', async () => {
     await seedMember({ bio: '紹介です。\n\n[Projects](/projects)' })
     const main = mainOf(await okText('/members/okazaki'))
