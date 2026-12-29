@@ -49,6 +49,12 @@ describe('pictureOf', () => {
       kind: 'flow',
       steps: ['設計', 'コーディング', 'テスト'],
     })
+    // 4つ目は、最後の工程から1つ前へ戻る線の字
+    expect(of('図 | 流れ | 設計 | コーディング | 自動テスト | NG')).toEqual({
+      kind: 'flow',
+      steps: ['設計', 'コーディング', '自動テスト'],
+      back: 'NG',
+    })
     expect(of('図 | 問答 | ドキュメント | 問い合わせ | 回答')).toEqual({
       kind: 'answer',
       source: 'ドキュメント',
@@ -56,10 +62,15 @@ describe('pictureOf', () => {
       answer: '回答',
     })
     expect(of('図 | 発表 | AI 活用事例')).toEqual({ kind: 'talk', topic: 'AI 活用事例' })
+    expect(of('図 | 発表 | AI 活用事例 | 約200名')).toEqual({
+      kind: 'talk',
+      topic: 'AI 活用事例',
+      crowd: '約200名',
+    })
     expect(of('図 | アプリ')).toEqual({ kind: 'apps' })
   })
 
-  it('2行の量は、全体のうちのいくつかを塗る1つのマス目。描けない量は文の中の図のまま', () => {
+  it('2行の量は、2つを見比べる絵。描けない量は文の中の図のまま', () => {
     expect(of('見込み | 40 | 人日\n実績 | 4 | 人日')).toEqual({
       kind: 'cells',
       whole: { label: '見込み', amount: 40, unit: '人日' },
@@ -90,7 +101,9 @@ describe('pictureError', () => {
       '図 | ロゴ | COBOL',
       '図 | 流れ | 設計 | テスト',
       '図 | 流れ | 設計 | | テスト',
+      '図 | 流れ | 設計 | 実装 | テスト | NG | 公開',
       '図 | 発表',
+      '図 | 発表 | 題 | 約200名 | 約500名',
       '図 | アプリ | AppMixer',
       '図 | 知らない種類 | 字',
       '図｜発表｜題',

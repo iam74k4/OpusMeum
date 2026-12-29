@@ -1592,10 +1592,29 @@ describe('文字の段', () => {
     // 図の字を SVG に入れると、絵と一緒に縮んで電話の2列で 11px を割った（src/ui/pictures.tsx）
     expect(bodyOf(sheet, '.picture {')).toContain('font-size: var(--fs-meta)')
     const forced = blockAt(sheet, '@media (forced-colors: active) {')
-    expect(bodyOf(forced, '.picture__grid > .on {')).toContain('background: CanvasText')
+    expect(bodyOf(forced, '.picture__grid--on > i {')).toContain('background: CanvasText')
+    // 塗りより後ろで素のマスの地を決めると、同じ強さなので塗りが消える（実績の4マスが白くなった）
+    expect(sheet).not.toMatch(/\.picture__grid > i \{/)
     // 図の中の白を地に合わせるのは SVG だけ。箱まで合わせると、墨の箱の字が消える
     expect(bodyOf(forced, '.picture svg {')).toContain('--bg: Canvas')
     expect(forced).not.toMatch(/\.picture(__box[\w-]*)? \{[^}]*--bg/)
+  })
+
+  it('About の話は、下の Skills の目録より小さくしない。線はどの図も 1px', () => {
+    const size = (body: string) =>
+      Number(
+        bodyOf(sheet, ':root {').match(
+          new RegExp(`${body.match(/font-size: var\((--fs-\w+)\)/)?.[1]}: (\\d+)px`),
+        )?.[1],
+      )
+    const item = size(bodyOf(sheet, '.skill-list li {'))
+    const wide = blockAt(sheet, '@container part (min-width: 260px) {')
+    expect(size(bodyOf(sheet, '.picture-parts .bio :is(p, ul) {'))).toBeGreaterThanOrEqual(item)
+    expect(size(bodyOf(wide, '.picture-parts .bio :is(p, ul) {'))).toBeGreaterThan(item)
+    // SVG の線は絵と一緒に太るので、広い枠で箱の線の2倍になった
+    for (const selector of ['.picture .picture__sheet {', '.picture__seat > * {']) {
+      expect(bodyOf(sheet, selector), selector).toContain('vector-effect: non-scaling-stroke')
+    }
   })
 
   it('等幅の書体を持たない。英大文字の見出しと札はロゴと同じ字（--font-caps）', () => {
