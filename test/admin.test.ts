@@ -3243,10 +3243,10 @@ describe('メンバーのフォーム', () => {
     const save = (bio: string) =>
       signed('/admin/members', { method: 'POST', body: form({ name: 'Eve', slug: 'eve', bio }) })
 
-    const refused = await save('自動化:\n\n図 | 輪 | テスト | 修正\n\n文です。')
+    const refused = await save('自動化:\n\n図 | 流れ | 設計 | テスト\n\n文です。')
     expect(refused.status).toBe(400)
     const html = await refused.text()
-    expect(html).toContain('「図 | 輪 | テスト | 修正」を図にできません')
+    expect(html).toContain('「図 | 流れ | 設計 | テスト」を図にできません')
     expect(html).toContain('図 | 発表 | AI 活用事例')
     expect(await db().select().from(schema.members)).toHaveLength(0)
 

@@ -45,9 +45,9 @@ describe('pictureOf', () => {
       kind: 'logos',
       names: ['C#', '.NET'],
     })
-    expect(of('図 | 輪 | テスト | エビデンス | NG を修正 | 再テスト')).toEqual({
-      kind: 'loop',
-      steps: ['テスト', 'エビデンス', 'NG を修正', '再テスト'],
+    expect(of('図 | 流れ | 設計 | コーディング | テスト')).toEqual({
+      kind: 'flow',
+      steps: ['設計', 'コーディング', 'テスト'],
     })
     expect(of('図 | 問答 | ドキュメント | 問い合わせ | 回答')).toEqual({
       kind: 'answer',
@@ -88,8 +88,8 @@ describe('pictureError', () => {
   it('図にできない行と、置き場の違う行を名指しする', () => {
     for (const line of [
       '図 | ロゴ | COBOL',
-      '図 | 輪 | テスト | 修正',
-      '図 | 輪 | テスト | | 修正 | 再テスト',
+      '図 | 流れ | 設計 | テスト',
+      '図 | 流れ | 設計 | | テスト',
       '図 | 発表',
       '図 | アプリ | AppMixer',
       '図 | 知らない種類 | 字',

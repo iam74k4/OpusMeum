@@ -3325,10 +3325,59 @@ body[data-site] > .frame {
   text-align: center;
 }
 
-.picture > .picture__loop {
-  grid-template-columns: 1fr auto 1fr;
+/*
+  工程の流れは、右下へ1段ずつ下りる。電話の2列では「コーディング」を含む3つが横1列に入らない。
+  5列のうち3列ずつを箱が取り、箱の右に空いた1列を、次の箱へ下りる矢印が通る
+*/
+.picture > .picture__flow {
+  --flow-gap: var(--sp-2);
+  --flow-tip: var(--sp-2);
+  grid-template-columns: 23fr 23fr 8fr 23fr 23fr;
   place-content: center stretch;
-  gap: var(--sp-2) var(--sp-1);
+  gap: var(--flow-gap) 0;
+}
+
+.picture__flow > .picture__box {
+  grid-column: 1 / span 3;
+  padding: var(--sp-1) 0;
+}
+
+.picture__flow > .picture__box:nth-of-type(3) {
+  grid-column-start: 2;
+}
+
+.picture__flow > .picture__box:nth-of-type(5) {
+  grid-column-start: 3;
+}
+
+.picture__turn {
+  position: relative;
+  place-self: stretch;
+}
+
+.picture__turn::before,
+.picture__turn::after {
+  content: '';
+  position: absolute;
+  bottom: calc(var(--flow-gap) * -1);
+  border: solid var(--ink);
+}
+
+.picture__turn::before {
+  top: 50%;
+  left: 0;
+  width: 50%;
+  border-width: 1px 1px 0 0;
+}
+
+/* 矢の先。角を下へ向けた四角の、下の2辺だけ */
+.picture__turn::after {
+  left: calc(50% - var(--flow-tip) / 2);
+  width: var(--flow-tip);
+  height: var(--flow-tip);
+  border-width: 0 1px 1px 0;
+  translate: 0 -2px;
+  rotate: 45deg;
 }
 
 .picture > .picture__answer {
@@ -3376,7 +3425,7 @@ body[data-site] > .frame {
   left: var(--sp-4);
 }
 
-.picture__box--reply {
+.picture__box--ink {
   background: var(--ink);
   color: var(--bg);
   print-color-adjust: exact;
@@ -3446,9 +3495,19 @@ body[data-site] > .frame {
     font-size: var(--fs-md);
   }
 
-  .picture > :is(.picture__loop, .picture__answer) {
+  .picture > .picture__answer {
     gap: var(--sp-4) var(--sp-3);
     padding-inline: 8cqi;
+  }
+
+  .picture > .picture__flow {
+    --flow-gap: var(--sp-3);
+    --flow-tip: calc(var(--sp-1) * 3);
+    padding-inline: 8cqi;
+  }
+
+  .picture__flow > .picture__box {
+    padding-block: var(--sp-3);
   }
 
   .picture__box {
@@ -5842,8 +5901,11 @@ body[data-opening] .top > .brand {
   この節はファイルの末尾に置く（素の規則より後ろに書いて上書きする）
 */
 @media (forced-colors: active) {
-  /* SVG の塗りは置き換わらないので、図の中の白を地の色に合わせる（黒い地で墨の面が白に溶けた） */
-  .picture {
+  /*
+    SVG の塗りは置き換わらないので、図の中の白を地の色に合わせる（黒い地で墨の面が白に溶けた）。
+    HTML の箱には掛けない——墨の箱の字（--bg）まで地の色になり、字が消えた
+  */
+  .picture svg {
     --bg: Canvas;
   }
 

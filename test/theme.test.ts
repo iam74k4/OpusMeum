@@ -1593,6 +1593,9 @@ describe('文字の段', () => {
     expect(bodyOf(sheet, '.picture {')).toContain('font-size: var(--fs-meta)')
     const forced = blockAt(sheet, '@media (forced-colors: active) {')
     expect(bodyOf(forced, '.picture__grid > .on {')).toContain('background: CanvasText')
+    // 図の中の白を地に合わせるのは SVG だけ。箱まで合わせると、墨の箱の字が消える
+    expect(bodyOf(forced, '.picture svg {')).toContain('--bg: Canvas')
+    expect(forced).not.toMatch(/\.picture(__box[\w-]*)? \{[^}]*--bg/)
   })
 
   it('等幅の書体を持たない。英大文字の見出しと札はロゴと同じ字（--font-caps）', () => {

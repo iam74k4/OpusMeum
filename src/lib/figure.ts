@@ -25,7 +25,8 @@ export type Picture =
   // マス目。whole のうち part だけを塗る（量の2行から。pictureOf）
   | { kind: 'cells'; whole: Amount; part: Amount }
   | { kind: 'logos'; names: LogoName[] }
-  | { kind: 'loop'; steps: string[] }
+  // 工程の流れ。最後の1つ（その塊の話）を塗る
+  | { kind: 'flow'; steps: string[] }
   | { kind: 'answer'; source: string; question: string; answer: string }
   | { kind: 'talk'; topic: string }
   // Mac と iPhone の画面。字を持たない
@@ -58,9 +59,9 @@ const PICTURE_KINDS: {
     },
   },
   {
-    name: '輪',
-    example: '図 | 輪 | テスト | エビデンス | NG を修正 | 再テスト',
-    read: (steps) => (steps.length === 4 ? { kind: 'loop', steps } : null),
+    name: '流れ',
+    example: '図 | 流れ | 設計 | コーディング | テスト',
+    read: (steps) => (steps.length === 3 ? { kind: 'flow', steps } : null),
   },
   {
     name: '問答',

@@ -244,7 +244,7 @@ src/
     form-behavior.ts 編集画面の部品の切り替え・字数・一覧をさがす欄（admin-behavior.ts の1本に入る）
     components.tsx   画面を組む部品。main の直接の子は Screen / Hero だけが作る
                      外枠はどれも HtmlDocument で <html> を開く（DOCTYPE を出す）
-    pictures.tsx     個人ページの About の小見出しに載せる絵（ロゴ・マス目・輪・問答・発表・アプリ）
+    pictures.tsx     個人ページの About の小見出しに載せる絵（ロゴ・マス目・流れ・問答・発表・アプリ）
     icons.tsx        インライン SVG（ロゴの Wordmark。上の帯・ログイン・読み込みの幕が同じ1つを描く）
     letters.ts       字の形の正（ロゴの OPUSMEUM と英大文字の書体 OpusMeum Display の同じ1組。JSX を持たない）
     logo.ts          ロゴの字の並び・印・共有カードと素材に焼く色の正（印は額と落款の絵。JSX を持たない）

@@ -146,19 +146,15 @@ export const PictureFrame = ({ picture }: { picture: Picture }) => {
         </Frame>
       )
     }
-    case 'loop': {
-      const [first, second, third, fourth] = picture.steps
+    case 'flow': {
+      const [first, second, third] = picture.steps
       return (
-        <Frame kind="loop" label={`${picture.steps.join('、')}の繰り返し`}>
+        <Frame kind="flow" label={`${picture.steps.join('、')}の流れ`}>
           <span class="picture__box">{first}</span>
-          <span class="picture__arrow">→</span>
+          <span class="picture__turn" />
           <span class="picture__box">{second}</span>
-          <span class="picture__arrow">↑</span>
-          <span />
-          <span class="picture__arrow">↓</span>
-          <span class="picture__box">{fourth}</span>
-          <span class="picture__arrow">←</span>
-          <span class="picture__box">{third}</span>
+          <span class="picture__turn" />
+          <span class="picture__box picture__box--ink">{third}</span>
         </Frame>
       )
     }
@@ -171,7 +167,7 @@ export const PictureFrame = ({ picture }: { picture: Picture }) => {
           <Papers />
           <span class="picture__box picture__box--ask">{picture.question}</span>
           <span class="picture__arrow">→</span>
-          <span class="picture__box picture__box--reply">{picture.answer}</span>
+          <span class="picture__box picture__box--ink picture__box--reply">{picture.answer}</span>
           <span class="picture__source">{picture.source}</span>
         </Frame>
       )
