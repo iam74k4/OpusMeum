@@ -60,6 +60,7 @@ INSERT INTO user_identities (user_id, provider, subject, label) VALUES (1, 'gith
 INSERT INTO owner_claims (provider, value, subject, ticket) VALUES ('github', '1001', '1001', 'ticket');
 INSERT INTO oauth_states (state, provider, code_verifier, nonce, next, expires_at) VALUES ('state', 'google', 'verifier', 'nonce', '/admin', '2999-01-01T00:00:00.000Z');
 INSERT INTO sessions (id, user_id, expires_at) VALUES ('${'0'.repeat(64)}', 1, '2999-01-01T00:00:00.000Z');
+INSERT INTO access_keys (user_id, key_hash, expires_at, created_at) VALUES (1, '${'1'.repeat(64)}', '2999-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
 INSERT INTO item_slug_redirects (old_slug, item_id) SELECT 'old-' || slug, id FROM items WHERE slug IS NOT NULL LIMIT 1;
 INSERT INTO member_slug_redirects (old_slug, member_id) SELECT 'old-' || slug, id FROM members LIMIT 1;
 INSERT OR REPLACE INTO settings (key, value) VALUES ('layout', 'rail');

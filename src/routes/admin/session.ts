@@ -2,7 +2,7 @@ import type { Context } from 'hono'
 import { getCookie } from 'hono/cookie'
 import { createMiddleware } from 'hono/factory'
 import type { AppEnv } from '../../env'
-import { accountLabel, getSessionUser, sessionCookie } from '../../lib/auth'
+import { accountLabel, getKeyUser, getSessionUser, sessionCookie } from '../../lib/auth'
 import { writeIsSameOrigin } from '../../lib/request-guard'
 import { db } from './request'
 
@@ -49,10 +49,27 @@ export function safeNext(value: string | null | undefined): string | null {
 */
 export const isHttps = (c: Context<AppEnv>) => new URL(c.req.url).protocol === 'https:'
 
+/*
+  入る口は2つ。人は OAuth で作ったセッションのクッキー、Claude は持ち主が作った鍵
+  （Authorization: Bearer）。クッキーを先に見る。
+
+  鍵が通らないときはログイン画面へ送らず 401 で言う——送ると、鍵が切れたのか、行き先が
+  変わったのかが呼ぶ側に分からない。Authorization はブラウザが別のサイトから勝手に
+  付けることが無いので、CSRF の口は増えない（sameOrigin は鍵の POST にも掛かる）
+*/
 export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
   const token = getCookie(c, sessionCookie(c.req.url))
   // 放置の期限を数え直すのは、管理画面を開いたときだけ（getSessionUser の touch）
-  const user = token ? await getSessionUser(db(c), token, { touch: true }) : null
+  let user = token ? await getSessionUser(db(c), token, { touch: true }) : null
+  const key = user ? undefined : c.req.header('authorization')?.match(/^Bearer +(\S+)$/i)?.[1]
+  if (key !== undefined) {
+    user = await getKeyUser(db(c), key)
+    if (!user) {
+      return c.text('鍵が違うか、期限が切れたか、止められています', 401, {
+        'www-authenticate': 'Bearer',
+      })
+    }
+  }
   if (!user) {
     // GET なら行き先を持ち回す（POST の宛先は開き直せないので持たない）
     const url = new URL(c.req.url)
@@ -69,6 +86,10 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
     return c.text('この管理画面に入れるのは持ち主だけです', 403)
   }
   c.set('user', user)
-  c.set('account', (await accountLabel(db(c), user.id)) ?? 'アカウント')
+  c.set('byKey', key !== undefined)
+  c.set(
+    'account',
+    key === undefined ? ((await accountLabel(db(c), user.id)) ?? 'アカウント') : 'Claude の鍵',
+  )
   await next()
 })

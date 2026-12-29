@@ -496,7 +496,6 @@ URL を動かすなら前の URL は転送で残す（貼られたリンクを�
   が計算済みのスタイルで見る
 - 公開ページの本文を確かめるテストは `test/helpers.ts` の `okText` を通す（404 の空の本文で
   「含まない」が緑にならないように）
-- 型検査は `test/**` も、Biome は `public/**` と `scripts/**` も見る
 - `npm run lint` は**警告も落とす**。規則を外すときは理由をその場かここに書く。いま外しているのは
   `noDescendingSpecificity` だけ（幅の括りと入力手段の括りで、素の部品を後から上書きする書き方
   そのもの）
@@ -516,7 +515,6 @@ URL を動かすなら前の URL は転送で残す（貼られたリンクを�
   新しいコード」（流し忘れ）も起きる。先のリリースで読む側を合わせ（列を落とすなら先に読まなくする）、
   `test/deploy.test.ts` の「前の DB ＋ 今のコード」のように、移行の前後で同じ HTML になることを
   確かめる。前の形を外してよいのは、どの環境にも当たったあと
-- `0006`・`0007` の移行は旧認証列も同時に落とした。それより前の Worker へ戻すなら D1 も戻す。
 - **`seed.sql` はローカルの開発・検査専用で、中身を全部消す。** `db:seed:local` だけが
   流す。本番への seed 経路は作らず、内容は管理画面から登録する。作品の検査画像は
   `scripts/fixtures/media/` に置き、ローカルの KV にだけ投入する（public/ に含めない）。
@@ -596,28 +594,32 @@ URL を動かすなら前の URL は転送で残す（貼られたリンクを�
 **`sameOrigin` は認証の壁より外側に掛ける**（内側だと壁の外の POST が素通り）。見る順は Origin →
 Sec-Fetch-Site → Referer で、origin ごと比べる。`Origin: null` は 403。3つとも無い POST は通す
 （ブラウザ以外からしか来ず、管理画面の POST は Lax のセッションが要る）——クッキー無しで受ける
-POST は `/contact` だけで、Origin が無ければ断る。
+POST は `/contact`（Origin が無ければ断る）と、鍵を持つ管理画面の要求だけ。
 
-**ログインは GitHub / Google の OAuth だけ**（往復は `src/routes/admin/auth.tsx`、提供元との約束は
+**人のログインは GitHub / Google の OAuth だけ**（往復は `src/routes/admin/auth.tsx`、提供元との約束は
 `src/lib/oauth.ts`、誰を通すかは `src/lib/auth.ts` の `userForIdentity`）。
 - **本人は ID で照合する**（GitHub は数値の id、Google は sub）。環境変数は**最初の紐づけにだけ**
   使い、大小を無視するのは ASCII のアドレスだけ（`toLowerCase` はケルビン記号を `k` にする）。
   画面から紐づけ・外しをさせない（盗んだセッションで持ち主を締め出せる）
 - **環境変数の値は（提供元, 値）ごとに1度きり**（`owner_claims`）。記録と紐づけは同じ batch で書き、
   紐づけは記録の ticket がこの往復の乱数のときだけ
-- **owner は1人**（部分一意索引 `users_one_owner`。ON CONFLICT DO NOTHING で作ってから読み直す）
+- **owner は1人**（部分一意索引 `users_one_owner`）
 - **ログインの入口は IP ごとに数える**（`[[ratelimits]]`。D1 に書く前に 429。
   `src/routes/admin/auth.tsx` の `tooManyStarts`）。**全体の上限にしない**（叩く側が埋めると持ち主も
-  入れない）。多くの IP からなら WAF で外から止める
+  入れない）
 - **state は D1 で1回きり**（`oauth_states`）と同じ値のクッキー。callback は**両方の札を、成否に
   かかわらず先に消して**から比べる。クッキーは `SameSite=Lax`・`Path=/admin/auth`（Strict だと
   提供元からの戻りで送られない）
 - **トークンを持たない**（本人の ID を引いたら捨てる。ログにも例外にも入れない。外への fetch には
   `AbortSignal.timeout`、提供元の失敗は 502）
 - **Google の id_token の署名は確かめていない**（トークンエンドポイントから TLS で直接受けたもの）。
-  iss・aud・exp・nonce は見る。ブラウザ経由で受ける形に変えるなら JWKS で確かめる
-- 入口はフォームではなく GET のリンク（POST から外へのリダイレクトは CSP の `form-action` に止まる）
+  ブラウザ経由で受ける形に変えるなら JWKS で確かめる
 - **`wrangler dev` の中では `c.req.url` が本番の顔をしている。** コールバックは `.dev.vars` の
   `OAUTH_REDIRECT_ORIGIN` で渡す（`src/lib/oauth.ts` の `callbackUrl`）。ヘッダーから組まない
 - **セッションの id は D1 にはハッシュで置く**（`src/lib/auth.ts` の `sessionKey`。https のクッキー名は `__Host-`）。ログインのたびに
-  発行し直す。全部を切るのは管理画面の「すべての端末からログアウト」
+  発行し直す。全部を切るのは管理画面の「すべての端末からログアウト」（下の鍵も止まる）
+
+**Claude は持ち主が作った鍵で管理画面に入る**（`Authorization: Bearer`。`access_keys`。D1 にはハッシュ、
+1人に1本、90日）。作れるのはログインから10分だけ（鍵はセッションより長く効く）、鍵では
+`/admin/account` を開けない（漏れた鍵が自分を延ばし、持ち主を追い出せる）。通らない鍵は 401。鍵の値を
+チャット・ログ・リポジトリに書かない。**鍵で消す・非公開にする前に、持ち主に確かめる**

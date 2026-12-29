@@ -1475,6 +1475,16 @@ a.row__sub::after {
   flex: 1;
 }
 
+/* 作った直後に1度だけ出す Claude の鍵。1回押すと全部が選べる（途中まで写すと使えない） */
+.access-key {
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line-strong);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
+
 /* ============================================================ 600px 以上 */
 
 @media (min-width: 600px) {
