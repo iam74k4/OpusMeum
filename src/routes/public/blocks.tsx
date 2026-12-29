@@ -378,7 +378,7 @@ export function renderBlock(
           node: (
             <Screen id="profile" label="Profile">
               <SectionHead title="Profile" />
-              <ProfileWhole member={person} {...memberUnits(person)} pictured={projects.rows}>
+              <ProfileWhole member={person} {...memberUnits(person)}>
                 <OwnSocials member={person} site={site} />
               </ProfileWhole>
             </Screen>

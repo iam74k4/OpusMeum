@@ -28,8 +28,8 @@ export type Picture =
   | { kind: 'loop'; steps: string[] }
   | { kind: 'answer'; source: string; question: string; answer: string }
   | { kind: 'talk'; topic: string }
-  // 作品の画像。題で引く（画像を差し替えれば、ここも替わる）
-  | { kind: 'work'; title: string }
+  // Mac と iPhone の画面。字を持たない
+  | { kind: 'apps' }
 
 export type Figure =
   { kind: 'amounts'; rows: Amount[] } | { kind: 'works' } | { kind: 'picture'; picture: Picture }
@@ -76,9 +76,9 @@ const PICTURE_KINDS: {
     read: ([topic, ...rest]) => (topic && !rest.length ? { kind: 'talk', topic } : null),
   },
   {
-    name: '作品',
-    example: '図 | 作品 | 作品名',
-    read: ([title, ...rest]) => (title && !rest.length ? { kind: 'work', title } : null),
+    name: 'アプリ',
+    example: '図 | アプリ',
+    read: (cells) => (cells.length ? null : { kind: 'apps' }),
   },
 ]
 

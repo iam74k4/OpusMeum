@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, asc, count, eq, ne, sql } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { blockType, DEFAULT_BLOCKS } from '../blocks'
 import {
@@ -8,7 +8,6 @@ import {
   type ItemKind,
   type ItemView,
   type KindCounts,
-  type PictureItem,
   PUBLIC_MEMBER_COLUMNS,
   type PublicMember,
 } from '../domain'
@@ -185,24 +184,6 @@ export async function listIconItems(db: Db, scope: ItemScope): Promise<IconItem[
     limit: WORKS_MAX,
   })
   return rows.map(({ platform, ...item }) => ({ ...item, platformLabel: platform?.label ?? null }))
-}
-
-// 紹介文の「図 | 作品 | 題」が指す作品の画像（member.tsx）。画像の無い作品は引かない
-export async function listPictureItems(
-  db: Db,
-  scope: ItemScope,
-  titles: string[],
-): Promise<PictureItem[]> {
-  if (!titles.length) return []
-  return db.query.items.findMany({
-    columns: { title: true, imageUrl: true, imageAlt: true },
-    where: and(
-      itemsWhere(scope),
-      ne(schema.items.imageUrl, ''),
-      inArray(schema.items.title, titles),
-    ),
-    orderBy: itemOrder,
-  })
 }
 
 /*

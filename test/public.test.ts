@@ -2648,29 +2648,18 @@ describe('個人ページは1ページ', () => {
   })
 
   it('小見出しのすぐ下の「図 | …」は、小見出しの上に載る絵になる', async () => {
-    const member = await seedMember({
+    await seedMember({
       bio: [
         '紹介の文です。',
         '自動化:',
         '図 | 輪 | テスト | エビデンス | 修正 | 再テスト',
         '自動化の文です。',
         'アプリ:',
-        '図 | 作品 | 絵のある作品',
+        '図 | アプリ',
         'アプリの文です。',
-        '下書き:',
-        '図 | 作品 | 未公開の作品',
-        '下書きの文です。',
+        '図の無い話:',
+        '図の無い文です。',
       ].join('\n\n'),
-    })
-    const image = { imageUrl: '/images/items/screen.png', imageAlt: 'アプリの画面' }
-    await seedItem({ slug: 'shown', title: '絵のある作品', memberId: member.id, ...image })
-    await seedItem({
-      slug: 'draft',
-      title: '未公開の作品',
-      memberId: member.id,
-      imageUrl: '/images/items/draft.png',
-      imageAlt: '下書きの画面',
-      published: 0,
     })
 
     // 全体ページの Profile でも同じ絵を出す（小見出しの段だけが変わる）
@@ -2686,14 +2675,11 @@ describe('個人ページは1ページ', () => {
           `^<div><div class="picture" role="img" aria-label="テスト、エビデンス、修正、再テストの繰り返し">.*?</div></div><${level} class="picture-parts__title">自動化</${level}><div class="bio"><p>自動化の文です。</p>`,
         ),
       )
-      expect(parts, path).toContain(
-        '<img class="picture__shot" src="/images/items/screen.png" alt="アプリの画面"',
-      )
+      expect(parts, path).toContain('aria-label="Mac と iPhone のアプリの画面"')
       expect(html, path).not.toContain('図 |')
-      // 公開していない作品の画像は出さず、小見出しと文だけが残る
-      expect(html, path).not.toContain('draft.png')
+      // 図の行の無い塊は、小見出しと文だけが並ぶ
       expect(parts, path).toContain(
-        `<div><${level} class="picture-parts__title">下書き</${level}><div class="bio"><p>下書きの文です。</p>`,
+        `<div><${level} class="picture-parts__title">図の無い話</${level}><div class="bio"><p>図の無い文です。</p>`,
       )
     }
   })

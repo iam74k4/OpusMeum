@@ -240,7 +240,7 @@ function bio(shape) {
 
 /*
   絵を上に載せた塊の紹介文（src/lib/figure.ts の pictureOf）。絵の種類を1つずつと、絵の無い塊を
-  1つ。小見出しは上限の 24 字、図の中の字は折り返す長さ。作品は itemRows の1件目（画像を持つ）
+  1つ。小見出しは上限の 24 字、図の中の字は折り返す長さ
 */
 function picturedBio() {
   const pictures = [
@@ -249,7 +249,7 @@ function picturedBio() {
     `図 | 輪 | テスト | エビデンス | ${words(12, 2)} | 再テスト`,
     `図 | 問答 | ドキュメント | ${words(12, 3)} | 回答`,
     `図 | 発表 | ${words(30, 4)}`,
-    '図 | 作品 | Fixture App',
+    '図 | アプリ',
     '',
   ]
   return [

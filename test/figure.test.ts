@@ -56,7 +56,7 @@ describe('pictureOf', () => {
       answer: '回答',
     })
     expect(of('図 | 発表 | AI 活用事例')).toEqual({ kind: 'talk', topic: 'AI 活用事例' })
-    expect(of('図 | 作品 | AppMixer')).toEqual({ kind: 'work', title: 'AppMixer' })
+    expect(of('図 | アプリ')).toEqual({ kind: 'apps' })
   })
 
   it('2行の量は、全体のうちのいくつかを塗る1つのマス目。描けない量は文の中の図のまま', () => {
@@ -91,6 +91,7 @@ describe('pictureError', () => {
       '図 | 輪 | テスト | 修正',
       '図 | 輪 | テスト | | 修正 | 再テスト',
       '図 | 発表',
+      '図 | アプリ | AppMixer',
       '図 | 知らない種類 | 字',
       '図｜発表｜題',
       '図 | 発表 | 題\n続けて書いた文です。',

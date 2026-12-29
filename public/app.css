@@ -3287,13 +3287,6 @@ body[data-site] > .frame {
   fill: currentColor;
 }
 
-.picture__shot {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  object-fit: contain;
-}
-
 .picture > .picture__logos {
   grid-auto-flow: column;
   gap: 14cqi;
@@ -3423,6 +3416,29 @@ body[data-site] > .frame {
 .picture .picture__seat--back {
   fill: var(--bg);
   stroke: var(--line-strong);
+}
+
+/* 高さの違う2つを、下の線でそろえる */
+.picture > .picture__apps {
+  grid-auto-flow: column;
+  gap: 8cqi;
+}
+
+.picture__apps > svg {
+  align-self: end;
+}
+
+.picture__mac {
+  width: 56cqi;
+}
+
+.picture__phone {
+  width: 20cqi;
+}
+
+.picture .picture__slider {
+  fill: var(--bg);
+  stroke: var(--bg);
 }
 
 @container picture (min-width: 240px) {
@@ -5826,6 +5842,11 @@ body[data-opening] .top > .brand {
   この節はファイルの末尾に置く（素の規則より後ろに書いて上書きする）
 */
 @media (forced-colors: active) {
+  /* SVG の塗りは置き換わらないので、図の中の白を地の色に合わせる（黒い地で墨の面が白に溶けた） */
+  .picture {
+    --bg: Canvas;
+  }
+
   /* 塗ったマスは数そのものなので、塗りを残す（システムの色なら打ち消されない） */
   .amounts__cells--on > i,
   .picture__grid > .on {

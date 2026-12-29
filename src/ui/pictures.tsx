@@ -1,5 +1,4 @@
 import type { Child } from 'hono/jsx'
-import type { PictureItem } from '../domain'
 import type { LogoName, Picture } from '../lib/figure'
 
 /*
@@ -90,10 +89,36 @@ const Audience = () => (
 )
 
 /*
-  works は「作品」の絵が題で引く作品。無ければ（非公開にした・題を変えた）絵ごと出さず、
-  見出しと文だけが残る——代わりの絵は置かない
+  作ったアプリの画面。Mac はメニューバーから開く音量のミキサー、iPhone はひとことを送る記録。
+  本物の画面の写真は載せない——1枚だけ色と余白が違い、ほかの絵とそろわなかった
 */
-export const PictureFrame = ({ picture, works }: { picture: Picture; works: PictureItem[] }) => {
+const SLIDERS = [
+  [16, 58],
+  [25, 66],
+  [34, 52],
+] as const
+const Mac = () => (
+  <Shape class="picture__mac" viewBox="0 0 90 54">
+    <rect class="picture__sheet" x="8.5" y=".5" width="73" height="47" />
+    <path class="picture__line" d="M9 7H81" />
+    <path d="M40 7H75V42H40zM0 48H90V53H0z" />
+    {SLIDERS.map(([y, x]) => (
+      <g key={y} class="picture__slider">
+        <path d={`M45 ${y}H70`} />
+        <circle cx={x} cy={y} r="2.5" />
+      </g>
+    ))}
+  </Shape>
+)
+const Phone = () => (
+  <Shape class="picture__phone" viewBox="0 0 30 60">
+    <rect class="picture__sheet" x=".5" y=".5" width="29" height="59" />
+    <path d="M11 4H19V6H11zM11 12H25V19H11zM14 34H25V41H14z" />
+    <path class="picture__line" d="M5 24H18M5 28H14M5 46H18M5 50H12" />
+  </Shape>
+)
+
+export const PictureFrame = ({ picture }: { picture: Picture }) => {
   switch (picture.kind) {
     case 'logos':
       return (
@@ -158,19 +183,12 @@ export const PictureFrame = ({ picture, works }: { picture: Picture; works: Pict
           <Audience />
         </Frame>
       )
-    case 'work': {
-      const work = works.find((item) => item.title === picture.title && item.imageUrl)
-      return work ? (
-        <div class="picture">
-          <img
-            class="picture__shot"
-            src={work.imageUrl ?? undefined}
-            alt={work.imageAlt}
-            loading="lazy"
-            decoding="async"
-          />
-        </div>
-      ) : null
-    }
+    case 'apps':
+      return (
+        <Frame kind="apps" label="Mac と iPhone のアプリの画面">
+          <Mac />
+          <Phone />
+        </Frame>
+      )
   }
 }

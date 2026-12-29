@@ -5,7 +5,6 @@ import {
   findMovedMember,
   findPublishedMember,
   listIconItems,
-  listPictureItems,
   listPublishedMembers,
   loadSiteSettings,
   publishedBlocks,
@@ -23,7 +22,6 @@ import {
   memberHref,
   memberPage,
   memberSectionHref,
-  picturedTitles,
   showsWorks,
 } from './member-page'
 import { nameWithLatin, pageTitle, personJsonLd, siteJsonLd } from './meta'
@@ -140,19 +138,13 @@ export async function renderMemberScreen(c: Context<AppEnv>, slug: string, rest:
         counts,
         filterQuery({ kind: null, member: members.length > 1 ? member.slug : null }),
       )
-  // 1人のサイトでは担当を見ない（担当を空けた作品もこの人のもの。上の帯と同じ）
-  const own = solo ? {} : { memberId: member.id }
-  const [works, pictured] = await Promise.all([
-    showsWorks(member) ? listIconItems(db, own) : [],
-    listPictureItems(db, own, picturedTitles(member)),
-  ])
   const page = memberPage(
     member,
     band ? <Band href={band.href} label="このメンバーのつくったもの" counts={band.counts} /> : null,
     site,
     solo?.id === member.id,
-    works,
-    pictured,
+    // 1人のサイトでは担当を見ない（担当を空けた作品もこの人のもの。上の帯と同じ）
+    showsWorks(member) ? await listIconItems(db, solo ? {} : { memberId: member.id }) : [],
   )
 
   return screenPage(c, {

@@ -18,7 +18,6 @@ import {
   KIND_NAME,
   KIND_PATH,
   type KindCounts,
-  type PictureItem,
   type PublicMember,
   type StoryPart,
   totalOf,
@@ -1439,13 +1438,10 @@ export const AboutParts = ({
   parts,
   level,
   works = [],
-  pictured = [],
 }: {
   parts: StoryPart[]
   level: 3 | 4
   works?: IconItem[]
-  // 「図 | 作品 | …」が題で引く作品
-  pictured?: PictureItem[]
 }) => {
   // slug の無い作品は行き先が無いので並べない（入口の Featured と同じ）
   const linked = works.filter((item) => itemHref(item))
@@ -1455,7 +1451,7 @@ export const AboutParts = ({
     <div class="about">
       {lead.length ? <StoryParts parts={lead} level={level} works={linked} /> : null}
       {headed.some(pictureOf) ? (
-        <PictureParts parts={headed} level={level} works={linked} pictured={pictured} />
+        <PictureParts parts={headed} level={level} works={linked} />
       ) : headed.length ? (
         <StoryParts parts={headed} level={level} works={linked} columns />
       ) : null}
@@ -1472,12 +1468,10 @@ const PictureParts = ({
   parts,
   level,
   works,
-  pictured,
 }: {
   parts: StoryPart[]
   level: 3 | 4
   works: IconItem[]
-  pictured: PictureItem[]
 }) => (
   <div class="picture-parts">
     {parts.map((part) => {
@@ -1485,7 +1479,7 @@ const PictureParts = ({
       const Heading = level === 3 ? 'h3' : 'h4'
       return (
         <div key={part.heading}>
-          {picture ? <PictureFrame picture={picture} works={pictured} /> : null}
+          {picture ? <PictureFrame picture={picture} /> : null}
           <Heading class="picture-parts__title">{part.heading}</Heading>
           <AboutNote
             paragraphs={picture ? part.paragraphs.slice(1) : part.paragraphs}
@@ -2346,14 +2340,12 @@ export const ProfileWhole = ({
   about,
   skills,
   career,
-  pictured,
   children,
 }: {
   member: PublicMember
   about: StoryPart[]
   skills: SkillGroup[]
   career: CareerGroup[]
-  pictured?: PictureItem[]
   children?: Child
 }) => (
   <div class="profile">
@@ -2368,7 +2360,7 @@ export const ProfileWhole = ({
       <div>
         <SectionHead title="About" sub={3} />
         {/* About の h3 の下なので、Work / Personal の小見出しは h4 */}
-        <AboutParts parts={about} level={4} pictured={pictured} />
+        <AboutParts parts={about} level={4} />
       </div>
     ) : null}
     {skills.length ? (
