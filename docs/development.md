@@ -196,6 +196,7 @@ src/
     auth.ts          セッション（D1 にはハッシュで置く）と、通してよいアカウントの判定
     oauth.ts         GitHub / Google との約束（認可 URL・トークンの交換・id_token の検査）
     format.ts        テキストの解釈とフォーム値の受け取り（と、配列を束に分ける chunk）
+    figure.ts        紹介文の段落のうち、図で見せるもの（マス目・作品の並び）の見分け
     page-cache.ts    公開ページの写し（Cache API）と、その版（KV の site:version）の上げ方
     sequence.ts      サイトのページの並びから目次と印を組む（tableOfContents。重なりは例外）
     image.ts         受け取る画像の種類（IMAGE_FORMATS。中身の先頭のバイトで決める）

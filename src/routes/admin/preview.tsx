@@ -10,9 +10,16 @@ import {
   listPublishedMembers,
   loadSiteSettings,
   publishedBlocks,
+  WORKS_MAX,
 } from '../../db/queries'
 import * as schema from '../../db/schema'
-import { ITEM_DOCUMENTS, ITEM_KIND_KEYS, type ItemView, type KindCounts } from '../../domain'
+import {
+  ITEM_DOCUMENTS,
+  ITEM_KIND_KEYS,
+  type ItemView,
+  type KindCounts,
+  type PublicMember,
+} from '../../domain'
 import type { AppEnv } from '../../env'
 import { bool, str, yearFrom } from '../../lib/format'
 import { SITE_SETTING_KEYS, type SiteSettings } from '../../site'
@@ -140,6 +147,12 @@ function emptyBlock(block?: schema.Block) {
   )
 }
 
+// About に並べる作品。公開ページ（queries.ts の listIconItems）と同じ決め方を、引いてある行から
+const worksIn = (saved: Pick<Snapshot, 'items' | 'members'>, member: Pick<PublicMember, 'id'>) =>
+  saved.items
+    .filter((item) => item.iconUrl && (soloMember(saved.members) || item.memberId === member.id))
+    .slice(0, WORKS_MAX)
+
 function blockNode(saved: Snapshot, block: schema.Block): { node: Child; description: string } {
   // 非公開ブロックも単体だけ確認する。公開フラグを変えるのはメモリ内の複製だけ。
   const visible = { ...block, published: 1 }
@@ -153,6 +166,7 @@ function blockNode(saved: Snapshot, block: schema.Block): { node: Child; descrip
       null,
       saved.site,
       soloMember(saved.members)?.id === data.profile.id,
+      worksIn(saved, data.profile),
     )
   const rendered = renderBlock(visible, data, false, { projectsBase: PRIVATE_PROJECTS })
   return rendered ?? { node: emptyBlock(block), description: '表示できる内容がありません' }
@@ -293,6 +307,7 @@ function memberResponse(
     ) : null,
     saved.site,
     soloMember(members)?.id === member.id,
+    worksIn(memberContext, member),
   )
   return c.html(
     <PreviewLayout

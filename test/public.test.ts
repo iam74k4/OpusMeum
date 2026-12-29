@@ -2602,6 +2602,58 @@ describe('個人ページは1ページ', () => {
     }
   })
 
+  it('紹介文の「見込み | 40 | 人日」の行はマス目に、[Projects] だけの段落はその人の作品の並びになる', async () => {
+    const member = await seedMember({
+      bio: [
+        '見込み | 40 | 人日\n実績 | 4 | 人日',
+        '文の段落です。',
+        'Personal:',
+        '[Projects](/projects)',
+      ].join('\n\n'),
+    })
+    const other = await seedMember({ slug: 'other', name: '別の人' })
+    const icon = '/images/items/icon.png'
+    await seedItem({ slug: 'mine', title: '本人の作品', memberId: member.id, iconUrl: icon })
+    await seedItem({ slug: 'plain', title: 'アイコン無し', memberId: member.id })
+    await seedItem({ slug: null, title: '行き先無し', memberId: member.id, iconUrl: icon })
+    await seedItem({
+      slug: 'draft',
+      title: '未公開',
+      memberId: member.id,
+      iconUrl: icon,
+      published: 0,
+    })
+    await seedItem({ slug: 'theirs', title: '別の人の作品', memberId: other.id, iconUrl: icon })
+
+    const html = await okText('/members/okazaki')
+    const main = mainOf(html)
+    // 値は字で読める。マスは言い直しなので読み上げに渡さず、結果の行だけを塗る
+    expect(main).toContain('<dt>見込み</dt><dd><span class="amounts__value">40人日</span>')
+    const cells = [
+      ...main.matchAll(/<span class="(amounts__cells[^"]*)" aria-hidden="true">(.*?)<\/span>/g),
+    ]
+    expect(cells.map(([, name, body]) => [name, body?.match(/<i>/g)?.length])).toEqual([
+      ['amounts__cells', 40],
+      ['amounts__cells amounts__cells--on', 4],
+    ])
+    const works = main.split('<ul class="works">')[1]?.split('</ul>')[0] ?? ''
+    expect([...works.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual([
+      '/apps/item/mine',
+    ])
+    // 図は文ではないので、説明文は最初の文の段落から取る
+    expect(html).toContain('<meta name="description" content="文の段落です。"/>')
+    // 全体ページは Projects の節を持つので並べず、リンクのまま
+    const whole = await okText('/all')
+    expect(whole).not.toContain('class="works"')
+  })
+
+  it('並べる作品が無ければ、[Projects] の段落はリンクのまま', async () => {
+    await seedMember({ bio: '紹介です。\n\n[Projects](/projects)' })
+    const main = mainOf(await okText('/members/okazaki'))
+    expect(main).not.toContain('class="works"')
+    expect(main).toContain('<a href="/projects"')
+  })
+
   it('紹介文が無ければ、前の Principles の列に値があっても「準備中です」', async () => {
     const member = await seedMember({ bio: '' })
     await oldPrinciples(member.id, '先に動くものを | 試作で確かめます。')

@@ -401,6 +401,12 @@
     1280 以上の本文の列で2列に並び、900 前後と電話では縦に積む。1列は1行約24字以上
   */
   --about-col: 360px;
+  /* About の量の図（.amounts）の1マスの一辺（字の高さほど）と、マスの間 */
+  --amount-cell: 14px;
+  --amount-gap: 3px;
+  /* About に並べる作品（.works）の1列の下限と、アイコンの一辺 */
+  --work-col: 164px;
+  --work-icon: 48px;
   /* アドレスを写す手（.contact-list__copy）の幅。Copy が Copied に変わっても隣の矢印が動かない */
   --copy-w: 56px;
   /* 受付状況の状態の点（.availability__dot）。字の x の高さほど */
@@ -3154,6 +3160,103 @@ body[data-site] > .frame {
 }
 
 /*
+  About の量の図（components.tsx の Amounts）。名前・値・マスの3列を、行をまたいでそろえる。
+  マスは1つが1で、結果の行だけを墨で塗る
+*/
+.amounts {
+  display: grid;
+  grid-template-columns: fit-content(40%) max-content minmax(0, 1fr);
+  gap: var(--sp-3) var(--sp-4);
+  max-width: var(--measure);
+  margin: 0;
+  font-size: var(--fs-md);
+}
+
+.amounts > div,
+.amounts dd {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.amounts dd {
+  grid-column: 2 / -1;
+}
+
+.amounts dt {
+  color: var(--ink-mid);
+}
+
+.amounts__value {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.amounts__cells {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, var(--amount-cell)));
+  gap: var(--amount-gap);
+  padding-top: var(--amount-gap);
+}
+
+.amounts__cells > i {
+  aspect-ratio: 1;
+  border: 1px solid var(--line-strong);
+}
+
+.amounts__cells--on > i {
+  border-color: var(--ink);
+  background: var(--ink);
+  print-color-adjust: exact;
+}
+
+/* About に並べる作品（components.tsx の Works）。アイコンと名前だけを、入るだけ横に並べる */
+.bio > .works {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--work-col), 1fr));
+  gap: var(--sp-5) var(--sp-4);
+  padding: 0;
+  list-style: none;
+}
+
+.bio .works__item {
+  display: grid;
+  grid-template-columns: var(--work-icon) minmax(0, 1fr);
+  grid-template-rows: 1fr 1fr;
+  column-gap: var(--sp-2);
+  color: var(--ink);
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+/* アイコンの絵が持つ余白のぶん左へ寄せ、角丸の縁を上の文の頭にそろえる（.head__icon と同じ） */
+.works__item > img {
+  grid-row: 1 / span 2;
+  width: 100%;
+  height: auto;
+  translate: calc(var(--icon-inset) * -100%) 0;
+}
+
+.works__title {
+  align-self: end;
+  font-weight: 600;
+}
+
+.works__title:last-child {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.works__meta {
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+}
+
+/*
   見出しと説明の組の並び（components.tsx の PairList。相談の流れ）。並べる
   幅があれば横に並べ（1列が --pair-col 以上入るとき）、無ければ縦に積む。組ごとに上へ1本の
   罫線（一覧の行と同じ --line）——折り返しても、どの組も同じ形で始まる。箱（枠・面）には
@@ -4541,6 +4644,11 @@ button.cta[aria-disabled] {
 
   .featured__item:hover .featured__title {
     background-size: 100% 1px;
+  }
+
+  .works__item:hover .works__title {
+    text-decoration: underline;
+    text-underline-offset: var(--sp-1);
   }
 
   .top__status:hover {
