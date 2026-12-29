@@ -93,7 +93,7 @@ npm run lint      # 警告も落とす（--error-on-warnings）。直すなら n
 npm test          # workerd 上で D1・KV ごと動かす
 npm run check:fit # レイアウト——はみ出し・切り取り・上の帯の貼り付け（ブラウザで実測）
 npm run check:admin # 管理画面の実フォーム——入力・競合・プレビュー・スマホ表示（ブラウザで実測）
-npm run check:site  # 公開ページの補助——ショーケース・画面いっぱいの画像・さがす欄・横の見本・入口の作品・写す手と相談のメール・JS 無し・CSP（ブラウザで実測）
+npm run check:site  # 公開ページの補助——ショーケース・画面いっぱいの画像・さがす欄・横の見本・入口の作品・個人ページの図の動き・写す手と相談のメール・JS 無し・CSP（ブラウザで実測）
 npm run check:restore  # deploy が残す D1 の写しを、空の D1 に戻せるか
 npm run check:media-restore # 削除画像の控えから戻せるか
 ```
