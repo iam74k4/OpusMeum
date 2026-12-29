@@ -3,6 +3,7 @@ import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { blockType, DEFAULT_BLOCKS } from '../blocks'
 import {
   type FeaturedItem,
+  type IconItem,
   ITEM_KIND_KEYS,
   type ItemKind,
   type ItemView,
@@ -165,6 +166,22 @@ export async function listFeaturedItems(db: Db): Promise<FeaturedItem[]> {
     orderBy: itemOrder,
     with: { platform: { columns: { label: true } } },
     limit: FEATURED_MAX,
+  })
+  return rows.map(({ platform, ...item }) => ({ ...item, platformLabel: platform?.label ?? null }))
+}
+
+/*
+  個人ページの About に並べる、その人の作品（member.tsx）。アイコンを持つ作品を、公開の並びの
+  先頭から WORKS_MAX 件まで。引くのは出す列だけ
+*/
+export const WORKS_MAX = 6
+export async function listIconItems(db: Db, scope: ItemScope): Promise<IconItem[]> {
+  const rows = await db.query.items.findMany({
+    columns: { type: true, slug: true, title: true, iconUrl: true },
+    where: and(itemsWhere(scope), ne(schema.items.iconUrl, '')),
+    orderBy: itemOrder,
+    with: { platform: { columns: { label: true } } },
+    limit: WORKS_MAX,
   })
   return rows.map(({ platform, ...item }) => ({ ...item, platformLabel: platform?.label ?? null }))
 }

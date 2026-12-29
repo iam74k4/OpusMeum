@@ -382,7 +382,7 @@ const MemberForm = (props: {
               name="bio"
               value={value('bio')}
               rows={10}
-              hint={`「です・ます」で。空行で段落を分ける · 末尾が : の1行（Work:）を空行で挟むと小見出し · ${MARKDOWN_HINT}`}
+              hint={`「です・ます」で。空行で段落を分ける · 末尾が : の1行（Work:）を空行で挟むと小見出し · ${MARKDOWN_HINT} ·「見込み | 40 | 人日」の行を2行以上並べた段落はマス目（40まで） · [Projects](/projects) だけの段落はアイコンのある作品の並び`}
               error={props.errors?.bio}
             />
           </FormDetails>

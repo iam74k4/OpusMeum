@@ -383,7 +383,7 @@ Team に戻る。人数は数えて告知しない。
 - **本文は「です・ます」**（`SITE.heroLead`・紹介文・`SITE.contactLead`・作品の Story）
 - **長い文章の欄（紹介文・作品の本文・メモ）は小さな Markdown**（`src/lib/markdown.ts`。箇条書き・
   太字・リンクだけ。HTML の文字列は作らず、リンクは `isSafeUrl`。説明文と題は `plainText`）。紹介文の
-  「Work:」の行は小見出し（`aboutParts`）
+  「Work:」の行は小見出し（`aboutParts`）、図は `src/lib/figure.ts`
 - **一覧の行の説明（`items.summary`）は常体の2文**（「何であるか。何をしたか。」）。目録の文なので
   本文と文体で分ける
 - ラベル（タグ・役割・年）は名詞のまま。文にしない
