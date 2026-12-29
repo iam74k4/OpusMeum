@@ -404,6 +404,8 @@
   /* About の量の図（.amounts）の1マスの一辺（字の高さほど）と、マスの間 */
   --amount-cell: 14px;
   --amount-gap: 3px;
+  /* About の絵を載せた塊（.picture-parts）の1列の下限。360 の電話で2列、320 で1列 */
+  --picture-col: 150px;
   /* About に並べる作品（.works）の1列の下限と、アイコンの一辺 */
   --work-col: 164px;
   --work-icon: 48px;
@@ -1540,6 +1542,7 @@ body[data-site] > .frame {
   .entry__main :is(h2, h3, p),
   .statement__text,
   .bio :is(p, li),
+  .picture-parts__title,
   .doc__head,
   .gallery__description,
   .career :is(.title, .org, .career__item),
@@ -3203,15 +3206,243 @@ body[data-site] > .frame {
   padding-top: var(--amount-gap);
 }
 
-.amounts__cells > i {
+:is(.amounts__cells, .picture__grid) > i {
   aspect-ratio: 1;
   border: 1px solid var(--line-strong);
 }
 
-.amounts__cells--on > i {
+.amounts__cells--on > i,
+.picture__grid > .on {
   border-color: var(--ink);
   background: var(--ink);
   print-color-adjust: exact;
+}
+
+/*
+  絵を上に載せた塊の並び（components.tsx の PictureParts）。電話で2列、本文の枠が広ければ3列。
+  列の数は画面ではなく本文の枠の幅で決める（900 の窓は左の柱が立って、768 より本文が狭い）。
+  文は列が狭いので、段落の段（--fs-md）より1〜2段小さい
+*/
+.picture-parts {
+  display: grid;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(max(var(--picture-col), (100% - var(--sp-5)) / 2), 1fr)
+    );
+  gap: var(--sp-6) var(--sp-5);
+}
+
+.picture-parts__title {
+  margin-block: var(--sp-4) var(--sp-2);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.picture-parts .bio :is(p, ul) {
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+
+@container page (min-width: 660px) {
+  .picture-parts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--sp-7) var(--sp-6);
+  }
+
+  .picture-parts .bio :is(p, ul) {
+    font-size: var(--fs-base);
+    line-height: 1.8;
+  }
+}
+
+/*
+  塊の上に載る絵（src/ui/pictures.tsx）。枠の形は先に決め（--thumb-ratio）、中の字が長いときだけ
+  下へ伸びる（字を切らない）。中の字は枠の幅で2段——電話の2列では和文の最小、広ければ本文の段
+*/
+.picture {
+  container: picture / inline-size;
+  display: grid;
+  aspect-ratio: var(--thumb-ratio);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+}
+
+.picture > div {
+  display: grid;
+  place-content: center;
+  align-items: center;
+  justify-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+
+.picture svg {
+  display: block;
+  height: auto;
+  fill: currentColor;
+}
+
+.picture__shot {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.picture > .picture__logos {
+  grid-auto-flow: column;
+  gap: 14cqi;
+}
+
+/* 高さの揃わない2つ（六角の印と、横長の字）を、同じ重さに見える幅で並べる */
+.picture__logo {
+  width: 22cqi;
+}
+
+.picture__logo + .picture__logo {
+  width: 36cqi;
+}
+
+.picture > .picture__cells {
+  padding-inline: 0;
+}
+
+.picture__grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 2cqi;
+  width: 78cqi;
+}
+
+.picture__grid > i {
+  background: var(--bg);
+}
+
+/* 左右の余白は広い枠だけ（下の @container）。360 の電話の2列で5字の「エビデンス」が折れない幅を残す */
+.picture__box {
+  width: 100%;
+  padding-block: var(--sp-2);
+  border: 1px solid var(--ink);
+  background: var(--bg);
+  text-align: center;
+}
+
+.picture > .picture__loop {
+  grid-template-columns: 1fr auto 1fr;
+  place-content: center stretch;
+  gap: var(--sp-2) var(--sp-1);
+}
+
+.picture > .picture__answer {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  place-content: center stretch;
+  gap: var(--sp-3) var(--sp-1);
+}
+
+.picture__papers {
+  grid-row: 1 / span 2;
+  width: 26cqi;
+}
+
+.picture__box--ask {
+  grid-column: 3;
+}
+
+.picture__source {
+  grid-column: 1 / span 2;
+  justify-self: start;
+}
+
+/* 吹き出しの先。箱の下の縁に、角の立った四角を45度で半分だけ出す */
+:is(.picture__box--ask, .picture__box--reply) {
+  position: relative;
+}
+
+:is(.picture__box--ask, .picture__box--reply)::after {
+  content: '';
+  position: absolute;
+  bottom: calc(var(--sp-2) * -1 - 1px);
+  width: var(--sp-3);
+  height: var(--sp-3);
+  border: solid var(--ink);
+  border-width: 0 1px 1px 0;
+  background: inherit;
+  rotate: 45deg;
+}
+
+.picture__box--ask::after {
+  right: var(--sp-4);
+}
+
+.picture__box--reply::after {
+  left: var(--sp-4);
+}
+
+.picture__box--reply {
+  background: var(--ink);
+  color: var(--bg);
+  print-color-adjust: exact;
+}
+
+.picture .picture__sheet {
+  fill: var(--bg);
+  stroke: currentColor;
+}
+
+.picture__line {
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+
+.picture > .picture__talk {
+  grid-template-columns: auto minmax(0, 1fr);
+  place-content: center stretch;
+  padding-inline: 10cqi;
+}
+
+.picture__talk > .picture__box {
+  display: grid;
+  place-content: center;
+  height: 100%;
+}
+
+.picture__speaker {
+  width: 11cqi;
+}
+
+.picture__audience {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.picture .picture__seat--back {
+  fill: var(--bg);
+  stroke: var(--line-strong);
+}
+
+@container picture (min-width: 240px) {
+  .picture > div {
+    font-size: var(--fs-md);
+  }
+
+  .picture > :is(.picture__loop, .picture__answer) {
+    gap: var(--sp-4) var(--sp-3);
+    padding-inline: 8cqi;
+  }
+
+  .picture__box {
+    padding: var(--sp-3) var(--sp-2);
+  }
+
+  .picture__arrow {
+    font-size: var(--fs-lg);
+    line-height: 1;
+  }
 }
 
 /* About に並べる作品（components.tsx の Works）。アイコンと名前だけを、入るだけ横に並べる */
@@ -5554,7 +5785,8 @@ body[data-opening] .top > .brand {
     color: var(--ink);
   }
 
-  .entry {
+  .entry,
+  .picture-parts > * {
     break-inside: avoid;
   }
 
@@ -5594,6 +5826,12 @@ body[data-opening] .top > .brand {
   この節はファイルの末尾に置く（素の規則より後ろに書いて上書きする）
 */
 @media (forced-colors: active) {
+  /* 塗ったマスは数そのものなので、塗りを残す（システムの色なら打ち消されない） */
+  .amounts__cells--on > i,
+  .picture__grid > .on {
+    background: CanvasText;
+  }
+
   /* 選んだ種類の塗りは消えるので、下線で示す */
   .draft__topic input:checked + span {
     text-decoration: underline;

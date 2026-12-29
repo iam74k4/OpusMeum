@@ -3238,6 +3238,21 @@ describe('メンバーのフォーム', () => {
     expect(await added.text()).toContain('name="published" value="1" checked=""')
   })
 
+  it('図にできない「図 | …」の行は、非公開でも保存せず、その行と書き方を名指しする', async () => {
+    const signed = await signIn()
+    const save = (bio: string) =>
+      signed('/admin/members', { method: 'POST', body: form({ name: 'Eve', slug: 'eve', bio }) })
+
+    const refused = await save('自動化:\n\n図 | 輪 | テスト | 修正\n\n文です。')
+    expect(refused.status).toBe(400)
+    const html = await refused.text()
+    expect(html).toContain('「図 | 輪 | テスト | 修正」を図にできません')
+    expect(html).toContain('図 | 発表 | AI 活用事例')
+    expect(await db().select().from(schema.members)).toHaveLength(0)
+
+    expect((await save('自動化:\n\n図 | 発表 | 題\n\n文です。')).status).toBe(303)
+  })
+
   it('経歴とできごとの欄は、いまの行の書き方（「現在」で終わる）を書く前に言う', async () => {
     /*
       期間は「2024.03 — 現在」で、先を空けない（CLAUDE.md「文言」。「2024.03 —」は書きかけに

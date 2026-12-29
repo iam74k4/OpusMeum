@@ -1,7 +1,7 @@
 import type { Child } from 'hono/jsx'
 import { memberUnits } from '../../blocks'
-import type { IconItem, PublicMember } from '../../domain'
-import { figureOf } from '../../lib/figure'
+import type { IconItem, PictureItem, PublicMember } from '../../domain'
+import { figureOf, pictureOf } from '../../lib/figure'
 import { headlineText } from '../../lib/format'
 import { plainText } from '../../lib/markdown'
 import { SITE, type SiteSettings } from '../../site'
@@ -67,6 +67,13 @@ export const showsWorks = (member: PublicMember) =>
     part.paragraphs.some((text) => figureOf(text)?.kind === 'works'),
   )
 
+// 紹介文の「図 | 作品 | 題」が指す題（無ければ、呼ぶ側は作品を引かない）
+export const picturedTitles = (member: PublicMember) =>
+  memberUnits(member).about.flatMap((part) => {
+    const picture = pictureOf(part)
+    return picture?.kind === 'work' ? [picture.title] : []
+  })
+
 // band は名札の下に置く一覧への帯（呼ぶ側が決める。1人のサイトのプロフィールでは null）
 /*
   titled は「この人がサイトの持ち主として名乗るか」（1人のサイトのその人）。そのときは大見出し
@@ -79,6 +86,7 @@ export function memberPage(
   site: SiteSettings = SITE,
   titled = false,
   works: IconItem[] = [],
+  pictured: PictureItem[] = [],
 ) {
   // 開き方は src/blocks.ts の memberUnits が正（全体ページの Profile の節も同じ式を読む）
   const { about, skills, career } = memberUnits(member)
@@ -131,7 +139,7 @@ export function memberPage(
           紹介文が無ければ「準備中です」
         */}
         {about.length ? (
-          <AboutParts parts={about} level={3} works={works} />
+          <AboutParts parts={about} level={3} works={works} pictured={pictured} />
         ) : (
           <Note paragraphs={[]}>
             <Empty>準備中です</Empty>

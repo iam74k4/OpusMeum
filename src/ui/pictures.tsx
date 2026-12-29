@@ -1,0 +1,176 @@
+import type { Child } from 'hono/jsx'
+import type { PictureItem } from '../domain'
+import type { LogoName, Picture } from '../lib/figure'
+
+/*
+  個人ページの About の塊の上に載る絵（src/lib/figure.ts の Picture）。文を読む前に、何の話かを
+  見せる。字と線と墨の面だけで組み、色は currentColor と app.css の段を継ぐ。
+
+  図の中の字は SVG に入れず HTML で置く——SVG の中の字は絵と一緒に縮み、電話の2列では和文の
+  最小（--fs-meta）を割った。SVG は字を持たない形（ロゴ・紙・人）だけ。
+
+  枠は1つの絵として名前を持つ（role="img"）。中の箱と矢印を1つずつ読み上げさせない。
+*/
+
+/*
+  技術のロゴ。1色で描くので、形はそのままに色だけを墨に替える。
+    C#    Devicon（MIT License, Copyright (c) 2015 konpa）
+    .NET  Simple Icons（CC0 1.0）
+*/
+const LOGOS: Record<LogoName, { viewBox: string; path: string }> = {
+  'C#': {
+    viewBox: '9 0 110 128',
+    path: 'M117.5 33.5l.3-.2c-.6-1.1-1.5-2.1-2.4-2.6L67.1 2.9c-.8-.5-1.9-.7-3.1-.7-1.2 0-2.3.3-3.1.7l-48 27.9c-1.7 1-2.9 3.5-2.9 5.4v55.7c0 1.1.2 2.3.9 3.4l-.2.1c.5.8 1.2 1.5 1.9 1.9l48.2 27.9c.8.5 1.9.7 3.1.7 1.2 0 2.3-.3 3.1-.7l48-27.9c1.7-1 2.9-3.5 2.9-5.4V36.1c.1-.8 0-1.7-.4-2.6zm-53.5 70c-21.8 0-39.5-17.7-39.5-39.5S42.2 24.5 64 24.5c14.7 0 27.5 8.1 34.3 20l-13 7.5C81.1 44.5 73.1 39.5 64 39.5c-13.5 0-24.5 11-24.5 24.5s11 24.5 24.5 24.5c9.1 0 17.1-5 21.3-12.4l12.9 7.6c-6.8 11.8-19.6 19.8-34.2 19.8zM115 62h-3.2l-.9 4h4.1v5h-5l-1.2 6h-4.9l1.2-6h-3.8l-1.2 6h-4.8l1.2-6H94v-5h3.5l.9-4H94v-5h5.3l1.2-6h4.9l-1.2 6h3.8l1.2-6h4.8l-1.2 6h2.2v5zm-12.7 4h3.8l.9-4h-3.8z',
+  },
+  '.NET': {
+    viewBox: '0 7 24 10',
+    path: 'M24 8.77h-2.468v7.565h-1.425V8.77h-2.462V7.53H24zm-6.852 7.565h-4.821V7.53h4.63v1.24h-3.205v2.494h2.953v1.234h-2.953v2.604h3.396zm-6.708 0H8.882L4.78 9.863a2.896 2.896 0 0 1-.258-.51h-.036c.032.189.048.592.048 1.21v5.772H3.157V7.53h1.659l3.965 6.32c.167.261.275.442.323.54h.024c-.04-.233-.06-.629-.06-1.185V7.529h1.372zm-8.703-.693a.868.829 0 0 1-.869.829.868.829 0 0 1-.868-.83.868.829 0 0 1 .868-.828.868.829 0 0 1 .869.829Z',
+  },
+}
+
+const Shape = ({
+  class: name,
+  viewBox,
+  children,
+}: {
+  class: string
+  viewBox: string
+  children: Child
+}) => (
+  <svg class={name} viewBox={viewBox} aria-hidden="true" focusable="false">
+    {children}
+  </svg>
+)
+
+const Frame = ({ kind, label, children }: { kind: string; label: string; children: Child }) => (
+  <div class="picture" role="img" aria-label={label}>
+    <div class={`picture__${kind}`}>{children}</div>
+  </div>
+)
+
+// 重ねた紙。手前の1枚にだけ行を引く
+const SHEETS = [
+  [13, 1],
+  [7, 7],
+  [1, 13],
+] as const
+const Papers = () => (
+  <Shape class="picture__papers" viewBox="0 0 50 60">
+    {SHEETS.map(([x, y]) => (
+      <rect key={x} class="picture__sheet" x={x} y={y} width="36" height="46" />
+    ))}
+    <path class="picture__line" d="M8 24H30M8 31H27M8 38H30M8 45H21" />
+  </Shape>
+)
+
+// 人は正円の頭と半円の肩。席は後ろの列が線だけ、手前の列が墨
+const person = (x: number, y: number, r: number) => ({
+  head: { cx: x, cy: y, r },
+  body: `M${x - r * 1.8} ${y + r * 3.1}a${r * 1.8} ${r * 1.8} 0 0 1 ${r * 3.6} 0z`,
+})
+const SEATS = [
+  ...Array.from({ length: 7 }, (_, i) => ({ row: 'back', ...person(12 + i * 24, 7, 5.5) })),
+  ...Array.from({ length: 6 }, (_, i) => ({ row: 'front', ...person(24 + i * 24, 22, 5.5) })),
+]
+const Speaker = () => (
+  <Shape class="picture__speaker" viewBox="0 0 24 42">
+    <circle cx="12" cy="7" r="7" />
+    <path d="M1 42V28a11 11 0 0 1 22 0V42z" />
+  </Shape>
+)
+const Audience = () => (
+  <Shape class="picture__audience" viewBox="0 0 168 40">
+    {SEATS.map((seat) => (
+      <g key={seat.body} class={`picture__seat picture__seat--${seat.row}`}>
+        <path d={seat.body} />
+        <circle {...seat.head} />
+      </g>
+    ))}
+  </Shape>
+)
+
+/*
+  works は「作品」の絵が題で引く作品。無ければ（非公開にした・題を変えた）絵ごと出さず、
+  見出しと文だけが残る——代わりの絵は置かない
+*/
+export const PictureFrame = ({ picture, works }: { picture: Picture; works: PictureItem[] }) => {
+  switch (picture.kind) {
+    case 'logos':
+      return (
+        <Frame kind="logos" label={`${picture.names.join(' と ')} のロゴ`}>
+          {picture.names.map((name) => (
+            <Shape key={name} class="picture__logo" viewBox={LOGOS[name].viewBox}>
+              <path d={LOGOS[name].path} />
+            </Shape>
+          ))}
+        </Frame>
+      )
+    case 'cells': {
+      const { whole, part } = picture
+      const [from, to] = [whole, part].map((row) => `${row.label}${row.amount}${row.unit}`)
+      return (
+        <Frame kind="cells" label={`${from}、${to}`}>
+          <span class="picture__grid">
+            {Array.from({ length: whole.amount }, (_, cell) => (
+              <i key={cell} class={cell < part.amount ? 'on' : undefined} />
+            ))}
+          </span>
+          <span>
+            {from} → {to}
+          </span>
+        </Frame>
+      )
+    }
+    case 'loop': {
+      const [first, second, third, fourth] = picture.steps
+      return (
+        <Frame kind="loop" label={`${picture.steps.join('、')}の繰り返し`}>
+          <span class="picture__box">{first}</span>
+          <span class="picture__arrow">→</span>
+          <span class="picture__box">{second}</span>
+          <span class="picture__arrow">↑</span>
+          <span />
+          <span class="picture__arrow">↓</span>
+          <span class="picture__box">{fourth}</span>
+          <span class="picture__arrow">←</span>
+          <span class="picture__box">{third}</span>
+        </Frame>
+      )
+    }
+    case 'answer':
+      return (
+        <Frame
+          kind="answer"
+          label={`${picture.question}に、${picture.source}をもとに${picture.answer}`}
+        >
+          <Papers />
+          <span class="picture__box picture__box--ask">{picture.question}</span>
+          <span class="picture__arrow">→</span>
+          <span class="picture__box picture__box--reply">{picture.answer}</span>
+          <span class="picture__source">{picture.source}</span>
+        </Frame>
+      )
+    case 'talk':
+      return (
+        <Frame kind="talk" label={`「${picture.topic}」の発表`}>
+          <Speaker />
+          <span class="picture__box">{picture.topic}</span>
+          <Audience />
+        </Frame>
+      )
+    case 'work': {
+      const work = works.find((item) => item.title === picture.title && item.imageUrl)
+      return work ? (
+        <div class="picture">
+          <img
+            class="picture__shot"
+            src={work.imageUrl ?? undefined}
+            alt={work.imageAlt}
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
+      ) : null
+    }
+  }
+}

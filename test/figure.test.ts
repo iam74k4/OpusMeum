@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { figureOf } from '../src/lib/figure'
+import { aboutParts } from '../src/blocks'
+import { figureOf, PICTURE_EXAMPLES, pictureError, pictureOf } from '../src/lib/figure'
 
 describe('figureOf', () => {
   it('単位のそろった整数の行が2行以上なら、マス目の量', () => {
@@ -33,5 +34,75 @@ describe('figureOf', () => {
     expect(figureOf('[つくったもの](/projects)')).toEqual({ kind: 'works' })
     expect(figureOf('一覧は [Projects](/projects)')).toBeNull()
     expect(figureOf('[Contact](/contact)')).toBeNull()
+  })
+})
+
+describe('pictureOf', () => {
+  const of = (...paragraphs: string[]) => pictureOf({ heading: '見出し', paragraphs })
+
+  it('小見出しのすぐ下の「図 | 種類 | …」を絵にする', () => {
+    expect(of('図 | ロゴ | C# | .NET', '文です。')).toEqual({
+      kind: 'logos',
+      names: ['C#', '.NET'],
+    })
+    expect(of('図 | 輪 | テスト | エビデンス | NG を修正 | 再テスト')).toEqual({
+      kind: 'loop',
+      steps: ['テスト', 'エビデンス', 'NG を修正', '再テスト'],
+    })
+    expect(of('図 | 問答 | ドキュメント | 問い合わせ | 回答')).toEqual({
+      kind: 'answer',
+      source: 'ドキュメント',
+      question: '問い合わせ',
+      answer: '回答',
+    })
+    expect(of('図 | 発表 | AI 活用事例')).toEqual({ kind: 'talk', topic: 'AI 活用事例' })
+    expect(of('図 | 作品 | AppMixer')).toEqual({ kind: 'work', title: 'AppMixer' })
+  })
+
+  it('2行の量は、全体のうちのいくつかを塗る1つのマス目。描けない量は文の中の図のまま', () => {
+    expect(of('見込み | 40 | 人日\n実績 | 4 | 人日')).toEqual({
+      kind: 'cells',
+      whole: { label: '見込み', amount: 40, unit: '人日' },
+      part: { label: '実績', amount: 4, unit: '人日' },
+    })
+    expect(of('前 | 4 | 人日\n後 | 40 | 人日')).toBeNull()
+    expect(of('A | 4 | 人日\nB | 3 | 人日\nC | 2 | 人日')).toBeNull()
+  })
+
+  it('小見出しの無い塊と、2つ目より後の段落は絵にしない', () => {
+    expect(pictureOf({ heading: null, paragraphs: ['図 | 発表 | 題'] })).toBeNull()
+    expect(of('文です。', '図 | 発表 | 題')).toBeNull()
+    expect(of('[Projects](/projects)')).toBeNull()
+  })
+})
+
+describe('pictureError', () => {
+  const error = (bio: string) => pictureError(aboutParts(bio))
+
+  it('管理画面のヒントに出す例は、どれもそのまま通る', () => {
+    for (const example of PICTURE_EXAMPLES) {
+      expect(error(`見出し:\n\n${example}\n\n文です。`), example).toBeNull()
+    }
+  })
+
+  it('図にできない行と、置き場の違う行を名指しする', () => {
+    for (const line of [
+      '図 | ロゴ | COBOL',
+      '図 | 輪 | テスト | 修正',
+      '図 | 輪 | テスト | | 修正 | 再テスト',
+      '図 | 発表',
+      '図 | 知らない種類 | 字',
+      '図｜発表｜題',
+      '図 | 発表 | 題\n続けて書いた文です。',
+    ]) {
+      const [first] = line.split('\n')
+      expect(error(`見出し:\n\n${line}`), line).toContain(`「${first}」を図にできません`)
+    }
+    expect(error('図 | 発表 | 題')).toContain('小見出し')
+    expect(error('見出し:\n\n文です。\n\n図 | 発表 | 題')).toContain('小見出し')
+  })
+
+  it('「図」で始まるだけの文は見ない', () => {
+    expect(error('図で説明します。\n\n見出し:\n\n図は 1 | 2 の形です。')).toBeNull()
   })
 })
