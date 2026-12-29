@@ -30,6 +30,7 @@ export async function resetDb() {
   await database.delete(schema.itemTags)
   await database.delete(schema.items)
   await database.delete(schema.sessions)
+  await database.delete(schema.accessKeys)
   await database.delete(schema.userIdentities)
   await database.delete(schema.ownerClaims)
   await database.delete(schema.oauthStates)

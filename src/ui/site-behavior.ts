@@ -4,7 +4,8 @@ import { VIEWER_INIT } from './viewer-behavior'
 /*
   公開ページの補助（1本）。文・作品・連絡先は HTML で出し、ここは操作を良くする
   （CLAUDE.md「JavaScript とリンク」）。作品のページのショーケース（gallery-behavior.ts）と、
-  画像を画面いっぱいで見る枠（viewer-behavior.ts）、入口の作品・Contact（この下）と、次の2つ。
+  画像を画面いっぱいで見る枠（viewer-behavior.ts）、入口の作品・個人ページの図・Contact（この下）と、
+  次の2つ。
 
   - さがす欄（components.tsx の Finder）: 打つたびに、語に当たらない行をその場で隠す。規則は
     サーバーと同じ（lib/format.ts の findWords / findHit。全角と半角・大文字と小文字を区別せず、
@@ -169,6 +170,55 @@ const FEATURED_INIT = `root => {
 }`
 
 /*
+  個人ページの図（pictures.tsx）。画面に入ったら1回だけ動かし、押すともう一度動かす。動きそのものは
+  app.css の [data-motion] が持ち、ここは始まりと終わりを決めるだけ。
+
+  - 待つあいだ（wait）は始まりの姿で止めておき、4割見えたら動かす（play）。終わったら印を外すので、
+    残るのはサーバーが描いた姿そのもの。並んだ図は少しずつずらす（一度に動くと、どれも見られない）
+  - マスと客席は、何番目かを --at（0〜1）で渡す。数字は最初のマスと一緒に出て、マスが出るたびに
+    数え上げる
+  - 動きを減らす設定では何もしない。途中で設定が変わったら、動きが消えて終わりの姿になる
+*/
+const PICTURES_INIT = `root => {
+  const view = root.defaultView;
+  const pictures = [...root.querySelectorAll('.picture')];
+  if (!view.IntersectionObserver || view.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const play = async picture => {
+    picture.dataset.motion = 'play';
+    await Promise.allSettled(picture.getAnimations({subtree: true}).map(one => one.finished));
+    picture.querySelectorAll('.picture__amount').forEach(row => count(row));
+    delete picture.dataset.motion;
+  };
+  const count = (row, shown) => {
+    const cells = row.querySelector('.picture__grid').children;
+    row.querySelector('.picture__count > span').textContent = shown || cells.length;
+  };
+  let next = 0;
+  const seen = new view.IntersectionObserver(entries => entries.forEach(({isIntersecting, target}) => {
+    if (!isIntersecting) return;
+    seen.unobserve(target);
+    const now = view.performance.now();
+    next = Math.max(now, next + 350);
+    view.setTimeout(play, next - now, target);
+  }), {threshold: 0.4});
+  pictures.forEach(picture => {
+    picture.querySelectorAll('.picture__grid, .picture__audience').forEach(group => {
+      [...group.children].forEach((one, index, all) => one.style.setProperty('--at', (index + 1) / all.length));
+    });
+    picture.querySelectorAll('.picture__amount').forEach(row => {
+      row.querySelector('.picture__count').style.setProperty('--at', row.querySelector('i').style.getPropertyValue('--at'));
+    });
+    picture.addEventListener('animationstart', ({target}) => {
+      if (target.localName === 'i') count(target.closest('.picture__amount'), [...target.parentNode.children].indexOf(target) + 1);
+    });
+    picture.addEventListener('click', () => { if (!picture.dataset.motion) play(picture); });
+    picture.dataset.replay = '';
+    picture.dataset.motion = 'wait';
+    seen.observe(picture);
+  });
+}`
+
+/*
   Contact の補助。写す手（data-copy。連絡先の表のアドレスと、書いた文面）と、相談のメール
   （data-draft。components.tsx の MailForm）。どちらも HTML では hidden で、ここが動くときだけ現れる。
 
@@ -273,6 +323,6 @@ const CONTACT_INIT = `root => {
   draft.hidden = false;
 }`
 
-export const SITE_BEHAVIOR = `(()=>{(${GALLERY_INIT})(document);(${VIEWER_INIT})(document);(${FIND_INIT})(document);(${FEATURED_INIT})(document);(${CONTACT_INIT})(document);})();`
+export const SITE_BEHAVIOR = `(()=>{(${GALLERY_INIT})(document);(${VIEWER_INIT})(document);(${FIND_INIT})(document);(${FEATURED_INIT})(document);(${PICTURES_INIT})(document);(${CONTACT_INIT})(document);})();`
 
-export const SITE_CSP = 'sha256-Z4fBwDfmaewCs6Vkvr+T722s5oCF9zBqrlt2lZjJ8sM='
+export const SITE_CSP = 'sha256-ge+Q12OR5v6c7dL9cEkT3L85p2PhVcrUMeST8SC6jrE='

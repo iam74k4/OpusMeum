@@ -437,6 +437,8 @@
   --dur-page: 200ms;
   --dur-chip: 360ms;
   --stagger: 70ms;
+  /* 個人ページの図の動きの1拍（「動き」の節の .picture[data-motion]）。図1つは 17〜26 拍 */
+  --beat: 100ms;
   /*
     読み込みの幕（外から入口へ来たときだけ。src/lib/page-cache.ts の fromInside。「動き」の節の
     .opening）。--opening-load は幕のロゴの下で線が満ちるあいだ（幕は閉じたまま。ページはもう
@@ -3329,6 +3331,11 @@ body[data-site] > .frame {
   gap: 1.2cqi;
 }
 
+/* 打つように出る字（「動き」の節）。切り抜けるように、行の中の箱にする */
+.picture__said {
+  display: inline-block;
+}
+
 /* 左右の余白は広い枠だけ（下の @container）。360 の電話の2列で「コーディング」が折れない幅を残す */
 .picture__box {
   width: 100%;
@@ -5146,7 +5153,7 @@ button.cta[aria-disabled] {
 /* ====================================================== 動き */
 
 /*
-  サイトの動き。どれも CSS だけで（補助の script は動きを付けない）、動きを減らす設定では
+  サイトの動き。どれも CSS だけで（補助の script は個人ページの図を始める合図だけ）、動きを減らす設定では
   上の @media (prefers-reduced-motion: reduce) が全部止め、止まった姿は動きの終わりの姿と
   同じになる。持ち主が動画で見て選んだ組:
     - 読み込みの幕（外から入口へ来たときだけ）: 真っ黒の幕の真ん中のロゴの下で、線が読み込みの
@@ -5157,7 +5164,7 @@ button.cta[aria-disabled] {
       下の職種の一覧は、いま打っている言葉に印を移す
     - ページを移るとき: 本文が少し下から入り、目次の印が左から満ちる（横に滑らせると字ごと
       伸び縮みして見えた）。作品名は作品のページの見出しへつながる（itemTransition）
-    - 画面に入るとき: 節の見出しの罫線が伸び、一覧の行が入る
+    - 画面に入るとき: 節の見出しの罫線が伸び、一覧の行が入る。個人ページの図が1回だけ動く
     - 触ったとき（入力手段の節）: 行の題に下線が伸び、押し手は左から色が満ちる
   スクロールに連動するものは @supports で括る（知らないブラウザでは止まった姿のまま）。
 */
@@ -5684,6 +5691,292 @@ body[data-opening] .top > .brand {
     animation: rise linear both;
     animation-timeline: view();
     animation-range: entry 0% entry 70%;
+  }
+}
+
+/*
+  個人ページの図（src/ui/pictures.tsx）。画面に入ると1回だけ動く。いつ始めるかは補助
+  （site-behavior.ts の PICTURES_INIT）が決め、待つあいだは data-motion="wait"（始まりの姿で
+  止める）、動くあいだは "play"、終わったら印を外す。どの動きも、印の無い素の姿で終わる。
+
+  紙・強制色・動きを減らす設定では括りごと効かない——まだ動いていない図を刷ると、始まりの姿
+  （空の枠）が紙に出てしまう。
+
+  時刻は拍（--beat）で数える。マスと客席の --at は、並びの何番目か（0〜1。補助が渡す）
+*/
+@media only screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .picture[data-replay] {
+    cursor: pointer;
+  }
+
+  .picture[data-motion='wait'] {
+    --play: paused;
+  }
+
+  .picture[data-motion='play'] {
+    --play: running;
+  }
+
+  /* 量: 見込みのマスが並び、続いて実績のマスが1つずつ埋まる。数字も一緒に数える */
+  .picture[data-motion] .picture__amount :is(i, .picture__count) {
+    animation: picture-show 1ms linear calc(var(--beat) * 8.5 * var(--at)) both var(--play);
+  }
+
+  .picture[data-motion] .picture__amount:last-child :is(i, .picture__count) {
+    animation-delay: calc(var(--beat) * (10 + 6 * var(--at)));
+  }
+
+  /* 工程: いまの工程を墨で塗る。NG なら前の工程へ戻り、もう一度テストして終わる */
+  .picture[data-motion] .picture__flow > .picture__box:nth-of-type(1) {
+    animation: picture-ink calc(var(--beat) * 3.4) var(--play);
+  }
+
+  .picture[data-motion] .picture__flow > .picture__box:nth-of-type(3) {
+    animation: picture-ink calc(var(--beat) * 4.8) calc(var(--beat) * 6) var(--play);
+  }
+
+  .picture[data-motion] .picture__flow > .picture__box:nth-of-type(5) {
+    animation: picture-blank calc(var(--beat) * 13.6) var(--play);
+  }
+
+  .picture[data-motion] .picture__flow:has(.picture__back) > .picture__box:nth-of-type(3) {
+    animation:
+      picture-ink calc(var(--beat) * 4.8) calc(var(--beat) * 6) var(--play),
+      picture-ink calc(var(--beat) * 3.4) calc(var(--beat) * 21) var(--play);
+  }
+
+  .picture[data-motion] .picture__flow:has(.picture__back) > .picture__box:nth-of-type(5) {
+    animation:
+      picture-blank calc(var(--beat) * 13.6) var(--play),
+      picture-blank calc(var(--beat) * 8.8) calc(var(--beat) * 17) var(--play);
+  }
+
+  .picture[data-motion] .picture__turn {
+    animation: picture-turn calc(var(--beat) * 2.6) linear calc(var(--beat) * 3.4) both var(--play);
+  }
+
+  .picture[data-motion] .picture__turn:nth-of-type(4) {
+    animation-delay: calc(var(--beat) * 10.8);
+  }
+
+  .picture[data-motion] .picture__back {
+    animation: picture-back calc(var(--beat) * 4) linear calc(var(--beat) * 17) both var(--play);
+  }
+
+  /* 問答: 問いを打ち、資料をめくって、矢印の先に答えを打つ */
+  .picture[data-motion] .picture__box--ask {
+    animation: picture-show var(--dur-fast) linear both var(--play);
+  }
+
+  .picture[data-motion] .picture__box--ask > .picture__said {
+    animation: picture-wipe calc(var(--beat) * 5) steps(var(--n)) calc(var(--beat) * 1.5) both
+      var(--play);
+  }
+
+  .picture[data-motion] .picture__papers {
+    overflow: visible;
+  }
+
+  .picture[data-motion] .picture__papers > * {
+    animation: picture-lift calc(var(--beat) * 4.6) ease-in-out calc(var(--beat) * 7) var(--play);
+  }
+
+  .picture[data-motion] .picture__papers > :nth-child(2) {
+    animation-delay: calc(var(--beat) * 9.2);
+  }
+
+  .picture[data-motion] .picture__papers > :nth-child(n + 3) {
+    animation-delay: calc(var(--beat) * 11.4);
+  }
+
+  .picture[data-motion] .picture__arrow {
+    animation: picture-arrow calc(var(--beat) * 2.6) linear calc(var(--beat) * 15) both var(--play);
+  }
+
+  .picture[data-motion] .picture__box--reply {
+    animation: picture-show var(--dur-fast) linear calc(var(--beat) * 17.6) both var(--play);
+  }
+
+  .picture[data-motion] .picture__box--reply > .picture__said {
+    animation: picture-wipe calc(var(--beat) * 5) steps(var(--n)) calc(var(--beat) * 19) both
+      var(--play);
+  }
+
+  /* ロゴ: 縁をなぞってから塗る */
+  .picture[data-motion] .picture__logo > path {
+    stroke: currentColor;
+    animation: picture-trace calc(var(--beat) * 12) linear both var(--play);
+  }
+
+  .picture[data-motion] .picture__logo + .picture__logo > path {
+    animation-delay: calc(var(--beat) * 4);
+  }
+
+  /* 発表: 話す人が出て、スクリーンが下り、題を打つと席が埋まる */
+  .picture[data-motion] .picture__speaker {
+    animation: picture-enter calc(var(--beat) * 4.4) var(--ease) both var(--play);
+  }
+
+  .picture[data-motion] .picture__talk > .picture__box {
+    animation: picture-unroll calc(var(--beat) * 4) var(--ease) calc(var(--beat) * 2.6) both
+      var(--play);
+  }
+
+  .picture[data-motion] .picture__talk > .picture__box > .picture__said {
+    animation: picture-wipe calc(var(--beat) * 4) steps(var(--n)) calc(var(--beat) * 5) both
+      var(--play);
+  }
+
+  .picture[data-motion] .picture__seat {
+    animation: picture-show var(--dur-fast) linear calc(var(--beat) * (8 + 10 * var(--at))) both
+      var(--play);
+  }
+
+  .picture[data-motion] .picture__crowd {
+    animation: picture-show var(--dur-fast) linear calc(var(--beat) * 19.4) both var(--play);
+  }
+
+  /* アプリ: Mac は音量のつまみが動き、iPhone はやり取りが上から順に出る */
+  .picture[data-motion] .picture__slider > circle {
+    animation: picture-slide calc(var(--beat) * 6.8) var(--ease) var(--beat) both var(--play);
+  }
+
+  .picture[data-motion] .picture__slider:nth-of-type(2) > circle {
+    animation-delay: calc(var(--beat) * 3);
+  }
+
+  .picture[data-motion] .picture__slider:nth-of-type(3) > circle {
+    animation-delay: calc(var(--beat) * 5);
+  }
+
+  .picture[data-motion] .picture__msg {
+    --rise: var(--sp-1);
+    animation: rise calc(var(--beat) * 2) var(--ease) calc(var(--beat) * 7.6) both var(--play);
+  }
+
+  .picture[data-motion] .picture__msg:nth-of-type(3) {
+    animation-delay: calc(var(--beat) * 9.8);
+  }
+
+  .picture[data-motion] .picture__msg:nth-of-type(4) {
+    animation-delay: calc(var(--beat) * 12);
+  }
+
+  .picture[data-motion] .picture__msg:nth-of-type(5) {
+    animation-delay: calc(var(--beat) * 14.2);
+  }
+}
+
+@keyframes picture-show {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes picture-ink {
+  from,
+  to {
+    background: var(--ink);
+    color: var(--bg);
+  }
+}
+
+@keyframes picture-blank {
+  from,
+  to {
+    background: var(--bg);
+    color: var(--ink);
+  }
+}
+
+@keyframes picture-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes picture-unroll {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* 線は箱の外へ出て次の箱に届くので、切り抜く枠も外へ広げる。横に引いてから、縦に引く */
+@keyframes picture-turn {
+  from {
+    clip-path: inset(-2px 100% 45% 0);
+  }
+  40% {
+    clip-path: inset(-2px 0 45% 0);
+  }
+  to {
+    clip-path: inset(-2px 0 -60% 0);
+  }
+}
+
+@keyframes picture-back {
+  from {
+    clip-path: inset(45% -2px 0 103%);
+  }
+  30% {
+    clip-path: inset(45% -2px 0 60%);
+  }
+  70% {
+    clip-path: inset(-60% -2px 0 60%);
+  }
+  to {
+    clip-path: inset(-60% -2px 0 0);
+  }
+}
+
+@keyframes picture-arrow {
+  from {
+    clip-path: inset(-100% 100% -100% 0);
+  }
+  to {
+    clip-path: inset(-100% -2px -100% 0);
+  }
+}
+
+@keyframes picture-lift {
+  50% {
+    translate: 0 calc(var(--sp-1) * -1);
+  }
+}
+
+@keyframes picture-trace {
+  from {
+    fill-opacity: 0;
+    stroke-dasharray: 0 1;
+  }
+  75% {
+    fill-opacity: 0;
+    stroke-dasharray: 1 1;
+    stroke-opacity: 1;
+  }
+  to {
+    fill-opacity: 1;
+    stroke-dasharray: 1 1;
+    stroke-opacity: 0;
+  }
+}
+
+@keyframes picture-enter {
+  from {
+    opacity: 0;
+    translate: calc(var(--sp-5) * -1) 0;
+  }
+}
+
+@keyframes picture-slide {
+  from {
+    translate: var(--from) 0;
   }
 }
 
