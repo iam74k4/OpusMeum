@@ -2652,7 +2652,7 @@ describe('個人ページは1ページ', () => {
       bio: [
         '紹介の文です。',
         '自動化:',
-        '図 | 流れ | 設計 | コーディング | テスト',
+        '図 | 流れ | 設計 | コーディング | 自動テスト | NG',
         '自動化の文です。',
         'アプリ:',
         '図 | アプリ',
@@ -2672,7 +2672,7 @@ describe('個人ページは1ページ', () => {
       // 絵 → 小見出し → 文。図の行は字のまま出さない
       expect(parts, path).toMatch(
         new RegExp(
-          `^<div><div class="picture" role="img" aria-label="設計、コーディング、テストの流れ">.*?</div></div><${level} class="picture-parts__title">自動化</${level}><div class="bio"><p>自動化の文です。</p>`,
+          `^<div><div class="picture" role="img" aria-label="設計、コーディング、自動テストの流れ。NG ならコーディングへ戻る">.*?</div></div><${level} class="picture-parts__title">自動化</${level}><div class="bio"><p>自動化の文です。</p>`,
         ),
       )
       expect(parts, path).toContain('aria-label="Mac と iPhone のアプリの画面"')
@@ -2682,6 +2682,17 @@ describe('個人ページは1ページ', () => {
         `<div><${level} class="picture-parts__title">図の無い話</${level}><div class="bio"><p>図の無い文です。</p>`,
       )
     }
+  })
+
+  it('見込みと実績は、別々のマスの並びで見比べる', async () => {
+    // 1つのマス目の一部だけを塗ると、「40 のうち 4 まで進んだ」という進み具合に見えた
+    await seedMember({ bio: '工数:\n\n見込み | 40 | 人日\n実績 | 4 | 人日\n\n文です。' })
+    const main = mainOf(await okText('/members/okazaki'))
+    const cells = (kind: string) =>
+      main.match(new RegExp(`<span class="${kind}">((?:<i></i>)+)</span>`))?.[1]?.match(/<i>/g)
+    expect(main).toContain('aria-label="見込み40人日、実績4人日"')
+    expect(cells('picture__grid')).toHaveLength(40)
+    expect(cells('picture__grid picture__grid--on')).toHaveLength(4)
   })
 
   it('並べる作品が無ければ、[Projects] の段落はリンクのまま', async () => {
@@ -2949,6 +2960,23 @@ describe('1人のサイトのプロフィール', () => {
 
     expect(mainOf(await okText('/'))).toContain('class="cta" href="/projects"')
     expect(mainOf(await okText('/members/okazaki'))).not.toContain('class="band"')
+  })
+
+  it('経歴のあとは Contact へ続く。連絡先の無いサイトと2人以上のサイトでは出さない', async () => {
+    await seedMember(FULL)
+    const link = '<a class="cta" href="/contact" lang="en">Contact'
+    const main = mainOf(await okText('/members/okazaki'))
+    expect(main.indexOf(link)).toBeGreaterThan(main.indexOf('id="career"'))
+
+    // 行き先の無い押し手を置かない
+    await saveSiteSettings(db(), { ...SITE, email: '', github: '', discord: '' })
+    await touch()
+    expect(mainOf(await okText('/members/okazaki'))).not.toContain('class="cta"')
+
+    await saveSiteSettings(db(), SITE)
+    await seedMember({ slug: 'hoshino', name: '星野' })
+    await touch()
+    expect(mainOf(await okText('/members/okazaki'))).not.toContain('class="cta"')
   })
 
   it('全体ページでは、Team のカードの代わりにプロフィールを1つの節として置く', async () => {

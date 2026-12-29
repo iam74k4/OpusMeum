@@ -77,6 +77,7 @@ flowchart LR
     Profile -->|"目次（サイトのもの。Team に印／1人のサイトは Profile に印）"| Screen
     Profile -->|"このメンバーのつくったものの帯（2人以上のサイト）"| Filtered
     Profile -->|"/members/:slug/contact → 301"| Contact
+    Profile -->|"経歴のあとの「Contact →」（1人のサイト）"| Contact
 
     Whole -->|"上の帯のロゴ"| Top
 

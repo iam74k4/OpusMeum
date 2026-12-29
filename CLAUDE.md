@@ -216,8 +216,8 @@ admin.css が `navigation: none` で打ち消し、動きを減らす設定で�
 **飾りの形を持たない。** 字と罫線だけで組む。経歴の行はどれも同じ形で、いまの行にも印を付けない（`test/theme.test.ts` の
 「天体の飾りを持たない」）。印（`src/ui/icons.tsx`）も直線と正円だけで、線の端は直角・角は尖らせる。
 
-**例外は About の小見出しに載せる図だけ**（`src/ui/pictures.tsx`。持ち主の指定）。図の字は
-SVG に入れない（縮む）。
+**例外は About の小見出しに載せる図だけ**（`src/ui/pictures.tsx`）。字は SVG に
+入れず（縮む）、塗るのは主役だけ。
 
 ### 一覧と画面の組み方
 
@@ -327,7 +327,7 @@ Skills → Career を縦に並べる。**1人のサイトのその人のペー�
 `src/routes/public/member.tsx` の `renderMemberScreen`。
 - 1人のサイト（Team を置いているとき。`profileOf`）: Team の位置にこのページが入る。目次は
   「Profile」の1行で、このページでその行に印（`src/routes/public/site.ts` の `PROFILE_KEY`）。
-  About などの小節は目次に並べない。`/team` はこのページへ 301
+  経歴のあとに Contact の押し手。`/team` はこのページへ 301
 - 2人以上: Team から入るページ。目次の印は Team
 - Team を置いていないサイト: 並びの外（目次に印は無い。一覧の行の担当者名から入る）
 - 個人ページだけの Contact は持たない（`/members/<slug>/contact` はサイトの Contact へ 301）

@@ -22,13 +22,14 @@ const isLogoName = (name: string): name is LogoName =>
   (LOGO_NAMES as readonly string[]).includes(name)
 
 export type Picture =
-  // マス目。whole のうち part だけを塗る（量の2行から。pictureOf）
+  // 2つの量（量の2行から。pictureOf）
   | { kind: 'cells'; whole: Amount; part: Amount }
   | { kind: 'logos'; names: LogoName[] }
-  // 工程の流れ。最後の1つ（その塊の話）を塗る
-  | { kind: 'flow'; steps: string[] }
+  // 工程の流れ。最後の1つ（その塊の話）を塗る。back は最後から1つ前へ戻る線の字（省ける）
+  | { kind: 'flow'; steps: string[]; back?: string }
   | { kind: 'answer'; source: string; question: string; answer: string }
-  | { kind: 'talk'; topic: string }
+  // 発表。crowd は客席の下の字（人数。省ける）
+  | { kind: 'talk'; topic: string; crowd?: string }
   // Mac と iPhone の画面。字を持たない
   | { kind: 'apps' }
 
@@ -60,8 +61,11 @@ const PICTURE_KINDS: {
   },
   {
     name: '流れ',
-    example: '図 | 流れ | 設計 | コーディング | テスト',
-    read: (steps) => (steps.length === 3 ? { kind: 'flow', steps } : null),
+    example: '図 | 流れ | 設計 | コーディング | 自動テスト | NG',
+    read: (cells) => {
+      const [steps, [back, ...rest]] = [cells.slice(0, 3), cells.slice(3)]
+      return steps.length === 3 && !rest.length ? { kind: 'flow', steps, back } : null
+    },
   },
   {
     name: '問答',
@@ -73,8 +77,9 @@ const PICTURE_KINDS: {
   },
   {
     name: '発表',
-    example: '図 | 発表 | AI 活用事例',
-    read: ([topic, ...rest]) => (topic && !rest.length ? { kind: 'talk', topic } : null),
+    example: '図 | 発表 | AI 活用事例 | 約200名',
+    read: ([topic, crowd, ...rest]) =>
+      topic && !rest.length ? { kind: 'talk', topic, crowd } : null,
   },
   {
     name: 'アプリ',
@@ -108,9 +113,8 @@ export function figureOf(text: string): Figure | null {
 }
 
 /*
-  塊の上に載る絵。小見出しのすぐ下の段落だけを見る——「図 | …」の行か、2行の量（全体と、
-  そのうちのいくつか。見込み → 実績）。3行以上の量と、増えた量は1つのマス目に描けないので、
-  文の並びの中の図のまま
+  塊の上に載る絵。小見出しのすぐ下の段落だけを見る——「図 | …」の行か、2行の量（多いほうから
+  少ないほうへ。見込み → 実績）。3行以上の量と、増えた量は文の並びの中の図のまま
 */
 export function pictureOf(part: { heading: string | null; paragraphs: string[] }): Picture | null {
   const figure = part.heading ? figureOf(part.paragraphs[0] ?? '') : null

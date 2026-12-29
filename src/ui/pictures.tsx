@@ -62,14 +62,14 @@ const Papers = () => (
   </Shape>
 )
 
-// 人は正円の頭と半円の肩。席は後ろの列が線だけ、手前の列が墨
+// 人は正円の頭と半円の肩。客席は2列とも線だけ——墨は話す人の1人にとっておく
 const person = (x: number, y: number, r: number) => ({
   head: { cx: x, cy: y, r },
   body: `M${x - r * 1.8} ${y + r * 3.1}a${r * 1.8} ${r * 1.8} 0 0 1 ${r * 3.6} 0z`,
 })
 const SEATS = [
-  ...Array.from({ length: 7 }, (_, i) => ({ row: 'back', ...person(12 + i * 24, 7, 5.5) })),
-  ...Array.from({ length: 6 }, (_, i) => ({ row: 'front', ...person(24 + i * 24, 22, 5.5) })),
+  ...Array.from({ length: 8 }, (_, i) => person(14 + i * 24, 6.5, 5.5)),
+  ...Array.from({ length: 7 }, (_, i) => person(26 + i * 24, 18, 5.5)),
 ]
 const Speaker = () => (
   <Shape class="picture__speaker" viewBox="0 0 24 42">
@@ -78,9 +78,9 @@ const Speaker = () => (
   </Shape>
 )
 const Audience = () => (
-  <Shape class="picture__audience" viewBox="0 0 168 40">
+  <Shape class="picture__audience" viewBox="0 0 196 36">
     {SEATS.map((seat) => (
-      <g key={seat.body} class={`picture__seat picture__seat--${seat.row}`}>
+      <g key={seat.body} class="picture__seat">
         <path d={seat.body} />
         <circle {...seat.head} />
       </g>
@@ -132,29 +132,47 @@ export const PictureFrame = ({ picture }: { picture: Picture }) => {
       )
     case 'cells': {
       const { whole, part } = picture
-      const [from, to] = [whole, part].map((row) => `${row.label}${row.amount}${row.unit}`)
+      /*
+        量は行に分ける。1つのマス目の一部だけを塗ると、「40 のうち 4 まで進んだ」という
+        進み具合に見えた
+      */
       return (
-        <Frame kind="cells" label={`${from}、${to}`}>
-          <span class="picture__grid">
-            {Array.from({ length: whole.amount }, (_, cell) => (
-              <i key={cell} class={cell < part.amount ? 'on' : undefined} />
-            ))}
-          </span>
-          <span>
-            {from} → {to}
-          </span>
+        <Frame
+          kind="cells"
+          label={[whole, part].map((row) => `${row.label}${row.amount}${row.unit}`).join('、')}
+        >
+          {[whole, part].map((row) => (
+            <span key={row.label} class="picture__amount">
+              <span>
+                {row.label}
+                <br />
+                {row.amount}
+                {row.unit}
+              </span>
+              <span class={row === part ? 'picture__grid picture__grid--on' : 'picture__grid'}>
+                {Array.from({ length: row.amount }, (_, cell) => (
+                  <i key={cell} />
+                ))}
+              </span>
+            </span>
+          ))}
         </Frame>
       )
     }
     case 'flow': {
-      const [first, second, third] = picture.steps
+      const { steps, back } = picture
+      const [first, second, third] = steps
       return (
-        <Frame kind="flow" label={`${picture.steps.join('、')}の流れ`}>
+        <Frame
+          kind="flow"
+          label={`${steps.join('、')}の流れ${back ? `。${back} なら${second}へ戻る` : ''}`}
+        >
           <span class="picture__box">{first}</span>
           <span class="picture__turn" />
           <span class="picture__box">{second}</span>
           <span class="picture__turn" />
           <span class="picture__box picture__box--ink">{third}</span>
+          {back ? <span class="picture__back">{back}</span> : null}
         </Frame>
       )
     }
@@ -166,17 +184,21 @@ export const PictureFrame = ({ picture }: { picture: Picture }) => {
         >
           <Papers />
           <span class="picture__box picture__box--ask">{picture.question}</span>
-          <span class="picture__arrow">→</span>
+          <span class="picture__arrow" />
           <span class="picture__box picture__box--ink picture__box--reply">{picture.answer}</span>
           <span class="picture__source">{picture.source}</span>
         </Frame>
       )
     case 'talk':
       return (
-        <Frame kind="talk" label={`「${picture.topic}」の発表`}>
+        <Frame
+          kind="talk"
+          label={`「${picture.topic}」の発表${picture.crowd ? `。${picture.crowd}` : ''}`}
+        >
           <Speaker />
           <span class="picture__box">{picture.topic}</span>
           <Audience />
+          {picture.crowd ? <span class="picture__crowd">{picture.crowd}</span> : null}
         </Frame>
       )
     case 'apps':

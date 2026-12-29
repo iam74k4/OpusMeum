@@ -8,6 +8,7 @@ import { SITE, type SiteSettings } from '../../site'
 import {
   AboutParts,
   CareerGroups,
+  Cta,
   Empty,
   HeadlinePhrases,
   Hero,
@@ -71,7 +72,10 @@ export const showsWorks = (member: PublicMember) =>
 /*
   titled は「この人がサイトの持ち主として名乗るか」（1人のサイトのその人）。そのときは大見出し
   （headline）を置かず、名札の名前を大きな h1 にする——持ち主が入口とプロフィールから一文を
-  外した（入口の大見出しは職種。src/routes/public/blocks.tsx の hero）
+  外した（入口の大見出しは職種。src/routes/public/blocks.tsx の hero）。
+
+  contact は読み終えた先の行き先（サイトの Contact）。1人のサイトだけが渡す——無いと、経歴の
+  あとで行き止まりになる
 */
 export function memberPage(
   member: PublicMember,
@@ -79,6 +83,7 @@ export function memberPage(
   site: SiteSettings = SITE,
   titled = false,
   works: IconItem[] = [],
+  contact?: string,
 ) {
   // 開き方は src/blocks.ts の memberUnits が正（全体ページの Profile の節も同じ式を読む）
   const { about, skills, career } = memberUnits(member)
@@ -150,6 +155,13 @@ export function memberPage(
           <SectionHead title="Career" chapter />
           {/* 小節の見出しが h2 なので、塊の小見出しは h3。行はトップの「できごと」と同じ部品 */}
           <CareerGroups groups={career} level={3} />
+        </Screen>
+      ) : null}
+      {contact ? (
+        <Screen>
+          <div class="hero__actions">
+            <Cta href={contact}>Contact</Cta>
+          </div>
         </Screen>
       ) : null}
     </>
