@@ -2652,7 +2652,7 @@ describe('個人ページは1ページ', () => {
       bio: [
         '紹介の文です。',
         '自動化:',
-        '図 | 輪 | テスト | エビデンス | 修正 | 再テスト',
+        '図 | 流れ | 設計 | コーディング | テスト',
         '自動化の文です。',
         'アプリ:',
         '図 | アプリ',
@@ -2672,7 +2672,7 @@ describe('個人ページは1ページ', () => {
       // 絵 → 小見出し → 文。図の行は字のまま出さない
       expect(parts, path).toMatch(
         new RegExp(
-          `^<div><div class="picture" role="img" aria-label="テスト、エビデンス、修正、再テストの繰り返し">.*?</div></div><${level} class="picture-parts__title">自動化</${level}><div class="bio"><p>自動化の文です。</p>`,
+          `^<div><div class="picture" role="img" aria-label="設計、コーディング、テストの流れ">.*?</div></div><${level} class="picture-parts__title">自動化</${level}><div class="bio"><p>自動化の文です。</p>`,
         ),
       )
       expect(parts, path).toContain('aria-label="Mac と iPhone のアプリの画面"')
