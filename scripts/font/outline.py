@@ -6,7 +6,9 @@ path、字の箱）を JSON で標準入力に渡す。ここは輪郭にして�
 
   1. 字の高さ 20 の格子を書体の単位（1em = 1000。字の高さ 700）へ移す。上下も返す
      （格子は上が負、書体は上が正）
-  2. 線を太さ s の輪郭にする（端は直角・角は尖らせる。skia-pathops の stroke）
+  2. 線を太さ s の輪郭にする（端は直角・角は尖らせる。skia-pathops の stroke）。縦に
+     1 / level 倍に伸ばした格子で太らせてから、縦だけ縮めて戻す——横の線だけが少し細くなる
+     （letters.ts の LEVEL）
   3. 塗りの形と合わせ、字の箱で切る（斜めの線の端と、鋭い角の尖りを、箱の線で水平・垂直に切る）
 
 単位を移してから輪郭にする——stroke は曲線を決まった長さの誤差で近似するので、高さ 20 の
@@ -29,11 +31,11 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.svgLib.path import parse_path
 
 
-def path_of(d, scale):
-    """格子の path を、書体の単位の path にする（上下を返す）"""
+def path_of(d, scale, stretch=1):
+    """格子の path を、書体の単位の path にする（上下を返す。stretch は縦に伸ばす倍率）"""
     path = pathops.Path()
     if d:
-        parse_path(d, TransformPen(path.getPen(), (scale, 0, 0, -scale, 0, 0)))
+        parse_path(d, TransformPen(path.getPen(), (scale, 0, 0, -scale * stretch, 0, 0)))
     return path
 
 
@@ -51,9 +53,10 @@ def rectangle(x0, y0, x1, y1, scale):
     return path
 
 
-def outline(glyph, stroke, scale):
-    lines = path_of(glyph["strokes"], scale)
+def outline(glyph, stroke, level, scale):
+    lines = path_of(glyph["strokes"], scale, 1 / level)
     lines.stroke(stroke * scale, pathops.LineCap.BUTT_CAP, pathops.LineJoin.MITER_JOIN, 4)
+    lines = lines.transform(1, 0, 0, level)
     shape = pathops.op(lines, path_of(glyph["fills"], scale), pathops.PathOp.UNION, fix_winding=True)
     # 外形は反時計回り（CFF の向き）
     return pathops.op(
@@ -69,6 +72,7 @@ def main():
     source = json.load(sys.stdin)
     scale = source["scale"]
     stroke = source["stroke"]
+    level = source["level"]
     glyphs = source["glyphs"]
 
     order = [".notdef", "space"] + [glyph["name"] for glyph in glyphs]
@@ -92,7 +96,7 @@ def main():
     for glyph in glyphs:
         advance = round(glyph["advance"] * scale)
         pen = T2CharStringPen(advance, None)
-        shape = outline(glyph, stroke, scale)
+        shape = outline(glyph, stroke, level, scale)
         shape.draw(pen)
         charstrings[glyph["name"]] = pen.getCharString()
         bounds = shape.bounds

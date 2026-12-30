@@ -101,17 +101,24 @@ const ShareImage = ({ image }: { image: OgImage }) => (
   @view-transition）も CSS だけで、知らないブラウザではふつうに移るだけ。
 */
 /*
-  読み込みの幕（外から入口へ来たときだけ。Layout の opening）。真っ黒の幕の真ん中にロゴを置き、
-  下の線が読み込みのように満ちてから、幕が上下に開く（持ち主の「幕の動きをローディングみたいに」）。
+  読み込みの幕（外から入口へ来たときだけ。Layout の opening）。真っ黒の幕の真ん中にロゴの点が
+  現れ、そこから左右へ OPUS と MEUM が開いてから、幕が上下に開く。ロゴの3つの部分は同じ箱に
+  重ねて置き（Wordmark の part）、語の箱（opening__word）は点の側をぼかして、出てくる所を
+  切り口に見せない。
   ページはもう届いているので、待っているのは見せるための間（app.css の --opening-load）だけ。
   飾りなので読み上げには出さず、押す手は幕を通り抜ける。JavaScript は使わない——動きは CSS だけで、
   動きを減らす設定・紙・強制色では幕ごと出さない（app.css の .opening）
 */
 const Opening = () => (
   <div class="opening" aria-hidden="true">
-    <div class="opening__load">
-      <Wordmark class="opening__mark" />
-      <span class="opening__bar" />
+    <div class="opening__mark">
+      <span class="opening__word opening__word--opus">
+        <Wordmark class="opening__part" part="opus" />
+      </span>
+      <Wordmark class="opening__part opening__dot" part="dot" />
+      <span class="opening__word opening__word--meum">
+        <Wordmark class="opening__part" part="meum" />
+      </span>
     </div>
   </div>
 )

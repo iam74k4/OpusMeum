@@ -459,19 +459,31 @@ describe('名乗り', () => {
     expect([...marks]).toHaveLength(1)
     expect([...marks][0]).toContain(`viewBox="${WORDMARK.viewBox}"`)
     /*
-      上の帯・ログイン・共有カード・素材で同じ1つの形（大きさで形を変えない）。どれも M の塗りと、
-      ほかの字の線の2つの path だけで、絵も飾りも持たない
+      上の帯・ログイン・共有カード・素材で同じ1つの形（大きさで形を変えない）。どれも点と M の
+      塗りと、ほかの字の線の2つの path だけで、絵も飾りも持たない。線は縦に伸ばした格子で
+      引いてあるので、どこで描いても同じだけ縮める（letters.ts の LEVEL）
     */
     for (const mark of [[...marks][0] ?? '', wordmarkFile, cardSvg()]) {
       expect(mark).toContain(`d="${WORDMARK.fills}"`)
-      expect(mark).toContain(`d="${WORDMARK.strokes}"`)
+      expect(mark).toContain(
+        `d="${WORDMARK.strokes}" transform="scale(1 ${WORDMARK.level})" fill="none"`,
+      )
       expect(mark.match(/<path /g)).toHaveLength(2)
     }
   })
 
+  it('ロゴの点はちょうど真ん中。OPUS と MEUM は同じ幅で、点から同じだけ離れる', () => {
+    const { opus, dot, meum } = WORDMARK.parts
+    const width = Number(WORDMARK.viewBox.split(' ')[2])
+    expect((dot.left + dot.right) / 2).toBe(width / 2)
+    expect([opus.left, meum.right]).toEqual([0, width])
+    expect(opus.right - opus.left).toBeCloseTo(meum.right - meum.left, 3)
+    expect(dot.left - opus.right).toBeCloseTo(meum.left - dot.right, 3)
+  })
+
   it('上の帯のロゴはワードマークと、リンクの名前の字。絵は読み上げに出さない', async () => {
     /*
-      ワードマーク（OPUSMEUM）は aria-hidden なので、リンクの名前は .sr-only の
+      ワードマーク（OPUS・MEUM）は aria-hidden なので、リンクの名前は .sr-only の
       字が持つ——名前の無いリンクにならない（WCAG 4.1.2）
     */
     const top = topOf(await okText('/'))
@@ -3453,21 +3465,26 @@ describe('読み込みの幕', () => {
     expect(preview).not.toContain('class="opening"')
   })
 
-  it('幕のロゴはワードマークと同じ形。分けて回す組を持たない', async () => {
+  it('幕のロゴは、帯のロゴと同じ形を、左の語・点・右の語に分けて重ねたもの', async () => {
     /*
-      形を写しで持つと、ロゴを直した日に幕だけが前の形で残る——同じ Wordmark を置く。
-      前は O（輪と衛星）だけを組に分けて回していたが、天体の飾りと一緒に外した
+      形を写しで持つと、ロゴを直した日に幕だけが前の形で残る——同じ Wordmark の部分を置く。
+      3つとも全体の箱（viewBox）で描くので、重ねると帯のロゴとぴったり同じになる
     */
     await seedMember()
     const top = await okText('/')
-    const mark = top.slice(top.indexOf('<svg class="opening__mark"'))
-    const svg = mark.slice(0, mark.indexOf('</svg>'))
-    expect(svg).toContain(`viewBox="${WORDMARK.viewBox}"`)
-    expect(svg).toContain(`d="${WORDMARK.fills}"`)
-    expect(svg).toContain(`d="${WORDMARK.strokes}"`)
-    expect(svg).not.toMatch(/<g\b|opening__o/)
+    const start = top.indexOf(CURTAIN)
+    const curtain = top.slice(start, top.indexOf('</div></div>', start))
+    const drawn = [...curtain.matchAll(/<svg [\s\S]*?<\/svg>/g)].map(([svg]) => svg)
+    const { opus, dot, meum } = WORDMARK.parts
+    expect(drawn).toHaveLength(3)
+    for (const [i, part] of [opus, dot, meum].entries()) {
+      expect(drawn[i]).toContain(`viewBox="${WORDMARK.viewBox}"`)
+      const paths = [...(drawn[i] ?? '').matchAll(/<path d="([^"]*)"/g)].map(([, d]) => d)
+      expect(paths).toEqual([part.fills, part.strokes].filter(Boolean))
+    }
+    expect([opus, dot, meum].map((part) => part.fills).join('')).toBe(WORDMARK.fills)
+    expect([opus, dot, meum].map((part) => part.strokes).join('')).toBe(WORDMARK.strokes)
     // 幕は飾り。押す手も字も持たない
-    const curtain = top.slice(top.indexOf(CURTAIN), top.indexOf('</svg>', top.indexOf(CURTAIN)))
     expect(curtain).not.toMatch(/<a\b|<button\b|<script\b/)
   })
 
