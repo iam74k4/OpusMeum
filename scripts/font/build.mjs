@@ -27,7 +27,7 @@ const { GLYPHS, SPACE } = await importTs('src/ui/letters.ts')
 const FAMILY = 'OpusMeum Display'
 // 書体の単位（1em = 1000）で、字の高さ 20 の格子の 1 がいくつか（字の高さ 700。Poppins は 705）
 const SCALE = 35
-export const WEIGHTS = [
+const WEIGHTS = [
   { weight: 500, style: 'Medium', stroke: 2.6 },
   { weight: 700, style: 'Bold', stroke: 3.5 },
 ]

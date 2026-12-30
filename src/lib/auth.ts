@@ -211,7 +211,7 @@ export async function signedInRecently(db: Db, token: string) {
   return row !== undefined && Date.now() - sessionTime(row.createdAt) < FRESH_SIGN_IN_MS
 }
 
-export type OwnerEnv = { OWNER_GITHUB_ID?: string; OWNER_GOOGLE_EMAIL?: string }
+type OwnerEnv = { OWNER_GITHUB_ID?: string; OWNER_GOOGLE_EMAIL?: string }
 
 // 比べるアドレスの形。ASCII だけを小文字にする（下の ownerValue の注記）
 const ASCII_EMAIL = /^[\x21-\x7e]+$/

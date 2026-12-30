@@ -25,7 +25,7 @@ export const PROVIDER_LABEL: Record<ProviderKey, string> = { github: 'GitHub', g
 // 外への fetch はどれもこれで打ち切る。提供元が固まっても Worker を道連れにしない
 const TIMEOUT_MS = 10_000
 
-export type ClientEnv = {
+type ClientEnv = {
   GITHUB_CLIENT_ID?: string
   GITHUB_CLIENT_SECRET?: string
   GOOGLE_CLIENT_ID?: string
@@ -33,7 +33,7 @@ export type ClientEnv = {
   OAUTH_REDIRECT_ORIGIN?: string
 }
 
-export type Client = { id: string; secret: string }
+type Client = { id: string; secret: string }
 
 /*
   提供元に渡すコールバック（redirect_uri）。提供元に登録したものと1字でも違うと断られる。

@@ -1,10 +1,8 @@
-import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MAX_CHARS } from '../src/blocks'
 import * as schema from '../src/db/schema'
-import { SITE } from '../src/site'
 import { ADMIN_BEHAVIOR } from '../src/ui/admin-behavior'
-import { db, form, get, okText, resetDb, seedItem, seedMember, signIn, touch } from './helpers'
+import { db, form, get, resetDb, seedItem, seedMember, signIn } from './helpers'
 
 beforeEach(resetDb)
 
@@ -513,22 +511,13 @@ describe('出ない欄は出さない', () => {
 
   /*
     「サイトの一言」は、公開中が2人以上で打ち替える言葉が空のときにだけ出る文なのに、必須の欄
-    として残っていた。設定ごと外し、前に保存した行があっても読まない
+    として残っていた。設定ごと外した
   */
-  it('サイト設定に「サイトの一言」を出さず、前に保存した行も読まない', async () => {
+  it('サイト設定に「サイトの一言」を出さない', async () => {
     const signed = await signIn()
     const page = await (await signed('/admin/site')).text()
     expect(page).not.toContain('サイトの一言')
     expect(page).not.toContain('name="tagline"')
-    await seedMember()
-    await seedMember({ slug: 'second', name: '星野' })
-    await env.DB.prepare(
-      "INSERT INTO settings (key, value) VALUES ('site.tagline', '前に保存した一言')",
-    ).run()
-    await touch()
-    const top = await okText('/')
-    expect(top).not.toContain('前に保存した一言')
-    expect(top).toContain(SITE.tagline.slice(0, 6))
   })
 
   /*

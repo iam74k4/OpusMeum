@@ -60,7 +60,7 @@ export const chars = (text: string) => [...text].length
   非公開でも止める「受け取れない値」（題が空・通らない URL・画像の種類）は
   それぞれの保存の側が見る。
 */
-export type PublishTarget =
+type PublishTarget =
   | {
       kind: 'item'
       title: string
@@ -144,7 +144,7 @@ function memberPublishErrors(target: Extract<PublishTarget, { kind: 'member' }>)
   - 最初の小見出しより前の段落は、見出しの無い塊として先頭に。段落の無い小見出しは塊にしない
     （見出しだけ残さない）
 */
-export const ABOUT_HEADING_MAX = 24
+const ABOUT_HEADING_MAX = 24
 const aboutHeading = (block: string) => {
   if (block.includes('\n') || !block.endsWith(':') || [...block].length > ABOUT_HEADING_MAX + 1) {
     return null

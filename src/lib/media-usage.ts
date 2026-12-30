@@ -15,7 +15,7 @@ export const MEDIA_QUOTA_BYTES = 300_000_000
 
 const LIVE_PREFIXES = ['avatars/', 'items/']
 
-export type MediaUsage = { used: number; archived: number }
+type MediaUsage = { used: number; archived: number }
 
 async function sizeOfPrefix(kv: KVNamespace, prefix: string): Promise<number> {
   let total = 0

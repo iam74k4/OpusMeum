@@ -126,7 +126,7 @@ export const FormSection = (props: {
 
   count は、その部品にいま入っているものの数（画像 5・リンク 2）。開かなくても、どこに何があるか分かる
 */
-export type FormPartTab = { id: string; label: string; count?: number | string | null }
+type FormPartTab = { id: string; label: string; count?: number | string | null }
 
 export const FormParts = ({ parts, label }: { parts: FormPartTab[]; label: string }) => (
   <div class="parts" role="tablist" aria-label={label} data-parts="" hidden>

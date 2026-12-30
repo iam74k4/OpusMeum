@@ -40,7 +40,7 @@ export const kindsOf = (counts: KindCounts): ItemKind[] =>
   ITEM_KIND_KEYS.filter((kind) => counts[kind] > 0)
 
 // 一覧への1本（入口の「Projects →」と、2人以上のサイトの個人ページの帯。components.tsx の Cta / Band）
-export type BandData = { href: string; counts: KindCounts }
+type BandData = { href: string; counts: KindCounts }
 
 /*
   一覧への1本の行き先と件数（入口の Cta と、個人ページの Band が読む）。

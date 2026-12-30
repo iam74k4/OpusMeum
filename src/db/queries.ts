@@ -68,7 +68,7 @@ export function findPublishedMember(db: Db, slug: string): Promise<PublicMember 
   引き当てるので、非公開のメンバーの slug では絞り込めない（絞り込まずに
   全件が出る）。ここで slug を受けると、その一手間を飛ばせてしまう。
 */
-export type ItemScope = { kind?: ItemKind | null; memberId?: number | null }
+type ItemScope = { kind?: ItemKind | null; memberId?: number | null }
 
 const itemsWhere = (scope: ItemScope) =>
   and(

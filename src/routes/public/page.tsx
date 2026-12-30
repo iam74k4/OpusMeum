@@ -24,7 +24,7 @@ import { Layout, type OgImage, type StatusLink } from '../../ui/Layout'
   公開ページを見たことは、セッションを「使った」に数えない（touch: false）。数えると、
   共用の端末に閉じ忘れたクッキーが、誰かがサイトを見ている限り放置で切れない。
 */
-export async function adminHref(c: Context<AppEnv>, to: string): Promise<string | undefined> {
+async function adminHref(c: Context<AppEnv>, to: string): Promise<string | undefined> {
   const sessionId = getCookie(c, sessionCookie(c.req.url))
   if (!sessionId) return undefined
   const database = drizzle(c.env.DB, { schema })
