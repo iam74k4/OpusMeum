@@ -121,6 +121,9 @@ export type ItemImage = {
   height: number | null
 }
 
+// 個人ページの About にアイコンで並べる作品（components.tsx の Works）が読む列だけ
+export type IconItem = Pick<ItemView, 'type' | 'slug' | 'title' | 'iconUrl' | 'platformLabel'>
+
 // 入口に置く作品（components.tsx の Featured）が読む列だけ
 export type FeaturedItem = Pick<
   ItemView,

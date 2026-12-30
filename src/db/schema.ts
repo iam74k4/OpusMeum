@@ -575,6 +575,30 @@ export const sessions = sqliteTable(
   (t) => [index('idx_sessions_exp').on(t.expiresAt)],
 )
 
+/*
+  Claude に運用を任せるための鍵。OAuth の往復ができない相手（ブラウザで本人として
+  ログインしない）が、管理画面をそのまま使うためのもの。持ち主が管理画面の「アカウント」で
+  作り、いつでも止められる。
+
+  1人に1本（user_id が主キー）。作り直すと前の鍵は使えなくなる——何本も持てると、
+  どれがどこに置いてあるか分からない鍵が残る。key_hash は鍵そのものではなく SHA-256
+  （sessions.id と同じ理由）。期限は発行から90日で、使っても延びない。
+*/
+export const accessKeys = sqliteTable(
+  'access_keys',
+  {
+    userId: integer('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    keyHash: text('key_hash').notNull(),
+    expiresAt: text('expires_at').notNull(),
+    createdAt: text('created_at').notNull(),
+    // 最後に使った時刻（書き直すのは5分に1度まで）。まだ使っていなければ null
+    lastUsedAt: text('last_used_at'),
+  },
+  (t) => [uniqueIndex('access_keys_hash').on(t.keyHash)],
+)
+
 export const itemsRelations = relations(items, ({ one, many }) => ({
   member: one(members, { fields: [items.memberId], references: [members.id] }),
   platform: one(platforms, { fields: [items.platformKey], references: [platforms.key] }),

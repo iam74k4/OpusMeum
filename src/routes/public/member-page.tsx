@@ -1,12 +1,14 @@
 import type { Child } from 'hono/jsx'
 import { memberUnits } from '../../blocks'
-import type { PublicMember } from '../../domain'
+import type { IconItem, PublicMember } from '../../domain'
+import { figureOf } from '../../lib/figure'
 import { headlineText } from '../../lib/format'
 import { plainText } from '../../lib/markdown'
 import { SITE, type SiteSettings } from '../../site'
 import {
   AboutParts,
   CareerGroups,
+  Cta,
   Empty,
   HeadlinePhrases,
   Hero,
@@ -60,17 +62,28 @@ export function memberSectionHref(member: PublicMember, section: MemberSection) 
   return `${memberHref(member.slug)}${present ? `#${section}` : ''}`
 }
 
+// 紹介文が作品の並びを置いているか（置いていなければ、呼ぶ側は作品を引かない）
+export const showsWorks = (member: PublicMember) =>
+  memberUnits(member).about.some((part) =>
+    part.paragraphs.some((text) => figureOf(text)?.kind === 'works'),
+  )
+
 // band は名札の下に置く一覧への帯（呼ぶ側が決める。1人のサイトのプロフィールでは null）
 /*
   titled は「この人がサイトの持ち主として名乗るか」（1人のサイトのその人）。そのときは大見出し
   （headline）を置かず、名札の名前を大きな h1 にする——持ち主が入口とプロフィールから一文を
-  外した（入口の大見出しは職種。src/routes/public/blocks.tsx の hero）
+  外した（入口の大見出しは職種。src/routes/public/blocks.tsx の hero）。
+
+  contact は読み終えた先の行き先（サイトの Contact）。1人のサイトだけが渡す——無いと、経歴の
+  あとで行き止まりになる
 */
 export function memberPage(
   member: PublicMember,
   band: Child,
   site: SiteSettings = SITE,
   titled = false,
+  works: IconItem[] = [],
+  contact?: string,
 ) {
   // 開き方は src/blocks.ts の memberUnits が正（全体ページの Profile の節も同じ式を読む）
   const { about, skills, career } = memberUnits(member)
@@ -80,12 +93,13 @@ export function memberPage(
     共有カードに出る）。大見出しだけにしていたころは、標語の1文（「つくる工程そのものを、
     速くする。」）しか出ず、検索結果から誰の何のページかが分からなかった。titled のときは
     大見出しをこのページに置かないので、説明文にも入れない（入れると、このページに無い入口の
-    一文が説明の頭に立つ）。長さは describe が切る
+    一文が説明の頭に立つ）。図になる段落（「見込み | 40 | 人日」）は文ではないので飛ばす。
+    長さは describe が切る
   */
   const description = describe(
     sentences(
       titled ? '' : headlineText(member.headline),
-      plainText(about[0]?.paragraphs[0] ?? ''),
+      plainText(about[0]?.paragraphs.find((text) => !figureOf(text)) ?? ''),
     ) || `${nameWithRole(member)}のプロフィール`,
   )
 
@@ -122,7 +136,7 @@ export function memberPage(
           紹介文が無ければ「準備中です」
         */}
         {about.length ? (
-          <AboutParts parts={about} level={3} />
+          <AboutParts parts={about} level={3} works={works} />
         ) : (
           <Note paragraphs={[]}>
             <Empty>準備中です</Empty>
@@ -141,6 +155,13 @@ export function memberPage(
           <SectionHead title="Career" chapter />
           {/* 小節の見出しが h2 なので、塊の小見出しは h3。行はトップの「できごと」と同じ部品 */}
           <CareerGroups groups={career} level={3} />
+        </Screen>
+      ) : null}
+      {contact ? (
+        <Screen>
+          <div class="hero__actions">
+            <Cta href={contact}>Contact</Cta>
+          </div>
         </Screen>
       ) : null}
     </>

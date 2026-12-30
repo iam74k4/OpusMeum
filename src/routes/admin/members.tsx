@@ -2,12 +2,13 @@ import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { Context } from 'hono'
 import { Hono } from 'hono'
-import { MAX_CHARS, publishErrors } from '../../blocks'
+import { aboutParts, MAX_CHARS, publishErrors } from '../../blocks'
 import { EDIT_CONFLICT, editMatches, guardEdit, isEditConflict, nextUpdatedAt } from '../../db/edit'
 import type { Db } from '../../db/queries'
 import * as schema from '../../db/schema'
 import type { AppEnv } from '../../env'
 import { newToken } from '../../lib/auth'
+import { PICTURE_EXAMPLES, pictureError } from '../../lib/figure'
 import { bool, headlineLines, isHttpsUrl, ONGOING_HINT, str } from '../../lib/format'
 import { IMAGE_ACCEPT } from '../../lib/image'
 import { MARKDOWN_HINT } from '../../lib/markdown'
@@ -382,7 +383,7 @@ const MemberForm = (props: {
               name="bio"
               value={value('bio')}
               rows={10}
-              hint={`「です・ます」で。空行で段落を分ける · 末尾が : の1行（Work:）を空行で挟むと小見出し · ${MARKDOWN_HINT}`}
+              hint={`「です・ます」で。空行で段落を分ける · 末尾が : の1行（Work:）を空行で挟むと小見出し · ${MARKDOWN_HINT} ·「見込み | 40 | 人日」の行を2行以上並べた段落はマス目（40まで） · [Projects](/projects) だけの段落はアイコンのある作品の並び · 小見出しのすぐ下に次の行を置くと、その上に図: ${PICTURE_EXAMPLES.join(' ／ ')}`}
               error={props.errors?.bio}
             />
           </FormDetails>
@@ -596,7 +597,7 @@ export function readMemberForm(form: FormData, existing?: schema.Member) {
 }
 
 /*
-  メンバーの、非公開でも止める値（受け取れない値）。氏名が空・通らない GitHub。
+  メンバーの、非公開でも止める値（受け取れない値）。氏名が空・通らない GitHub・図にできない行。
 
   大見出しの長さはここでは見ない。公開するときにだけ見る（src/blocks.ts の
   publishErrors）——非公開の保存でも長さを見ていたころは、上限より前に保存された
@@ -606,6 +607,7 @@ export function memberErrors(values: {
   name: string
   github: string | null
   email: string | null
+  bio: string
 }): Record<string, string> | null {
   if (!values.name) return { name: '氏名は必須です' }
   const errors: Record<string, string> = {}
@@ -621,6 +623,9 @@ export function memberErrors(values: {
   if (values.email && !isContactEmail(values.email)) {
     errors.email = 'メールアドレスを1つ入れてください'
   }
+  // 図にできない「図 | …」の行。非公開でも見る——長さではなく、受け取れない値
+  const picture = pictureError(aboutParts(values.bio))
+  if (picture) errors.bio = picture
   return Object.keys(errors).length ? errors : null
 }
 

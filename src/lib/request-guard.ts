@@ -21,8 +21,9 @@
     付けるので、どちらも無いのはブラウザ以外（curl など）で、それはそもそも
     ほかの人のクッキーを持てない。しかも管理画面の POST はどれもセッションの
     クッキーが要り、そのクッキーは SameSite=Lax で、別のサイトからの POST には
-    付かない。クッキー無しで受ける POST は Contact の送信だけで、あちらは Origin の
-    付いていない要求も断る（src/routes/public/contact.ts の receiveMail）
+    付かない。クッキー無しで受ける POST は2つだけ。Contact の送信は Origin の付いていない
+    要求も断る（src/routes/public/contact.ts の receiveMail）。Claude の鍵を持つ管理画面の
+    POST は Authorization が要り、ブラウザはそれを別のサイトから勝手に付けない
 */
 export function writeIsSameOrigin(request: Request): boolean {
   const own = new URL(request.url).origin

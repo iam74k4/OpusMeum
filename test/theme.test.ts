@@ -87,9 +87,10 @@ describe('CSS の読み込み', () => {
       テストもブラウザも何も言わない。アクセントの6色を外した日、管理画面の注意の色
       （--ember）が黙って継承色になっていた。部品が style 属性で渡すものだけは除く——顔の
       大きさ（--avatar-size）と、打ち替える言葉の数・何番目の言葉か・字数・何番目の字か
-      （components.tsx の TypedWords と HeroRoles）
+      （components.tsx の TypedWords と HeroRoles）と、個人ページの図の字数・つまみの始まりの位置
+      （pictures.tsx）・何番目のマスか（site-behavior.ts の PICTURES_INIT）
     */
-    const fromStyle = ['--avatar-size', '--words', '--k', '--len', '--i']
+    const fromStyle = ['--avatar-size', '--words', '--k', '--len', '--i', '--n', '--from', '--at']
     const defined = new Set([...sheets.matchAll(/(--[\w-]+)\s*:/g)].map(([, name]) => name))
     const missing = [...new Set([...sheets.matchAll(/var\((--[\w-]+)/g)].map(([, name]) => name))]
       .filter((name) => name && !defined.has(name))
@@ -1588,6 +1589,35 @@ describe('文字の段', () => {
     )
   })
 
+  it('About の図の字は和文の最小から。塗ったマスは強制色でも塗りを残す', () => {
+    // 図の字を SVG に入れると、絵と一緒に縮んで電話の2列で 11px を割った（src/ui/pictures.tsx）
+    expect(bodyOf(sheet, '.picture {')).toContain('font-size: var(--fs-meta)')
+    const forced = blockAt(sheet, '@media (forced-colors: active) {')
+    expect(bodyOf(forced, '.picture__grid--on > i {')).toContain('background: CanvasText')
+    // 塗りより後ろで素のマスの地を決めると、同じ強さなので塗りが消える（実績の4マスが白くなった）
+    expect(sheet).not.toMatch(/\.picture__grid > i \{/)
+    // 図の中の白を地に合わせるのは SVG だけ。箱まで合わせると、墨の箱の字が消える
+    expect(bodyOf(forced, '.picture svg {')).toContain('--bg: Canvas')
+    expect(forced).not.toMatch(/\.picture(__box[\w-]*)? \{[^}]*--bg/)
+  })
+
+  it('About の話は、下の Skills の目録より小さくしない。線はどの図も 1px', () => {
+    const size = (body: string) =>
+      Number(
+        bodyOf(sheet, ':root {').match(
+          new RegExp(`${body.match(/font-size: var\((--fs-\w+)\)/)?.[1]}: (\\d+)px`),
+        )?.[1],
+      )
+    const item = size(bodyOf(sheet, '.skill-list li {'))
+    const wide = blockAt(sheet, '@container part (min-width: 260px) {')
+    expect(size(bodyOf(sheet, '.picture-parts .bio :is(p, ul) {'))).toBeGreaterThanOrEqual(item)
+    expect(size(bodyOf(wide, '.picture-parts .bio :is(p, ul) {'))).toBeGreaterThan(item)
+    // SVG の線は絵と一緒に太るので、広い枠で箱の線の2倍になった
+    for (const selector of ['.picture .picture__sheet {', '.picture__seat > * {']) {
+      expect(bodyOf(sheet, selector), selector).toContain('vector-effect: non-scaling-stroke')
+    }
+  })
+
   it('等幅の書体を持たない。英大文字の見出しと札はロゴと同じ字（--font-caps）', () => {
     /*
       前は英字の札（技術の小見出し・見出しの件数・404 の番号・ADMIN）が等幅で、節の見出し
@@ -1941,6 +1971,32 @@ describe('動き', () => {
     expect(bodyOf(blockAt(sheet, '@media print'), '.typed__words::after {')).toContain(
       'display: none',
     )
+  })
+
+  it('個人ページの図の動きは、補助が印を付けたときだけ。紙と、動きを減らす設定と、強制色では出さない', () => {
+    // 印の無い所に始まりの姿（透明・切り抜き）を書くと、補助が動かないページで図が消える
+    const screen = blockAt(
+      sheet,
+      '@media only screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {',
+    )
+    const moving = rulesOf(sheet).filter((rule) =>
+      rule.decls.some(([name, value]) => name === 'animation' && /picture-|--play/.test(value)),
+    )
+    expect(moving.length).toBeGreaterThan(10)
+    for (const rule of moving) {
+      const name = rule.selectors.join()
+      for (const selector of rule.selectors) expect(selector).toMatch(/^\.picture\[data-motion\] /)
+      expect(screen, name).toContain(rule.selectors[0])
+      for (const [prop, value] of rule.decls) {
+        if (prop !== 'animation') continue
+        // 待つあいだは始まりの姿で止める。1つでも抜けると、見える前に動き終える
+        expect(value.match(/var\(--play\)/g), name).toHaveLength(
+          value.match(/picture-|rise/g)?.length ?? 0,
+        )
+        expect(value, name).not.toContain('infinite')
+      }
+    }
+    expect(bodyOf(screen, ".picture[data-motion='wait'] {")).toContain('--play: paused')
   })
 
   it('ページを移るたびの動きは、現れる動きより短い段で持つ', () => {

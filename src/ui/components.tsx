@@ -6,6 +6,7 @@ import previewCss from '../../public/preview.css'
 import type { Item } from '../db/schema'
 import {
   type FeaturedItem,
+  type IconItem,
   ITEM_KIND_KEYS,
   type ItemDocumentKey,
   type ItemFilter,
@@ -21,6 +22,7 @@ import {
   type StoryPart,
   totalOf,
 } from '../domain'
+import { type Amount, figureOf, pictureOf } from '../lib/figure'
 import {
   type CareerDetail,
   type CareerGroup,
@@ -69,6 +71,7 @@ import {
   XIcon,
 } from './icons'
 import { iconSvg } from './logo'
+import { PictureFrame } from './pictures'
 
 /*
   画面はこの部品だけで組む。新しい見た目が要るときは、まずここに足してから使う。
@@ -1341,11 +1344,14 @@ export const StoryParts = ({
   parts,
   level,
   columns,
+  works,
 }: {
   parts: StoryPart[]
   level: 3 | 4
   // 並べる幅があれば塊を横に並べる（About の Work / Personal。AboutParts）
   columns?: boolean
+  // About だけが渡す（空でもよい）。渡すと、図になる段落を図で描く（AboutNote）
+  works?: IconItem[]
 }) => (
   <div class={columns ? 'story-parts story-parts--columns' : 'story-parts'}>
     {parts.map((part) =>
@@ -1360,8 +1366,14 @@ export const StoryParts = ({
               {part.heading}
             </h4>
           )}
-          <Note paragraphs={part.paragraphs} rich />
+          {works ? (
+            <AboutNote paragraphs={part.paragraphs} works={works} />
+          ) : (
+            <Note paragraphs={part.paragraphs} rich />
+          )}
         </div>
+      ) : works ? (
+        <AboutNote key="lead" paragraphs={part.paragraphs} works={works} />
       ) : (
         <Note key="lead" paragraphs={part.paragraphs} rich />
       ),
@@ -1418,18 +1430,138 @@ export const shownPairs = (pairs: Pair[]) => pairs.some((pair) => pair.title)
   個人ページの About（全体ページの Profile の About も同じ）。紹介の段落（小見出しの無い頭の
   塊）→ 小見出しの塊（Work / Personal …）の順に積み、小見出しの塊は
   並べる幅があれば横に並べる（経歴の Experience / Education と同じ決め方。.story-parts--columns）。
-  作品の Story は同じ StoryParts を縦のまま使う（上から順に読む話なので並べない）
+  作品の Story は同じ StoryParts を縦のまま使う（上から順に読む話なので並べない）。
+
+  絵の載る塊（src/lib/figure.ts の pictureOf）が1つでもあれば、小見出しの塊は PictureParts で並べる
 */
-export const AboutParts = ({ parts, level }: { parts: StoryPart[]; level: 3 | 4 }) => {
+export const AboutParts = ({
+  parts,
+  level,
+  works = [],
+}: {
+  parts: StoryPart[]
+  level: 3 | 4
+  works?: IconItem[]
+}) => {
+  // slug の無い作品は行き先が無いので並べない（入口の Featured と同じ）
+  const linked = works.filter((item) => itemHref(item))
   const lead = parts.filter((part) => !part.heading)
   const headed = parts.filter((part) => part.heading)
   return (
     <div class="about">
-      {lead.length ? <StoryParts parts={lead} level={level} /> : null}
-      {headed.length ? <StoryParts parts={headed} level={level} columns /> : null}
+      {lead.length ? <StoryParts parts={lead} level={level} works={linked} /> : null}
+      {headed.some(pictureOf) ? (
+        <PictureParts parts={headed} level={level} works={linked} />
+      ) : headed.length ? (
+        <StoryParts parts={headed} level={level} works={linked} columns />
+      ) : null}
     </div>
   )
 }
+
+/*
+  絵を上に載せた塊の並び（絵 → 小見出し → 文）。絵と小見出しだけを追っても何をしてきた人かが
+  分かるように、1画面に2〜3列で並べる（.picture-parts）。小見出しは Work / Personal の札
+  （.side-head）ではなく内容を言う字なので、大きく太い
+*/
+const PictureParts = ({
+  parts,
+  level,
+  works,
+}: {
+  parts: StoryPart[]
+  level: 3 | 4
+  works: IconItem[]
+}) => (
+  <div class="picture-parts">
+    {parts.map((part) => {
+      const picture = pictureOf(part)
+      const Heading = level === 3 ? 'h3' : 'h4'
+      return (
+        <div key={part.heading}>
+          {picture ? <PictureFrame picture={picture} /> : null}
+          <Heading class="picture-parts__title">{part.heading}</Heading>
+          <AboutNote
+            paragraphs={picture ? part.paragraphs.slice(1) : part.paragraphs}
+            works={works}
+          />
+        </div>
+      )
+    })}
+  </div>
+)
+
+/*
+  紹介文の段落の並び。図になる段落（src/lib/figure.ts）だけを、文の並びの中で図に替える。
+  works は「[Projects](/projects)」の段落に並べる作品。無ければその段落はリンクのまま（/all は
+  Projects の節が同じ文書にあるので渡さない）
+*/
+const AboutNote = ({ paragraphs, works }: { paragraphs: string[]; works: IconItem[] }) => (
+  <div class="bio">
+    {paragraphs.map((text) => {
+      const figure = figureOf(text)
+      if (figure?.kind === 'amounts') return <Amounts key={text} rows={figure.rows} />
+      // 絵は塊の頭だけ（PictureParts が載せる）。ほかの所に置いた行は、保存で弾く前の行なので描かない
+      if (figure?.kind === 'picture') return null
+      if (figure && works.length) return <Works key={text} items={works} />
+      return <ProseBlocks key={text} blocks={prose(text)} />
+    })}
+  </div>
+)
+
+/*
+  量の図。1つを1マスにし、最後の行（結果）だけを墨で塗る。マスは値の言い直しなので読み上げに
+  渡さない
+*/
+const Amounts = ({ rows }: { rows: Amount[] }) => (
+  <dl class="amounts">
+    {rows.map((row, index) => (
+      <div key={row.label}>
+        <dt>{row.label}</dt>
+        <dd>
+          <span class="amounts__value">
+            {row.amount}
+            {row.unit}
+          </span>
+          <span
+            class={
+              index === rows.length - 1 ? 'amounts__cells amounts__cells--on' : 'amounts__cells'
+            }
+            aria-hidden="true"
+          >
+            {Array.from({ length: row.amount }, (_, cell) => (
+              <i key={cell} />
+            ))}
+          </span>
+        </dd>
+      </div>
+    ))}
+  </dl>
+)
+
+/*
+  作品の並び。アイコンと名前だけ——画面の絵と説明は Projects の一覧と作品のページにある
+*/
+const Works = ({ items }: { items: IconItem[] }) => (
+  <ul class="works">
+    {items.map((item) => (
+      <li key={item.slug}>
+        <a class="works__item" href={itemHref(item) ?? undefined}>
+          <img
+            src={item.iconUrl ?? undefined}
+            alt=""
+            width="64"
+            height="64"
+            loading="lazy"
+            decoding="async"
+          />
+          <span class="works__title">{item.title}</span>
+          {item.platformLabel ? <span class="works__meta">{item.platformLabel}</span> : null}
+        </a>
+      </li>
+    ))}
+  </ul>
+)
 
 /*
   作品のページの本文の小節「Story」（#story）。ItemDetail のすぐ下に置く

@@ -4,9 +4,9 @@ import * as schema from '../db/schema'
 import type { Identity } from './oauth'
 
 /*
-  管理画面のセッションと、「このアカウントを通してよいか」。
+  管理画面のセッションと、「このアカウントを通してよいか」、Claude に運用を任せる鍵。
 
-  ログインは GitHub / Google の OAuth だけで、パスワードは持たない（往復は
+  人のログインは GitHub / Google の OAuth だけで、パスワードは持たない（往復は
   src/routes/admin/auth.tsx の /admin/auth/*、提供元との約束は src/lib/oauth.ts）。
   以前ここにあった PBKDF2・ダミーのハッシュ・KV の試行回数は、パスワードと
   一緒に外した——当てられるパスワードが無ければ、数える相手も居ない。
@@ -131,9 +131,84 @@ export async function destroySession(db: Db, token: string) {
   await db.delete(schema.sessions).where(eq(schema.sessions.id, await sessionKey(token)))
 }
 
-// 「すべての端末からログアウト」。その人のセッションを、いま使っている端末のものも含めて消す
+/*
+  「すべての端末からログアウト」。その人のセッションを、いま使っている端末のものも含めて消す。
+  Claude の鍵も一緒に止める——盗まれたかもしれないときに押すものなので、入れる口を残さない
+*/
 export async function destroyUserSessions(db: Db, userId: number) {
-  await db.delete(schema.sessions).where(eq(schema.sessions.userId, userId))
+  await db.batch([
+    db.delete(schema.sessions).where(eq(schema.sessions.userId, userId)),
+    db.delete(schema.accessKeys).where(eq(schema.accessKeys.userId, userId)),
+  ])
+}
+
+/*
+  Claude に運用を任せる鍵（src/db/schema.ts の access_keys）。Authorization: Bearer で受ける。
+
+  頭の opusmeum_ は、コードやログに紛れた鍵を見つけるための目印。形の合わない値は
+  D1 に聞かずに断る。中身は 256 ビットの乱数なので、当てる側の回数は数えない
+*/
+export const ACCESS_KEY_DAYS = 90
+const ACCESS_KEY = /^opusmeum_[0-9a-f]{64}$/
+
+// 返す key が鍵そのもの。見せるのはこの1度だけで、D1 にはハッシュしか置かない
+export async function createAccessKey(db: Db, userId: number) {
+  const key = `opusmeum_${newToken()}`
+  const now = Date.now()
+  const row = {
+    keyHash: await sessionKey(key),
+    expiresAt: new Date(now + ACCESS_KEY_DAYS * 86_400_000).toISOString(),
+    createdAt: new Date(now).toISOString(),
+    lastUsedAt: null,
+  }
+  await db
+    .insert(schema.accessKeys)
+    .values({ userId, ...row })
+    .onConflictDoUpdate({ target: schema.accessKeys.userId, set: row })
+  return key
+}
+
+export async function destroyAccessKey(db: Db, userId: number) {
+  await db.delete(schema.accessKeys).where(eq(schema.accessKeys.userId, userId))
+}
+
+// 鍵から user を引く。違う鍵・期限切れ・止めた鍵は null
+export async function getKeyUser(db: Db, key: string) {
+  if (!ACCESS_KEY.test(key)) return null
+  const keyHash = await sessionKey(key)
+  const [row] = await db
+    .select({ user: schema.users, accessKey: schema.accessKeys })
+    .from(schema.accessKeys)
+    .innerJoin(schema.users, eq(schema.users.id, schema.accessKeys.userId))
+    .where(eq(schema.accessKeys.keyHash, keyHash))
+    .limit(1)
+  const now = Date.now()
+  // 読めない期限（NaN）も切れたとして扱う
+  if (!row || !(sessionTime(row.accessKey.expiresAt) > now)) return null
+  const usedAt = row.accessKey.lastUsedAt ? sessionTime(row.accessKey.lastUsedAt) : 0
+  if (!(now - usedAt < SESSION_SEEN_EVERY_MS)) {
+    await db
+      .update(schema.accessKeys)
+      .set({ lastUsedAt: new Date(now).toISOString() })
+      .where(eq(schema.accessKeys.keyHash, keyHash))
+  }
+  return row.user
+}
+
+/*
+  鍵を作れるのは、ログインから10分のあいだだけ。鍵はセッション（放置で12時間・長くて14日）
+  より長く効くので、置き忘れた端末や抜き取られたクッキーから作れると、セッションを切った
+  あとも入れる口が残る。ログインし直すには提供元での本人の操作が要る
+*/
+export const FRESH_SIGN_IN_MS = 10 * 60_000
+
+export async function signedInRecently(db: Db, token: string) {
+  const [row] = await db
+    .select({ createdAt: schema.sessions.createdAt })
+    .from(schema.sessions)
+    .where(eq(schema.sessions.id, await sessionKey(token)))
+    .limit(1)
+  return row !== undefined && Date.now() - sessionTime(row.createdAt) < FRESH_SIGN_IN_MS
 }
 
 export type OwnerEnv = { OWNER_GITHUB_ID?: string; OWNER_GOOGLE_EMAIL?: string }

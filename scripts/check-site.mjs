@@ -9,7 +9,49 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { devServer, ROOT, scratchState } from './lib/dev-server.mjs'
 
-const state = await scratchState('site', [await readFile(`${ROOT}seed.sql`, 'utf8')])
+// 図は6種類とも動かすので、見本の人の紹介文を、図を全部載せたものに替える
+const PICTURES = `紹介の文です。
+
+工数:
+
+見込み | 40 | 人日
+実績 | 4 | 人日
+
+工数の文です。
+
+自動化:
+
+図 | 流れ | 設計 | コーディング | 自動テスト | NG
+
+自動化の文です。
+
+問答:
+
+図 | 問答 | ドキュメント | 問い合わせ | 回答
+
+問答の文です。
+
+技術:
+
+図 | ロゴ | C# | .NET
+
+技術の文です。
+
+発表:
+
+図 | 発表 | 活用事例 | 約200名
+
+発表の文です。
+
+アプリ:
+
+図 | アプリ
+
+アプリの文です。`
+const state = await scratchState('site', [
+  await readFile(`${ROOT}seed.sql`, 'utf8'),
+  `UPDATE members SET bio = '${PICTURES}' WHERE slug = 'mihon';`,
+])
 
 // いま見えている行の id（さがす欄が隠していない行）
 const shownRows = (page) =>
@@ -520,13 +562,68 @@ try {
     }
     await page.close()
   }
+  /*
+    個人ページの図。画面に入るまで始まりの姿で待ち、1回だけ動いて、サーバーが描いた姿に戻る。
+    押すともう一度動く。動きを減らす設定・JS 無し・紙では、はじめから終わりの姿で出す
+  */
+  const pictures = async (options) => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, ...options })
+    const errors = watch(page)
+    await page.goto(`${server.base}/members/mihon`)
+    const all = page.locator('.picture')
+    return { page, errors, all, count: page.locator('.picture__count').last() }
+  }
+  const still = await pictures({ reducedMotion: 'reduce' })
+  const total = await still.all.count()
+  const amount = await still.count.textContent()
+  assert.equal(total, 6)
+  assert.equal(await still.page.locator('[data-motion], [data-replay]').count(), 0)
+  // 図の中の全部の要素の、動きが変えるもの。動き終わった姿を、動きを減らす設定の姿と比べる
+  const look = (page) =>
+    page.locator('.picture-parts *').evaluateAll((all) =>
+      all.map((el) => {
+        const { opacity, clipPath, translate, color, stroke, fillOpacity } = getComputedStyle(el)
+        const ground = getComputedStyle(el).backgroundColor
+        return [el.localName, opacity, clipPath, translate, color, ground, stroke, fillOpacity]
+      }),
+    )
+  const finished = await look(still.page)
+  const quiet = await pictures({ javaScriptEnabled: false })
+  assert.equal(await quiet.page.locator('[data-motion]').count(), 0)
+  await quiet.page.close()
+  const lively = await pictures({ reducedMotion: 'no-preference' })
+  const first = lively.all.first()
+  const cell = lively.page.locator('.picture__grid--on > i').last()
+  const opacity = () => cell.evaluate((el) => getComputedStyle(el).opacity)
+  assert.equal(await lively.page.locator('[data-motion="wait"]').count(), total)
+  assert.equal(await opacity(), '0')
+  await lively.page.emulateMedia({ media: 'print' })
+  assert.equal(await opacity(), '1', '待っている図が紙に空で出る')
+  await lively.page.emulateMedia({ media: 'screen' })
+  // 上から順に見せる。最後の図まで動き終えると、印が残らない
+  for (let index = 0; index < total; index++) {
+    await lively.all.nth(index).scrollIntoViewIfNeeded()
+  }
+  await lively.page.locator('.picture[data-motion]').first().waitFor({ state: 'attached' })
+  await lively.page.waitForFunction(() => !document.querySelector('[data-motion]'), null, {
+    timeout: 15000,
+  })
+  assert.equal(await lively.count.textContent(), amount)
+  assert.deepEqual(await look(lively.page), finished)
+  await first.click()
+  assert.equal(await first.getAttribute('data-motion'), 'play')
+  await lively.page.emulateMedia({ reducedMotion: 'reduce' })
+  await lively.page.waitForFunction(() => !document.querySelector('[data-motion]'))
+  assert.deepEqual([...still.errors, ...lively.errors], [])
+  await still.page.close()
+  await lively.page.close()
   // 全体ページにはさがす欄も見本も置かない（中身を全部載せる場所）
   const whole = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   await whole.goto(`${server.base}/all`)
   assert.equal(await whole.locator('.finder, .peek, .draft, .contact-list__copy').count(), 0)
   await whole.close()
   console.log(
-    '✓ 公開ページの補助: ショーケース（3寸法・サムネイル・キーボード・前後・動画の停止・印刷・JS無し）、画面いっぱいの画像（前後・拡大・払い・閉じたあとの焦点・1枚の作品・JS無し）、さがす欄（打った語とサーバーの ?q= が同じ行・件数・0件・URL と絞り込みの手に残る・JS無しの送信）、横の見本（出し分け・行に重ねる・画像の無い作品・キーボード・動画の出し入れ）、Contact（写す・種類と件名と手がかり・送る・送れないとき・二重に送らない・戻っても残る・キーボード・印刷・JS無し）、入口（1画面・作品と受付状況の出し分け・番号で替える）、CSP を確認',
+    '✓ 公開ページの補助: ショーケース（3寸法・サムネイル・キーボード・前後・動画の停止・印刷・JS無し）、画面いっぱいの画像（前後・拡大・払い・閉じたあとの焦点・1枚の作品・JS無し）、さがす欄（打った語とサーバーの ?q= が同じ行・件数・0件・URL と絞り込みの手に残る・JS無しの送信）、横の見本（出し分け・行に重ねる・画像の無い作品・キーボード・動画の出し入れ）、Contact（写す・種類と件名と手がかり・送る・送れないとき・二重に送らない・戻っても残る・キーボード・印刷・JS無し）、入口（1画面・作品と受付状況の出し分け・番号で替える）、個人ページの図（見えたら1回・押してもう一度・終わりの姿・動きを減らす設定・印刷・JS無し）、CSP を確認',
   )
 } finally {
   await browser?.close()

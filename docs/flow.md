@@ -77,6 +77,7 @@ flowchart LR
     Profile -->|"目次（サイトのもの。Team に印／1人のサイトは Profile に印）"| Screen
     Profile -->|"このメンバーのつくったものの帯（2人以上のサイト）"| Filtered
     Profile -->|"/members/:slug/contact → 301"| Contact
+    Profile -->|"経歴のあとの「Contact →」（1人のサイト）"| Contact
 
     Whole -->|"上の帯のロゴ"| Top
 
@@ -228,6 +229,7 @@ flowchart TD
     BForm -->|"入力中の内容をダイアログで"| Preview
     SiteSettings -->|"フォームをプレビューに POST・保存しない"| Preview
     Members <-->|"左ナビの足元の名前"| Account
+    Account -->|"Claude の鍵を作る POST /admin/account/key → 200（鍵を1度だけ出す）<br>止める POST /admin/account/key/stop → 303 ?key=stopped"| Account
     Account -->|"すべての端末からログアウト<br>POST /admin/account/logout-all → 303 ?out=all"| Login
     Members <-->|"左ナビ"| Items
     Members <-->|"左ナビ"| SiteSettings
@@ -346,7 +348,8 @@ flowchart TD
 
 ## 認証
 
-ログインは GitHub / Google の OAuth だけ（パスワードは無い）。ログイン画面の2つは
+人のログインは GitHub / Google の OAuth だけ（パスワードは無い）。Claude は持ち主が作った鍵で
+入る（下の箇条書きの最後）。ログイン画面の2つは
 フォームではなく GET のリンクで、往復は `/admin/auth/:provider/start` と `callback`。
 
 ```mermaid
@@ -404,6 +407,9 @@ flowchart TD
   ログアウトも対象
 - ログインし直したら `?next=` の画面へ戻す。受け付けるのは `/admin/` の中だけで、
   外の URL・`//`・`..`・ログインの往復やログアウト自身は捨てて `/admin` へ送る
+- 有効なクッキーが無く `Authorization: Bearer` があれば、鍵として D1 のハッシュと照合する
+  （`src/lib/auth.ts` の `getKeyUser`）。通れば人と同じ画面（「アカウント」だけは 403）、通らなければ
+  303 ではなく 401。セッションは作らず、クッキーも渡さない
 
 ## 最初の紐づけ
 

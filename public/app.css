@@ -401,6 +401,14 @@
     1280 以上の本文の列で2列に並び、900 前後と電話では縦に積む。1列は1行約24字以上
   */
   --about-col: 360px;
+  /* About の量の図（.amounts）の1マスの一辺（字の高さほど）と、マスの間 */
+  --amount-cell: 14px;
+  --amount-gap: 3px;
+  /* About の絵を載せた塊（.picture-parts）の1列の下限。360 の電話で2列、320 で1列 */
+  --picture-col: 150px;
+  /* About に並べる作品（.works）の1列の下限と、アイコンの一辺 */
+  --work-col: 164px;
+  --work-icon: 48px;
   /* アドレスを写す手（.contact-list__copy）の幅。Copy が Copied に変わっても隣の矢印が動かない */
   --copy-w: 56px;
   /* 受付状況の状態の点（.availability__dot）。字の x の高さほど */
@@ -429,6 +437,8 @@
   --dur-page: 200ms;
   --dur-chip: 360ms;
   --stagger: 70ms;
+  /* 個人ページの図の動きの1拍（「動き」の節の .picture[data-motion]）。図1つは 17〜26 拍 */
+  --beat: 100ms;
   /*
     読み込みの幕（外から入口へ来たときだけ。src/lib/page-cache.ts の fromInside。「動き」の節の
     .opening）。--opening-load は幕のロゴの下で線が満ちるあいだ（幕は閉じたまま。ページはもう
@@ -1534,6 +1544,7 @@ body[data-site] > .frame {
   .entry__main :is(h2, h3, p),
   .statement__text,
   .bio :is(p, li),
+  .picture-parts__title,
   .doc__head,
   .gallery__description,
   .career :is(.title, .org, .career__item),
@@ -3154,6 +3165,473 @@ body[data-site] > .frame {
 }
 
 /*
+  About の量の図（components.tsx の Amounts）。名前・値・マスの3列を、行をまたいでそろえる。
+  マスは1つが1で、結果の行だけを墨で塗る
+*/
+.amounts {
+  display: grid;
+  grid-template-columns: fit-content(40%) max-content minmax(0, 1fr);
+  gap: var(--sp-3) var(--sp-4);
+  max-width: var(--measure);
+  margin: 0;
+  font-size: var(--fs-md);
+}
+
+.amounts > div,
+.amounts dd {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.amounts dd {
+  grid-column: 2 / -1;
+}
+
+.amounts dt {
+  color: var(--ink-mid);
+}
+
+.amounts__value {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.amounts__cells {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, var(--amount-cell)));
+  gap: var(--amount-gap);
+  padding-top: var(--amount-gap);
+}
+
+/* 空のマスも数のうちなので、枠は面の飾りの線（--line-strong）でなく読める濃さにする */
+:is(.amounts__cells, .picture__grid) > i {
+  aspect-ratio: 1;
+  border: 1px solid var(--ink-weak);
+  background: var(--bg);
+}
+
+:is(.amounts__cells--on, .picture__grid--on) > i {
+  border-color: var(--ink);
+  background: var(--ink);
+  print-color-adjust: exact;
+}
+
+/*
+  絵を上に載せた塊の並び（components.tsx の PictureParts）。電話で2列、本文の枠が広ければ3列。
+  列の数は画面ではなく本文の枠の幅で決める（900 の窓は左の柱が立って、768 より本文が狭い）。
+  字の段は塊の幅で決める——広ければ見出しは小節の段（--fs-lg）、文は段落の段（--fs-md）。
+  狭くても、下の Skills の項目（--fs-base）より小さくしない（読む話のほうが目録より小さかった）
+*/
+.picture-parts {
+  display: grid;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(max(var(--picture-col), (100% - var(--sp-5)) / 2), 1fr)
+    );
+  gap: var(--sp-6) var(--sp-5);
+}
+
+.picture-parts > div {
+  container: part / inline-size;
+}
+
+.picture-parts__title {
+  margin-block: var(--sp-4) var(--sp-2);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.picture-parts .bio :is(p, ul) {
+  font-size: var(--fs-base);
+  line-height: 1.7;
+}
+
+@container part (min-width: 260px) {
+  .picture-parts__title {
+    font-size: var(--fs-lg);
+  }
+
+  .picture-parts .bio :is(p, ul) {
+    font-size: var(--fs-md);
+    line-height: 1.8;
+  }
+}
+
+@container page (min-width: 660px) {
+  .picture-parts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--sp-7) var(--sp-6);
+  }
+}
+
+/*
+  塊の上に載る絵（src/ui/pictures.tsx）。枠の形は先に決め（--thumb-ratio）、中の字が長いときだけ
+  下へ伸びる（字を切らない）。中の字は枠の幅で2段——電話の2列では和文の最小、広ければその1つ上
+  （下の見出しと同じ大きさにしない）。線はどの絵も 1px（SVG は絵と一緒に太らせない）
+*/
+.picture {
+  container: picture / inline-size;
+  display: grid;
+  aspect-ratio: var(--thumb-ratio);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+}
+
+.picture > div {
+  /* 矢の先の大きさ */
+  --tip: var(--sp-2);
+  display: grid;
+  place-content: center;
+  align-items: center;
+  justify-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+
+.picture svg {
+  display: block;
+  height: auto;
+  fill: currentColor;
+}
+
+.picture > .picture__logos {
+  grid-auto-flow: column;
+  gap: 14cqi;
+}
+
+/* 高さの揃わない2つ（六角の印と、横長の字）を、同じ重さに見える幅で並べる */
+.picture__logo {
+  width: 22cqi;
+}
+
+.picture__logo + .picture__logo {
+  width: 36cqi;
+}
+
+/* 量は1行に1つ。字の幅と、10で折り返すマスの列を、2つの行でそろえる */
+.picture__amount {
+  display: grid;
+  grid-template-columns: 26cqi 54cqi;
+  align-items: center;
+}
+
+.picture__grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 1.2cqi;
+}
+
+/* 打つように出る字（「動き」の節）。切り抜けるように、行の中の箱にする */
+.picture__said {
+  display: inline-block;
+}
+
+/* 左右の余白は広い枠だけ（下の @container）。360 の電話の2列で「コーディング」が折れない幅を残す */
+.picture__box {
+  width: 100%;
+  padding-block: var(--sp-2);
+  border: 1px solid var(--ink);
+  background: var(--bg);
+  text-align: center;
+}
+
+/*
+  工程の流れは、右下へ1段ずつ下りる。電話の2列では「コーディング」を含む3つが横1列に入らない。
+  5列のうち3列ずつを箱が取り、箱の右に空いた1列を、次の箱へ下りる矢印が通る
+*/
+.picture > .picture__flow {
+  --flow-gap: var(--sp-2);
+  grid-template-columns: 23fr 23fr 8fr 23fr 23fr;
+  place-content: center stretch;
+  gap: var(--flow-gap) 0;
+}
+
+.picture__flow > .picture__box {
+  grid-column: 1 / span 3;
+  padding: var(--sp-1) 0;
+}
+
+.picture__flow > .picture__box:nth-of-type(3) {
+  grid-column-start: 2;
+}
+
+.picture__flow > .picture__box:nth-of-type(5) {
+  grid-column-start: 3;
+}
+
+/*
+  矢印は、線（::before）と先（::after。45度に回した四角の、向いた側の2辺だけ）で引く。
+  下りる線・戻る線・資料から回答への線が同じ形になる
+*/
+:is(.picture__turn, .picture__back, .picture__arrow) {
+  position: relative;
+  place-self: stretch;
+}
+
+:is(.picture__turn, .picture__back, .picture__arrow)::before,
+:is(.picture__turn, .picture__back, .picture__arrow)::after {
+  content: '';
+  position: absolute;
+  border: solid var(--ink);
+}
+
+:is(.picture__turn, .picture__back, .picture__arrow)::after {
+  width: var(--tip);
+  height: var(--tip);
+  rotate: 45deg;
+}
+
+.picture__turn::before {
+  inset: 50% 50% calc(var(--flow-gap) * -1) 0;
+  border-width: 1px 1px 0 0;
+}
+
+.picture__turn::after {
+  bottom: calc(var(--flow-gap) * -1 + 2px);
+  left: calc(50% - var(--tip) / 2 - 0.5px);
+  border-width: 0 1px 1px 0;
+}
+
+/* 最後の箱の左から、1つ前の箱の下へ戻る。字は線の左 */
+.picture__back {
+  grid-row: 3;
+  grid-column: 1 / span 2;
+  display: grid;
+  place-content: center end;
+  padding-inline-end: calc(25% + var(--sp-3));
+}
+
+.picture__back::before {
+  inset: calc(var(--flow-gap) * -1) 0 50% 75%;
+  border-width: 0 0 1px 1px;
+}
+
+.picture__back::after {
+  top: calc(var(--flow-gap) * -1 + 2px);
+  left: calc(75% - var(--tip) / 2 + 0.5px);
+  border-width: 1px 0 0 1px;
+}
+
+.picture > .picture__answer {
+  grid-template-columns: auto 9cqi minmax(0, 1fr);
+  place-content: center stretch;
+  gap: var(--sp-3) var(--sp-1);
+  padding-block: var(--sp-2);
+}
+
+.picture__arrow::before {
+  inset: 50% 0 auto;
+  border-width: 1px 0 0;
+}
+
+.picture__arrow::after {
+  top: calc(50% - var(--tip) / 2 + 0.5px);
+  right: 1px;
+  border-width: 1px 1px 0 0;
+}
+
+.picture__papers {
+  grid-row: 1 / span 2;
+  justify-self: start;
+  width: 26cqi;
+}
+
+.picture__box--ask {
+  grid-column: 3;
+}
+
+.picture__source {
+  grid-column: 1 / span 2;
+  justify-self: start;
+}
+
+/* 吹き出しの先。箱の下の縁に、角の立った四角を45度で半分だけ出す */
+:is(.picture__box--ask, .picture__box--reply) {
+  position: relative;
+}
+
+:is(.picture__box--ask, .picture__box--reply)::after {
+  content: '';
+  position: absolute;
+  bottom: calc(var(--sp-2) * -1 - 1px);
+  width: var(--sp-3);
+  height: var(--sp-3);
+  border: solid var(--ink);
+  border-width: 0 1px 1px 0;
+  background: inherit;
+  rotate: 45deg;
+}
+
+.picture__box--ask::after {
+  right: var(--sp-4);
+}
+
+.picture__box--reply::after {
+  left: var(--sp-4);
+}
+
+.picture__box--ink {
+  background: var(--ink);
+  color: var(--bg);
+  print-color-adjust: exact;
+}
+
+.picture .picture__sheet {
+  fill: var(--bg);
+  shape-rendering: crispEdges;
+  stroke: currentColor;
+  vector-effect: non-scaling-stroke;
+}
+
+.picture__line {
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+
+.picture > .picture__talk {
+  grid-template-columns: auto minmax(0, 1fr);
+  place-content: center stretch;
+  gap: var(--sp-2) var(--sp-3);
+  padding-inline: 10cqi;
+}
+
+.picture__talk > .picture__box {
+  display: grid;
+  place-content: center;
+  height: 100%;
+}
+
+.picture__speaker {
+  width: 11cqi;
+}
+
+.picture__audience {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.picture .picture__seat {
+  fill: var(--bg);
+  stroke: var(--ink-weak);
+}
+
+.picture__seat > * {
+  vector-effect: non-scaling-stroke;
+}
+
+.picture__crowd {
+  grid-column: 1 / -1;
+}
+
+/* 高さの違う2つを、下の線でそろえる */
+.picture > .picture__apps {
+  grid-auto-flow: column;
+  gap: 8cqi;
+}
+
+.picture__apps > svg {
+  align-self: end;
+}
+
+.picture__mac {
+  width: 56cqi;
+}
+
+.picture__phone {
+  width: 20cqi;
+}
+
+.picture .picture__slider {
+  fill: var(--bg);
+  stroke: var(--bg);
+}
+
+@container picture (min-width: 240px) {
+  .picture > div {
+    --tip: calc(var(--sp-1) * 3);
+    font-size: var(--fs-sm);
+  }
+
+  .picture > .picture__cells {
+    gap: var(--sp-5);
+  }
+
+  .picture > .picture__answer {
+    gap: var(--sp-4) var(--sp-3);
+    padding-inline: 8cqi;
+  }
+
+  .picture > .picture__flow {
+    --flow-gap: var(--sp-3);
+    padding-inline: 8cqi;
+  }
+
+  .picture > .picture__talk {
+    gap: var(--sp-3) var(--sp-4);
+  }
+
+  .picture__flow > .picture__box {
+    padding-block: var(--sp-3);
+  }
+
+  .picture__box {
+    padding: var(--sp-3) var(--sp-2);
+  }
+}
+
+/* About に並べる作品（components.tsx の Works）。アイコンと名前だけを、入るだけ横に並べる */
+.bio > .works {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--work-col), 1fr));
+  gap: var(--sp-5) var(--sp-4);
+  padding: 0;
+  list-style: none;
+}
+
+.bio .works__item {
+  display: grid;
+  grid-template-columns: var(--work-icon) minmax(0, 1fr);
+  grid-template-rows: 1fr 1fr;
+  column-gap: var(--sp-2);
+  color: var(--ink);
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+/* アイコンの絵が持つ余白のぶん左へ寄せ、角丸の縁を上の文の頭にそろえる（.head__icon と同じ） */
+.works__item > img {
+  grid-row: 1 / span 2;
+  width: 100%;
+  height: auto;
+  translate: calc(var(--icon-inset) * -100%) 0;
+}
+
+.works__title {
+  align-self: end;
+  font-weight: 600;
+}
+
+.works__title:last-child {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.works__meta {
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+}
+
+/*
   見出しと説明の組の並び（components.tsx の PairList。相談の流れ）。並べる
   幅があれば横に並べ（1列が --pair-col 以上入るとき）、無ければ縦に積む。組ごとに上へ1本の
   罫線（一覧の行と同じ --line）——折り返しても、どの組も同じ形で始まる。箱（枠・面）には
@@ -3359,7 +3837,7 @@ body[data-site] > .frame {
 
 .skill-list li {
   color: var(--ink-mid);
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   white-space: nowrap;
 }
 
@@ -3406,8 +3884,9 @@ body[data-site] > .frame {
 
 /*
   経歴の行の中身（案件の相手とプロジェクト。parseCareer の「- 」と「・」の行）。行の下に、
-  左へ1本の罫線を引いた段で並べる。相手は小見出しの太さ、プロジェクトは「・」を頭に吊るした
-  小さい字（折り返した行は字の頭にそろう）
+  左へ1本の罫線を引いた段で並べる。太いのは行の題（会社・学校）だけ——相手を太くしていた
+  ころは、会社名より業界のほうが先に目に入った。プロジェクトは「・」を頭に吊るした小さい字
+  （折り返した行は字の頭にそろう）
 */
 .career__details {
   display: flex;
@@ -3420,13 +3899,12 @@ body[data-site] > .frame {
 
 .career__client {
   font-size: var(--fs-sm);
-  font-weight: 600;
 }
 
 .career__item {
   padding-inline-start: 1em;
   color: var(--ink-mid);
-  font-size: var(--fs-meta);
+  font-size: var(--fs-sm);
   line-height: 1.7;
   text-indent: -1em;
 }
@@ -3443,13 +3921,14 @@ body[data-site] > .frame {
 }
 
 .career .title {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
+  font-weight: 600;
   line-height: 1.6;
 }
 
 .career .org {
   color: var(--ink-mid);
-  font-size: var(--fs-meta);
+  font-size: var(--fs-sm);
 }
 
 /* --- 打ち込むブロック（ひとこと・いま・数字・リンク集） --- */
@@ -4543,6 +5022,11 @@ button.cta[aria-disabled] {
     background-size: 100% 1px;
   }
 
+  .works__item:hover .works__title {
+    text-decoration: underline;
+    text-underline-offset: var(--sp-1);
+  }
+
   .top__status:hover {
     color: var(--ink);
     text-decoration: underline;
@@ -4669,7 +5153,7 @@ button.cta[aria-disabled] {
 /* ====================================================== 動き */
 
 /*
-  サイトの動き。どれも CSS だけで（補助の script は動きを付けない）、動きを減らす設定では
+  サイトの動き。どれも CSS だけで（補助の script は個人ページの図を始める合図だけ）、動きを減らす設定では
   上の @media (prefers-reduced-motion: reduce) が全部止め、止まった姿は動きの終わりの姿と
   同じになる。持ち主が動画で見て選んだ組:
     - 読み込みの幕（外から入口へ来たときだけ）: 真っ黒の幕の真ん中のロゴの下で、線が読み込みの
@@ -4680,7 +5164,7 @@ button.cta[aria-disabled] {
       下の職種の一覧は、いま打っている言葉に印を移す
     - ページを移るとき: 本文が少し下から入り、目次の印が左から満ちる（横に滑らせると字ごと
       伸び縮みして見えた）。作品名は作品のページの見出しへつながる（itemTransition）
-    - 画面に入るとき: 節の見出しの罫線が伸び、一覧の行が入る
+    - 画面に入るとき: 節の見出しの罫線が伸び、一覧の行が入る。個人ページの図が1回だけ動く
     - 触ったとき（入力手段の節）: 行の題に下線が伸び、押し手は左から色が満ちる
   スクロールに連動するものは @supports で括る（知らないブラウザでは止まった姿のまま）。
 */
@@ -5210,6 +5694,292 @@ body[data-opening] .top > .brand {
   }
 }
 
+/*
+  個人ページの図（src/ui/pictures.tsx）。画面に入ると1回だけ動く。いつ始めるかは補助
+  （site-behavior.ts の PICTURES_INIT）が決め、待つあいだは data-motion="wait"（始まりの姿で
+  止める）、動くあいだは "play"、終わったら印を外す。どの動きも、印の無い素の姿で終わる。
+
+  紙・強制色・動きを減らす設定では括りごと効かない——まだ動いていない図を刷ると、始まりの姿
+  （空の枠）が紙に出てしまう。
+
+  時刻は拍（--beat）で数える。マスと客席の --at は、並びの何番目か（0〜1。補助が渡す）
+*/
+@media only screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .picture[data-replay] {
+    cursor: pointer;
+  }
+
+  .picture[data-motion='wait'] {
+    --play: paused;
+  }
+
+  .picture[data-motion='play'] {
+    --play: running;
+  }
+
+  /* 量: 見込みのマスが並び、続いて実績のマスが1つずつ埋まる。数字も一緒に数える */
+  .picture[data-motion] .picture__amount :is(i, .picture__count) {
+    animation: picture-show 1ms linear calc(var(--beat) * 8.5 * var(--at)) both var(--play);
+  }
+
+  .picture[data-motion] .picture__amount:last-child :is(i, .picture__count) {
+    animation-delay: calc(var(--beat) * (10 + 6 * var(--at)));
+  }
+
+  /* 工程: いまの工程を墨で塗る。NG なら前の工程へ戻り、もう一度テストして終わる */
+  .picture[data-motion] .picture__flow > .picture__box:nth-of-type(1) {
+    animation: picture-ink calc(var(--beat) * 3.4) var(--play);
+  }
+
+  .picture[data-motion] .picture__flow > .picture__box:nth-of-type(3) {
+    animation: picture-ink calc(var(--beat) * 4.8) calc(var(--beat) * 6) var(--play);
+  }
+
+  .picture[data-motion] .picture__flow > .picture__box:nth-of-type(5) {
+    animation: picture-blank calc(var(--beat) * 13.6) var(--play);
+  }
+
+  .picture[data-motion] .picture__flow:has(.picture__back) > .picture__box:nth-of-type(3) {
+    animation:
+      picture-ink calc(var(--beat) * 4.8) calc(var(--beat) * 6) var(--play),
+      picture-ink calc(var(--beat) * 3.4) calc(var(--beat) * 21) var(--play);
+  }
+
+  .picture[data-motion] .picture__flow:has(.picture__back) > .picture__box:nth-of-type(5) {
+    animation:
+      picture-blank calc(var(--beat) * 13.6) var(--play),
+      picture-blank calc(var(--beat) * 8.8) calc(var(--beat) * 17) var(--play);
+  }
+
+  .picture[data-motion] .picture__turn {
+    animation: picture-turn calc(var(--beat) * 2.6) linear calc(var(--beat) * 3.4) both var(--play);
+  }
+
+  .picture[data-motion] .picture__turn:nth-of-type(4) {
+    animation-delay: calc(var(--beat) * 10.8);
+  }
+
+  .picture[data-motion] .picture__back {
+    animation: picture-back calc(var(--beat) * 4) linear calc(var(--beat) * 17) both var(--play);
+  }
+
+  /* 問答: 問いを打ち、資料をめくって、矢印の先に答えを打つ */
+  .picture[data-motion] .picture__box--ask {
+    animation: picture-show var(--dur-fast) linear both var(--play);
+  }
+
+  .picture[data-motion] .picture__box--ask > .picture__said {
+    animation: picture-wipe calc(var(--beat) * 5) steps(var(--n)) calc(var(--beat) * 1.5) both
+      var(--play);
+  }
+
+  .picture[data-motion] .picture__papers {
+    overflow: visible;
+  }
+
+  .picture[data-motion] .picture__papers > * {
+    animation: picture-lift calc(var(--beat) * 4.6) ease-in-out calc(var(--beat) * 7) var(--play);
+  }
+
+  .picture[data-motion] .picture__papers > :nth-child(2) {
+    animation-delay: calc(var(--beat) * 9.2);
+  }
+
+  .picture[data-motion] .picture__papers > :nth-child(n + 3) {
+    animation-delay: calc(var(--beat) * 11.4);
+  }
+
+  .picture[data-motion] .picture__arrow {
+    animation: picture-arrow calc(var(--beat) * 2.6) linear calc(var(--beat) * 15) both var(--play);
+  }
+
+  .picture[data-motion] .picture__box--reply {
+    animation: picture-show var(--dur-fast) linear calc(var(--beat) * 17.6) both var(--play);
+  }
+
+  .picture[data-motion] .picture__box--reply > .picture__said {
+    animation: picture-wipe calc(var(--beat) * 5) steps(var(--n)) calc(var(--beat) * 19) both
+      var(--play);
+  }
+
+  /* ロゴ: 縁をなぞってから塗る */
+  .picture[data-motion] .picture__logo > path {
+    stroke: currentColor;
+    animation: picture-trace calc(var(--beat) * 12) linear both var(--play);
+  }
+
+  .picture[data-motion] .picture__logo + .picture__logo > path {
+    animation-delay: calc(var(--beat) * 4);
+  }
+
+  /* 発表: 話す人が出て、スクリーンが下り、題を打つと席が埋まる */
+  .picture[data-motion] .picture__speaker {
+    animation: picture-enter calc(var(--beat) * 4.4) var(--ease) both var(--play);
+  }
+
+  .picture[data-motion] .picture__talk > .picture__box {
+    animation: picture-unroll calc(var(--beat) * 4) var(--ease) calc(var(--beat) * 2.6) both
+      var(--play);
+  }
+
+  .picture[data-motion] .picture__talk > .picture__box > .picture__said {
+    animation: picture-wipe calc(var(--beat) * 4) steps(var(--n)) calc(var(--beat) * 5) both
+      var(--play);
+  }
+
+  .picture[data-motion] .picture__seat {
+    animation: picture-show var(--dur-fast) linear calc(var(--beat) * (8 + 10 * var(--at))) both
+      var(--play);
+  }
+
+  .picture[data-motion] .picture__crowd {
+    animation: picture-show var(--dur-fast) linear calc(var(--beat) * 19.4) both var(--play);
+  }
+
+  /* アプリ: Mac は音量のつまみが動き、iPhone はやり取りが上から順に出る */
+  .picture[data-motion] .picture__slider > circle {
+    animation: picture-slide calc(var(--beat) * 6.8) var(--ease) var(--beat) both var(--play);
+  }
+
+  .picture[data-motion] .picture__slider:nth-of-type(2) > circle {
+    animation-delay: calc(var(--beat) * 3);
+  }
+
+  .picture[data-motion] .picture__slider:nth-of-type(3) > circle {
+    animation-delay: calc(var(--beat) * 5);
+  }
+
+  .picture[data-motion] .picture__msg {
+    --rise: var(--sp-1);
+    animation: rise calc(var(--beat) * 2) var(--ease) calc(var(--beat) * 7.6) both var(--play);
+  }
+
+  .picture[data-motion] .picture__msg:nth-of-type(3) {
+    animation-delay: calc(var(--beat) * 9.8);
+  }
+
+  .picture[data-motion] .picture__msg:nth-of-type(4) {
+    animation-delay: calc(var(--beat) * 12);
+  }
+
+  .picture[data-motion] .picture__msg:nth-of-type(5) {
+    animation-delay: calc(var(--beat) * 14.2);
+  }
+}
+
+@keyframes picture-show {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes picture-ink {
+  from,
+  to {
+    background: var(--ink);
+    color: var(--bg);
+  }
+}
+
+@keyframes picture-blank {
+  from,
+  to {
+    background: var(--bg);
+    color: var(--ink);
+  }
+}
+
+@keyframes picture-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes picture-unroll {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* 線は箱の外へ出て次の箱に届くので、切り抜く枠も外へ広げる。横に引いてから、縦に引く */
+@keyframes picture-turn {
+  from {
+    clip-path: inset(-2px 100% 45% 0);
+  }
+  40% {
+    clip-path: inset(-2px 0 45% 0);
+  }
+  to {
+    clip-path: inset(-2px 0 -60% 0);
+  }
+}
+
+@keyframes picture-back {
+  from {
+    clip-path: inset(45% -2px 0 103%);
+  }
+  30% {
+    clip-path: inset(45% -2px 0 60%);
+  }
+  70% {
+    clip-path: inset(-60% -2px 0 60%);
+  }
+  to {
+    clip-path: inset(-60% -2px 0 0);
+  }
+}
+
+@keyframes picture-arrow {
+  from {
+    clip-path: inset(-100% 100% -100% 0);
+  }
+  to {
+    clip-path: inset(-100% -2px -100% 0);
+  }
+}
+
+@keyframes picture-lift {
+  50% {
+    translate: 0 calc(var(--sp-1) * -1);
+  }
+}
+
+@keyframes picture-trace {
+  from {
+    fill-opacity: 0;
+    stroke-dasharray: 0 1;
+  }
+  75% {
+    fill-opacity: 0;
+    stroke-dasharray: 1 1;
+    stroke-opacity: 1;
+  }
+  to {
+    fill-opacity: 1;
+    stroke-dasharray: 1 1;
+    stroke-opacity: 0;
+  }
+}
+
+@keyframes picture-enter {
+  from {
+    opacity: 0;
+    translate: calc(var(--sp-5) * -1) 0;
+  }
+}
+
+@keyframes picture-slide {
+  from {
+    translate: var(--from) 0;
+  }
+}
+
 /* ====================================================== ページの外枠（公開ページ） */
 
 /*
@@ -5446,7 +6216,8 @@ body[data-opening] .top > .brand {
     color: var(--ink);
   }
 
-  .entry {
+  .entry,
+  .picture-parts > * {
     break-inside: avoid;
   }
 
@@ -5486,6 +6257,20 @@ body[data-opening] .top > .brand {
   この節はファイルの末尾に置く（素の規則より後ろに書いて上書きする）
 */
 @media (forced-colors: active) {
+  /*
+    SVG の塗りは置き換わらないので、図の中の白を地の色に合わせる（黒い地で墨の面が白に溶けた）。
+    HTML の箱には掛けない——墨の箱の字（--bg）まで地の色になり、字が消えた
+  */
+  .picture svg {
+    --bg: Canvas;
+  }
+
+  /* 塗ったマスは数そのものなので、塗りを残す（システムの色なら打ち消されない） */
+  .amounts__cells--on > i,
+  .picture__grid--on > i {
+    background: CanvasText;
+  }
+
   /* 選んだ種類の塗りは消えるので、下線で示す */
   .draft__topic input:checked + span {
     text-decoration: underline;

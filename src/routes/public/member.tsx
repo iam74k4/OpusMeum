@@ -4,6 +4,7 @@ import {
   countPublishedByKind,
   findMovedMember,
   findPublishedMember,
+  listIconItems,
   listPublishedMembers,
   loadSiteSettings,
   publishedBlocks,
@@ -21,6 +22,7 @@ import {
   memberHref,
   memberPage,
   memberSectionHref,
+  showsWorks,
 } from './member-page'
 import { nameWithLatin, pageTitle, personJsonLd, siteJsonLd } from './meta'
 import { firstOnly, movedTo, screenPage } from './page'
@@ -141,6 +143,9 @@ export async function renderMemberScreen(c: Context<AppEnv>, slug: string, rest:
     band ? <Band href={band.href} label="このメンバーのつくったもの" counts={band.counts} /> : null,
     site,
     solo?.id === member.id,
+    // 1人のサイトでは担当を見ない（担当を空けた作品もこの人のもの。上の帯と同じ）
+    showsWorks(member) ? await listIconItems(db, solo ? {} : { memberId: member.id }) : [],
+    inSite && links.find((link) => link.key === 'contact')?.href,
   )
 
   return screenPage(c, {

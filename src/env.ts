@@ -60,5 +60,7 @@ export type AppEnv = {
     user: User
     // 管理画面の足元に出す「いま誰として入っているか」（最後にログインしたアカウントの label）
     account: string
+    // Claude の鍵で入っているか（セッションのクッキーではなく）。アカウントの画面は開けない
+    byKey: boolean
   }
 }

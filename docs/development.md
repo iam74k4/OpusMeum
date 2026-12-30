@@ -8,7 +8,7 @@
 | データ | D1（SQLite） | メンバーと Projects（個人開発 / 業務） |
 | 画像 | KV | アバター（`avatars/`）と作品の画像（メインの画像・アイコン・ほかの画像。`items/`）だけ（もう1つの `music/` は外した音楽の札のジャケットで、「画像と容量」の1回きりの口で片付けるまで読む・控える側だけが名前を持つ）。R2 が未有効なので当面こちら。受けるのは中身で確かめた PNG・JPEG・WebP・AVIF・GIF だけ。JPEG・PNG・WebP は付け足しを外す。ほかに写しの版の1行（`site:version`）が同居している |
 | 公開ページの写し | Cache API ＋ KV の版 | 訪問者の画面は D1 に聞かずに返し、D1 が落ちても前の写しを出す（[deploy.md](deploy.md) の「公開ページの写し」） |
-| 管理画面のログイン | GitHub / Google の OAuth | パスワードを持たない。本人は提供元の ID で照合する |
+| 管理画面のログイン | GitHub / Google の OAuth。Claude は持ち主が作った鍵 | パスワードを持たない。本人は提供元の ID で照合する |
 | 言語 | TypeScript | |
 | ルーティング・描画 | Hono（JSX でサーバーサイドレンダリング） | クライアント側のフレームワークを持たない |
 | DB | Drizzle ORM | スキーマは TypeScript が正、SQL は生成する |
@@ -93,7 +93,7 @@ npm run lint      # 警告も落とす（--error-on-warnings）。直すなら n
 npm test          # workerd 上で D1・KV ごと動かす
 npm run check:fit # レイアウト——はみ出し・切り取り・上の帯の貼り付け（ブラウザで実測）
 npm run check:admin # 管理画面の実フォーム——入力・競合・プレビュー・スマホ表示（ブラウザで実測）
-npm run check:site  # 公開ページの補助——ショーケース・画面いっぱいの画像・さがす欄・横の見本・入口の作品・写す手と相談のメール・JS 無し・CSP（ブラウザで実測）
+npm run check:site  # 公開ページの補助——ショーケース・画面いっぱいの画像・さがす欄・横の見本・入口の作品・個人ページの図の動き・写す手と相談のメール・JS 無し・CSP（ブラウザで実測）
 npm run check:restore  # deploy が残す D1 の写しを、空の D1 に戻せるか
 npm run check:media-restore # 削除画像の控えから戻せるか
 ```
@@ -193,9 +193,10 @@ src/
     schema.ts        テーブル定義。ここが正
     queries.ts       公開ページが読む問い合わせと、構成・サイト設定の読み書き
   lib/
-    auth.ts          セッション（D1 にはハッシュで置く）と、通してよいアカウントの判定
+    auth.ts          セッションと Claude の鍵（D1 にはハッシュで置く）、通してよいアカウントの判定
     oauth.ts         GitHub / Google との約束（認可 URL・トークンの交換・id_token の検査）
     format.ts        テキストの解釈とフォーム値の受け取り（と、配列を束に分ける chunk）
+    figure.ts        紹介文の段落のうち、図で見せるもの（マス目・作品の並び・小見出しに載せる絵）の見分けと検査
     page-cache.ts    公開ページの写し（Cache API）と、その版（KV の site:version）の上げ方
     sequence.ts      サイトのページの並びから目次と印を組む（tableOfContents。重なりは例外）
     image.ts         受け取る画像の種類（IMAGE_FORMATS。中身の先頭のバイトで決める）
@@ -243,6 +244,7 @@ src/
     form-behavior.ts 編集画面の部品の切り替え・字数・一覧をさがす欄（admin-behavior.ts の1本に入る）
     components.tsx   画面を組む部品。main の直接の子は Screen / Hero だけが作る
                      外枠はどれも HtmlDocument で <html> を開く（DOCTYPE を出す）
+    pictures.tsx     個人ページの About の小見出しに載せる絵（ロゴ・マス目・流れ・問答・発表・アプリ）
     icons.tsx        インライン SVG（ロゴの Wordmark。上の帯・ログイン・読み込みの幕が同じ1つを描く）
     letters.ts       字の形の正（ロゴの OPUSMEUM と英大文字の書体 OpusMeum Display の同じ1組。JSX を持たない）
     logo.ts          ロゴの字の並び・印・共有カードと素材に焼く色の正（印は額と落款の絵。JSX を持たない）

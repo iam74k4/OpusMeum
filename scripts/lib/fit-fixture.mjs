@@ -223,10 +223,43 @@ const paragraphed = (total, parts, shape, start) =>
     .join('\n\n')
 
 // 紹介文は6段落・900 字（以前の上限は 400 字・3段落）。「Work:」「Personal:」の小見出しで2つに分ける
-// （src/blocks.ts の aboutParts。小見出しの段が入っても、横にはみ出さず錨がそろうかを測る）
+// （src/blocks.ts の aboutParts。小見出しの段が入っても、横にはみ出さず錨がそろうかを測る）。
+// 図になる段落（src/lib/figure.ts）は、いちばん多いマスと、作品の並びを1つずつ
 function bio(shape) {
   const parts = paragraphed(900, 6, shape, 1).split('\n\n')
-  return ['Work:', ...parts.slice(0, 4), 'Personal:', ...parts.slice(4)].join('\n\n')
+  const amounts = `${words(10, 1)} | 40 | 人日\n実績 | 4 | 人日`
+  return [
+    'Work:',
+    ...parts.slice(0, 4),
+    amounts,
+    'Personal:',
+    ...parts.slice(4),
+    '[Projects](/projects)',
+  ].join('\n\n')
+}
+
+/*
+  絵を上に載せた塊の紹介文（src/lib/figure.ts の pictureOf）。絵の種類を1つずつと、絵の無い塊を
+  1つ。小見出しは上限の 24 字、図の中の字は折り返す長さ
+*/
+function picturedBio() {
+  const pictures = [
+    '図 | ロゴ | C# | .NET',
+    `${words(10, 1)} | 40 | 人日\n実績 | 4 | 人日`,
+    `図 | 流れ | 設計 | ${words(12, 2)} | テスト | ${words(8, 5)}`,
+    `図 | 問答 | ドキュメント | ${words(12, 3)} | 回答`,
+    `図 | 発表 | ${words(30, 4)} | ${words(20, 6)}`,
+    '図 | アプリ',
+    '',
+  ]
+  return [
+    text(120, 1),
+    ...pictures.flatMap((picture, i) => [
+      `${words(24, i)}:`,
+      ...(picture ? [picture] : []),
+      text(40 + i * 15, i + 2),
+    ]),
+  ].join('\n\n')
 }
 
 /*
@@ -278,7 +311,10 @@ function memberRows() {
   })
   return [
     // 長い職種。名札と Team のカードで氏名の下に出る
-    heavy(1, 'aoki', '青木 春香', 'シニアソフトウェアエンジニア / テックリード', 'even'),
+    {
+      ...heavy(1, 'aoki', '青木 春香', 'シニアソフトウェアエンジニア / テックリード', 'even'),
+      bio: picturedBio(),
+    },
     heavy(2, 'ishida', '石田 湊', 'Senior Software Engineer / Tech Lead', 'lump'),
     light(3, 'ueno', '上野 真央', 'Designer', true),
     light(4, 'eguchi', '江口 大和', 'プロダクトマネージャー', false),
