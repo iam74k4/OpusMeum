@@ -99,51 +99,33 @@ const cornerAlpha = async (base64: string) => {
   return row[4]
 }
 
-describe('全体ページ', () => {
-  it('全部のブロックを1ページに出す。canonical は自分自身', async () => {
+/*
+  前の全体ページ（全部の節を1枚に積んだページ）。画面ごとに分かれているはずのものが1枚に
+  まとまって見えるので、持ち主がやめた。URL は残し、入口へ送る
+*/
+describe('前の全体ページ（/all）', () => {
+  it('入口へ 301。どのページからもリンクせず、sitemap にも載せない', async () => {
     await seedMember()
-    await seedItem({ type: 'app' })
-
+    await seedItem({ slug: 'appmixer' })
     const response = await get('/all')
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(301)
+    expect(response.headers.get('location')).toBe('/')
+    // 行き先は動かないので、覚えさせてよい（素の 301。CLAUDE.md の「slug は管理画面から変えてよい」）
+    expect(response.headers.get('cache-control')).toBeNull()
 
-    const html = await response.text()
-    expect(html).toContain('class="hero"')
-    expect(html).toContain('<section id="projects"')
-    expect(html).toContain('<section id="contact"')
-    /*
-      正は自分自身。ここを / にしていたころは、中身が全部ある唯一のページを
-      「作品を1件も含まないトップの複製」として申告していた——載るのが中身の
-      薄い準重複の画面ばかりで、載らないのが完全版、という逆の形になる。
-    */
-    expect(html).toContain(`<link rel="canonical" href="${SITE.origin}/all"/>`)
-    expect(html).not.toContain(`<link rel="canonical" href="${SITE.origin}/"/>`)
-  })
-
-  it('説明文で全体版だと言う。並べるのは実際に描いた節の名前', async () => {
-    await seedMember()
-    await seedItem({ type: 'app' })
-
-    const html = await okText('/all')
-    /*
-      固定の一覧を書くと、作品が0件の日にも Projects を名乗り続ける。
-      公開中が1人なので、Team の位置はプロフィール（Profile）
-    */
-    expect(html).toContain('content="Profile · Projects · Contact を1ページにまとめた全体版です。')
+    expect(await okText('/sitemap.xml')).not.toContain(`${SITE.origin}/all`)
+    for (const path of ['/', '/projects', '/contact', '/members/okazaki', '/apps/item/appmixer'])
+      expect(await okText(path), path).not.toMatch(/href="(?:\/all|#(?:projects|profile))"/)
   })
 })
 
-/*
-  中身の出し分け（何が出て何が出ないか）は `/all` で見る。
-  公開中のブロックが全部1ページに出る唯一の URL で、1回の取得で確かめられる。
-*/
 describe('トップページ', () => {
   it('公開中のものだけを出す', async () => {
     const member = await seedMember()
     await seedItem({ title: '公開のアプリ', memberId: member.id, platformKey: 'web' })
     await seedItem({ title: '非公開のアプリ', memberId: member.id, published: 0 })
 
-    const html = await okText('/all')
+    const html = await okText('/projects')
     expect(html).toContain('公開のアプリ')
     expect(html).not.toContain('非公開のアプリ')
   })
@@ -169,7 +151,7 @@ describe('トップページ', () => {
     await seedItem({ type: 'app', title: '新しいアプリ', year: '2026', sortOrder: 20 })
     await seedItem({ type: 'work', title: '年の無い業務', year: '', sortOrder: 20 })
 
-    const html = await okText('/all')
+    const html = await okText('/projects')
     const order = ['新しいアプリ', '続いている業務', '古いアプリ', '年の無い業務'].map((title) =>
       html.indexOf(title),
     )
@@ -193,7 +175,7 @@ describe('トップページ', () => {
     expect(page).toContain('content="Harder, Better, Faster, Stronger.')
 
     // カードの小さな1行では行を改めない
-    expect(await okText('/all')).toContain(
+    expect(await okText('/team')).toContain(
       '<span class="member__lead">Harder, Better, Faster, Stronger.</span>',
     )
   })
@@ -202,15 +184,15 @@ describe('トップページ', () => {
     // 1人のサイトでは Team そのものが無い（プロフィールに置き換わる）
     await seedMember()
     await seedMember({ slug: 'b', name: 'B' })
-    expect(await okText('/all')).toContain('member--wide')
+    expect(await okText('/team')).toContain('member--wide')
 
     await seedMember({ slug: 'c', name: 'C' })
-    expect(await okText('/all')).toContain('member--compact')
+    expect(await okText('/team')).toContain('member--compact')
   })
 
   it('アバターは遅延読み込みにしない（空の丸のまま見えてしまう）', async () => {
     await seedMember({ avatarUrl: '/assets/avatar.png' })
-    const html = await okText('/all')
+    const html = await okText('/members/okazaki')
     expect(html).toContain('src="/assets/avatar.png"')
     expect(html).not.toContain('loading="lazy"')
   })
@@ -221,10 +203,12 @@ describe('トップページ', () => {
     await seedMember({ slug: 'shown2', name: 'もう一人' })
     await seedItem({ title: '担当者が非公開のアプリ', memberId: draft.id })
 
-    const html = await okText('/all')
-    expect(html).toContain('担当者が非公開のアプリ')
-    expect(html).not.toContain('/members/draft')
-    expect(html).not.toContain('非公開の人')
+    expect(await okText('/projects')).toContain('担当者が非公開のアプリ')
+    for (const path of ['/projects', '/team']) {
+      const html = await okText(path)
+      expect(html, path).not.toContain('/members/draft')
+      expect(html, path).not.toContain('非公開の人')
+    }
   })
 })
 
@@ -253,7 +237,7 @@ describe('名乗り', () => {
 
     // 「つくる人たちの、置き場所。」「メンバーごとにまとめています」は、
     // 1人のサイトが自分を器として紹介していた言い方。src/site.ts が正
-    for (const path of ['/', '/all']) {
+    for (const path of ['/', '/projects', '/members/okazaki', '/contact']) {
       const html = await okText(path)
       expect(html, path).not.toContain('つくる人たち')
       expect(html, path).not.toContain('メンバーごとに')
@@ -313,8 +297,6 @@ describe('名乗り', () => {
     expect(profile).toContain('<span class="nameplate__latin" lang="en">Okazaki Takanari</span>')
     expect(profile).toContain('<title>岡崎 昂功（Okazaki Takanari） — OpusMeum</title>')
     expect(ld(await okText('/')).alternateName).toBe('Okazaki Takanari')
-    // 全体ページの Profile の名札にも出る
-    expect(await okText('/all')).toContain('class="nameplate__latin"')
   })
 
   it('名前のローマ字が空なら、名札にも題にも構造化データにも出さない', async () => {
@@ -468,7 +450,6 @@ describe('名乗り', () => {
       '/',
       '/projects',
       '/contact',
-      '/all',
       `/members/${member.slug}`,
       `/apps/item/${item.slug}`,
     ]) {
@@ -597,27 +578,6 @@ describe('入口の画面', () => {
     expect(hero).not.toContain('class="eyebrow"')
   })
 
-  it('全体ページの頭は名前を目に見える h1 で置き、肩書きを添える。和文の肩書きには lang を付けない', async () => {
-    /*
-      全体ページ（/all）は印刷と Ctrl-F の宛先なので、名前を目に見える字で置く。
-      lang="en" は英字だけの札にだけ付ける（読み上げの発音の印）。和文の
-      肩書きに付けると、読み上げが英語の発音で読む
-    */
-    await seedMember({ name: '岡崎 昂功', role: 'システムエンジニア' })
-
-    const hero = heroOf(await okText('/all'))
-    expect(hero.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1]?.replace(/<[^>]+>/g, '')).toBe('岡崎 昂功')
-    expect(hero).toContain('<p class="eyebrow"><span>システムエンジニア</span></p>')
-    // 押し手は置かない（一覧はすぐ下に並ぶ）
-    expect(hero).not.toContain('class="cta')
-  })
-
-  it('全体ページの英字だけの肩書きには lang="en"（読み上げの発音の印）', async () => {
-    await seedMember({ name: '岡崎 昂功', role: 'System Engineer' })
-    const whole = await okText('/all')
-    expect(whole).toContain('<p class="eyebrow"><span lang="en">System Engineer</span></p>')
-  })
-
   it('公開中が2人以上なら、大見出しは既定の一文。札は添えない', async () => {
     await seedMember()
     await seedMember({ slug: 'tanaka', name: '田中 未来', sortOrder: 20 })
@@ -642,14 +602,7 @@ describe('足元', () => {
     })
     await seedItem({ slug: 'appmixer' })
 
-    for (const path of [
-      '/',
-      '/projects',
-      '/members/okazaki',
-      '/apps/item/appmixer',
-      '/contact',
-      '/all',
-    ]) {
+    for (const path of ['/', '/projects', '/members/okazaki', '/apps/item/appmixer', '/contact']) {
       const foot = footOf(await okText(path))
       expect(foot, path).toMatch(/<p class="foot__meta">© \d{4} OpusMeum<\/p>/)
       expect(foot, path).not.toContain('岡崎 昂功')
@@ -675,7 +628,7 @@ describe('足元', () => {
     await seedMember({ slug: 'hoshino', name: '星野', role: 'Designer' })
     await seedItem({ slug: 'appmixer' })
 
-    for (const path of ['/', '/projects', '/team', '/members/okazaki', '/contact', '/all']) {
+    for (const path of ['/', '/projects', '/team', '/members/okazaki', '/contact']) {
       const foot = footOf(await okText(path))
       expect(foot, path).toMatch(/<p class="foot__meta">© \d{4} OpusMeum<\/p>/)
       expect(foot, path).not.toContain('星野')
@@ -692,8 +645,8 @@ describe('足元', () => {
     expect(mainOf(contact)).toContain(`href="${SITE.github}"`)
     expect(mainOf(contact)).toContain(`href="mailto:${SITE.email}"`)
 
-    // ほかの画面の足元には今までどおり出る。全体ページの Contact は節の1つで、足元は全体のもの
-    for (const path of ['/', '/all']) {
+    // ほかの画面の足元には今までどおり出る
+    for (const path of ['/', '/members/okazaki']) {
       expect(footOf(await okText(path)), path).toContain('GitHub')
       expect(footOf(await okText(path)), path).toContain('mailto:')
     }
@@ -725,27 +678,6 @@ describe('入口の押し手', () => {
     expect(hero).toContain('<a class="cta cta--quiet" href="/members/okazaki" lang="en">')
     expect(hero).not.toContain('class="tally')
     expect(hero).not.toContain('Since')
-  })
-
-  it('全体ページには押し手を置かない。一覧がすぐ下に並ぶ', async () => {
-    await seedMember()
-    await seedItem()
-
-    const whole = mainOf(await okText('/all'))
-    expect(whole).not.toContain('class="cta')
-  })
-
-  it('全体ページの Projects には絞り込みを置かない。Projects のページには置く', async () => {
-    /*
-      全体ページの絞り込みは /projects?kind=… へ移るリンクで、「All」の印（aria-current）が
-      別のページを「いまのページ」と名乗っていた。全体ページは中身を全部載せる場所
-    */
-    await seedMember()
-    await seedItem({ type: 'app', slug: 'a' })
-    await seedItem({ type: 'work', slug: 'w', sortOrder: 20 })
-
-    expect(mainOf(await okText('/all'))).not.toContain('class="filters"')
-    expect(mainOf(await okText('/projects'))).toContain('class="filters"')
   })
 
   it('作品が無ければ一覧への1本を置かず、プロフィールが主の1本になる。人もいなければ並びごと置かない', async () => {
@@ -782,28 +714,8 @@ describe('ページの移動', () => {
 })
 
 /*
-  全体ページ（/all）は公開ページからリンクしない。足元は著作権表示と行き先だけにした
-  （持ち主の「シンプルに」）。行き先は sitemap.xml と管理画面の1本（admin.test.ts）。
-*/
-describe('全体ページへの道', () => {
-  it('公開ページの足元にも本文にも置かない', async () => {
-    await seedMember()
-    await seedItem()
-    for (const path of ['/', '/projects', '/members/okazaki', '/contact']) {
-      expect(await okText(path), path).not.toContain('href="/all"')
-    }
-  })
-
-  it('sitemap.xml には載る（印刷・Ctrl-F・ブラウザ翻訳の宛先）', async () => {
-    await seedItem()
-    expect(await okText('/sitemap.xml')).toContain(`<loc>${SITE.origin}/all</loc>`)
-  })
-})
-
-/*
   ページごとに URL を分けた以上、1ページ = 1ドキュメント。見出しはそのページの
-  中で完結していなければならない（WCAG 1.3.1）。縦に積んだ全体ページ
-  （/all）だけは今までどおり、Hero の h1 に節が h2 でぶら下がる。
+  中で完結していなければならない（WCAG 1.3.1）。
 */
 describe('ページごとの見出し', () => {
   const h1s = (html: string) => html.match(/<h1[^>]*>/g) ?? []
@@ -820,16 +732,6 @@ describe('ページごとの見出し', () => {
 
     await seedMember({ slug: 'hoshino', name: '星野' })
     expect(h1s(await okText('/team'))).toHaveLength(1)
-  })
-
-  it('節の見出しが h1 に上がる。/all では h2 のまま', async () => {
-    await seedItem({ type: 'app' })
-
-    expect(await okText('/projects')).toContain('<h1>Projects</h1>')
-    // 1つの文書に節が並ぶページでは、h1 は Hero の1つだけ
-    const whole = await okText('/all')
-    expect(whole).toContain('<h2>Projects</h2>')
-    expect(h1s(whole)).toHaveLength(1)
   })
 
   it('見出しに訳語だけの添えを置かない（About / Skills / Career）', async () => {
@@ -888,9 +790,8 @@ describe('ページごとの見出し', () => {
     expect(html).toContain('<h1 class="nameplate__name">岡崎 昂功</h1>')
     expect(mainOf(html)).not.toContain('つくる工程そのものを')
     expect(h1s(html)).toHaveLength(1)
-    // 入口の大見出しは職種（持ち主が一文を外した）。全体ページの Profile にも出さない
+    // 入口の大見出しは職種（持ち主が一文を外した）
     expect(heroOf(await okText('/'))).not.toContain('つくる工程そのものを')
-    expect(await okText('/all')).not.toContain('つくる工程そのものを')
   })
 
   it('2人以上のサイトの個人ページの h1 は大見出し。無ければ名札の名前', async () => {
@@ -942,11 +843,6 @@ describe('技術の小見出しと、英語の塊', () => {
     expect(html).toContain('</dl><ul class="skill-list"><li>TypeScript</li><li>Swift</li></ul>')
     // 項目の中に添えを重ねて出さない（前の .exp）
     expect(html).not.toContain('class="exp"')
-
-    // 全体ページ（/all）のプロフィールも同じ部品
-    const whole = mainOf(await okText('/all'))
-    expect(whole.match(/3年以上/g)).toHaveLength(1)
-    expect(whole).toContain('<dt class="skill-row__note">3年以上</dt>')
   })
 
   it('日本語の中の英語の塊に lang="en"。日本語の見出しには付けない', async () => {
@@ -1008,7 +904,7 @@ describe('連絡先の行き先', () => {
     写す手と相談のメールは補助（site-behavior.ts）が動くときだけの手。押しても何も起きない手を
     見せないよう HTML では hidden で置き、実際の動きは npm run check:site が確かめる
   */
-  it('写す手と相談のメールは hidden で置く。受付を止めているあいだと全体ページには送る欄を置かない', async () => {
+  it('写す手と相談のメールは hidden で置く。受付を止めているあいだは送る欄を置かない', async () => {
     await seedMember()
     const open = mainOf(await okText('/contact'))
     expect(open).toMatch(/<button class="contact-list__copy"[^>]* hidden="">/)
@@ -1021,7 +917,6 @@ describe('連絡先の行き先', () => {
       MAIL_TOPICS.length - 1,
     )
     expect(open).toContain(`aria-live="polite">${MAIL_TOPICS[0].subject}</dd>`)
-    expect(mainOf(await okText('/all'))).not.toMatch(/class="(?:draft|contact-list__copy)"/)
 
     await saveSiteSettings(db(), { ...SITE, availability: 'closed' })
     await touch()
@@ -1040,8 +935,7 @@ describe('連絡先の行き先', () => {
       expect(await okText(path), path).toMatch(
         /<a class="top__status" href="\/contact"><span class="availability__dot[^>]*><\/span>受付中<\/a>/,
       )
-    for (const path of ['/contact', '/all'])
-      expect(await okText(path), path).not.toContain('class="top__status"')
+    expect(await okText('/contact')).not.toContain('class="top__status"')
     // Contact のページが無ければ、行き先が無いので出さない
     await saveSiteSettings(db(), {
       ...SITE,
@@ -1088,11 +982,6 @@ describe('連絡先の行き先', () => {
     )
     expect(contact).toContain(
       'target="_blank"><span class="contact-list__to">example.ig</span></a>',
-    )
-    // 全体ページ（印刷の宛先）も同じ表
-    const whole = await okText('/all')
-    expect(whole.slice(whole.indexOf('<section id="contact"'))).toContain(
-      `href="mailto:${SITE.email}"><span class="contact-list__to">${SITE.email}</span></a>`,
     )
   })
 })
@@ -1160,27 +1049,6 @@ describe('締めのページ（Contact）', () => {
     // 足元は著作権表示だけ（表と同じ行き先を2つ並べない）
     const foot = html.slice(html.indexOf('<footer'))
     expect(foot).not.toContain('class="socials"')
-  })
-
-  it('全体ページの Contact にも同じ1文と表を置く', async () => {
-    await seedMember()
-
-    const whole = await okText('/all')
-    const contact = whole.slice(whole.indexOf('<section id="contact"'))
-    expect(contact).toContain(
-      `href="mailto:${SITE.email}"><span class="contact-list__to">${SITE.email}</span></a>`,
-    )
-    expect(contact).toContain('<p class="contact__lead">')
-  })
-
-  it('全体ページでは、ほかの節と同じ見出しを目に見える形で置く', async () => {
-    await seedMember()
-
-    const whole = await okText('/all')
-    const from = whole.indexOf('<section id="contact"')
-    const contact = whole.slice(from, whole.indexOf('</section>', from))
-    expect(contact).toContain('<div class="head"><h2>Contact</h2></div>')
-    expect(contact).not.toContain('sr-only')
   })
 })
 
@@ -1294,7 +1162,7 @@ describe('ページの URL', () => {
     const member = await seedMember()
     await seedItem({ type: 'app' })
     await seedItem({ type: 'work' })
-    for (const path of ['/', '/contact', `/members/${member.slug}`, '/all']) {
+    for (const path of ['/', '/contact', `/members/${member.slug}`]) {
       const main = mainOf(await okText(path)).replace(
         /<dt lang="en"><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg>/g,
         '<dt lang="en">',
@@ -1328,18 +1196,12 @@ describe('ページの URL', () => {
       '<img src="/images/items/n.png" alt="" loading="lazy" decoding="async"/>',
     )
     expect(home).toContain('<span class="featured__title">新しい</span>')
-    // 全体ページの頭には置かない（作品はすぐ下に全部並ぶ）
-    expect(mainOf(await okText('/all'))).not.toContain('class="featured"')
   })
 
-  it('目次の名乗りは、行き先がページ内か別ページかで変わる', async () => {
+  it('目次の名乗りは「ページの移動」（行き先はどれも別のページ）', async () => {
     await seedMember()
     await seedItem({ type: 'app' })
-
-    // ページごとの URL では別ページへ移る
     expect(await okText('/projects')).toContain('aria-label="ページの移動"')
-    // 全体ページの目次だけが本当に #projects を指している
-    expect(await okText('/all')).toContain('aria-label="ページ内の移動"')
   })
 
   it('Team は全員を1ページに並べる。形は総人数で決まる', async () => {
@@ -1477,7 +1339,7 @@ describe('絞り込み', () => {
     await seedMember()
     await seedItem({ platformKey: 'web' })
 
-    for (const path of ['/', '/projects', '/contact', '/all']) {
+    for (const path of ['/', '/projects', '/contact']) {
       const html = await okText(path)
       // 外のファイルを読まない。実行するのは、どのページも同じ全文の1本（src/ui/site-behavior.ts）
       expect(html).not.toContain('<script src')
@@ -1573,12 +1435,9 @@ describe('作品1件の恒久リンク', () => {
     )
     /*
       行の題は、節の見出し（h1 の Projects）のすぐ下の段。どこでも h3 にしていたころは、
-      このページが h1 の下に h3 を並べ、h2 を飛ばしていた。全体ページ（/all）では節が h2 なので h3
+      このページが h1 の下に h3 を並べ、h2 を飛ばしていた
     */
     expect(html).not.toMatch(/<h3\b/)
-    expect(mainOf(await okText('/all'))).toContain(
-      '<h3><a class="entry__link" href="/apps/item/appmixer" style="view-transition-name:item-appmixer">AppMixer</a></h3>',
-    )
     // 当てにならない URL を出すくらいなら、リンクそのものを出さない。覆いも矢印も付かない
     expect(html).toContain('<h2>まだ無いほう</h2>')
     expect(html.match(/class="entry__link"/g) ?? []).toHaveLength(1)
@@ -1677,13 +1536,13 @@ describe('作品1件の恒久リンク', () => {
     /*
       ページを移るときの切り替え（app.css の @view-transition）で、行の題がそのまま
       見出しへ動く。同じ名前が1つのページに2つあると、そのページの切り替えごと
-      捨てられる——一覧でも全体ページでも、名前は作品ごとに1つ
+      捨てられる
     */
     await seedMember()
     await seedItem({ title: 'AppMixer', slug: 'appmixer', body: '背景です。' })
     await seedItem({ title: 'AllTasks', slug: 'alltasks', body: '背景です。' })
     const name = 'view-transition-name:item-appmixer'
-    for (const path of ['/projects', '/all', '/apps/item/appmixer']) {
+    for (const path of ['/projects', '/apps/item/appmixer']) {
       expect((await okText(path)).split(name).length - 1, path).toBe(1)
     }
     // 入口には付けない（入口に作品の題は無い）
@@ -1994,7 +1853,7 @@ describe('作品の押し手', () => {
 
   it('一覧の行と作品のページで、1本目だけが押し手になる', async () => {
     await seedLinks(1)
-    for (const path of ['/projects', '/apps/item/nonet', '/all']) {
+    for (const path of ['/projects', '/apps/item/nonet']) {
       const main = mainOf(await okText(path))
       expect(main, path).toContain(
         '<a class="links__lead" href="https://example.test/buy" lang="en" rel="noreferrer" target="_blank">Buy</a>',
@@ -2052,11 +1911,9 @@ describe('作品の状態', () => {
       year: '2026',
       status: 'developing',
     })
-    for (const path of ['/projects', '/all']) {
-      expect(mainOf(await okText(path)), path).toContain(
-        '<li class="entry__year">2026</li><li lang="en">In development</li></ul>',
-      )
-    }
+    expect(mainOf(await okText('/projects'))).toContain(
+      '<li class="entry__year">2026</li><li lang="en">In development</li></ul>',
+    )
     expect(mainOf(await okText('/apps/item/nonet'))).toContain(
       '>Web · 2026 · In development</span>',
     )
@@ -2163,23 +2020,6 @@ describe('作品の本文（Story）', () => {
     expect(xml).not.toContain('/story')
   })
 
-  it('全体ページは本文も載せる。一覧の行の下に、作品名と Story の添えの小節で', async () => {
-    await seedItem({ title: 'AppMixer', slug: 'appmixer', body: STORY, sortOrder: 10 })
-    await seedItem({ title: 'AllTasks', slug: 'alltasks', sortOrder: 20 })
-
-    const whole = mainOf(await okText('/all'))
-    expect(whole).toContain(
-      '<div class="stories"><div><div class="head head--sub"><h3>AppMixer</h3><span class="note" lang="en">Story</span></div><div class="story-parts"><div class="bio"><p>背景の段落です。</p>',
-    )
-    // 一覧の行のあと（行の中には入れない。行は面ごと作品のページへのリンク）
-    expect(whole.indexOf('class="entries"')).toBeGreaterThan(-1)
-    expect(whole.indexOf('class="entries"')).toBeLessThan(whole.indexOf('class="stories"'))
-    // 本文の無い作品は並べない（見出しだけ残さない）
-    expect(whole).not.toContain('<h3>AllTasks</h3>')
-    // ページごとの一覧には出さない（本文は作品のページの小節）
-    expect(mainOf(await okText('/projects'))).not.toContain('class="stories"')
-  })
-
   /*
     本文のテンプレート（src/domain.ts の STORY_SECTIONS）。個人開発も業務も同じ欄で、
     Story に決まった順で英語の小見出しを付けて出す（持ち主の「個人開発と業務で内容を
@@ -2245,19 +2085,6 @@ describe('作品の本文（Story）', () => {
     const told = await get('/apps/item/alltasks/story')
     expect(told.status).toBe(301)
     expect(told.headers.get('location')).toBe('/apps/item/alltasks#story')
-  })
-
-  it('全体ページでは、テンプレートの欄の小見出しは作品名（h3）の下の h4', async () => {
-    await seedItem({
-      title: 'AppMixer',
-      slug: 'appmixer',
-      storyBackground: '背景の段落です。',
-      storyResults: '成果の段落です。',
-    })
-    const whole = mainOf(await okText('/all'))
-    const stories = whole.slice(whole.indexOf('<div class="stories">'))
-    expect(headingsOf(stories, 4)).toEqual(['BACKGROUND', 'RESULTS'])
-    expect(headingsOf(stories, 3)).toEqual([])
   })
 })
 
@@ -2435,10 +2262,6 @@ describe('個人ページは1ページ', () => {
     expect(html).toContain(
       '<meta name="description" content="金融系のシステム開発と、個人のアプリ開発をしています。"/>',
     )
-    // 全体ページは About（h3）の下なので h4
-    const whole = await okText('/all')
-    expect(whole).toContain('<h4 class="side-head" lang="en">Work</h4>')
-    expect(whole).toContain('<h4 class="side-head" lang="en">Personal</h4>')
   })
 
   it('紹介の小見出しの塊（Work / Personal）は横に並べる。前の Principles の列は値があっても出さない', async () => {
@@ -2461,10 +2284,8 @@ describe('個人ページは1ページ', () => {
     expect(about).toContain('<div class="story-parts story-parts--columns">')
     // 作品の Story は縦のまま（上から順に読む話）
     expect(css).toContain('.story-parts--columns {')
-    for (const html of [main, await okText('/all')]) {
-      expect(html).not.toContain('Principles')
-      expect(html).not.toContain('手作業は仕組みに')
-    }
+    expect(main).not.toContain('Principles')
+    expect(main).not.toContain('手作業は仕組みに')
   })
 
   it('紹介文の「見込み | 40 | 人日」の行はマス目に、[Projects] だけの段落はその人の作品の並びになる', async () => {
@@ -2507,9 +2328,6 @@ describe('個人ページは1ページ', () => {
     ])
     // 図は文ではないので、説明文は最初の文の段落から取る
     expect(html).toContain('<meta name="description" content="文の段落です。"/>')
-    // 全体ページは Projects の節を持つので並べず、リンクのまま
-    const whole = await okText('/all')
-    expect(whole).not.toContain('class="works"')
   })
 
   it('小見出しのすぐ下の「図 | …」は、小見出しの上に載る絵になる', async () => {
@@ -2527,26 +2345,18 @@ describe('個人ページは1ページ', () => {
       ].join('\n\n'),
     })
 
-    // 全体ページの Profile でも同じ絵を出す（小見出しの段だけが変わる）
-    for (const [path, level] of [
-      ['/members/okazaki', 'h3'],
-      ['/all', 'h4'],
-    ] as const) {
-      const html = await okText(path)
-      const parts = html.split('<div class="picture-parts">')[1] ?? ''
-      // 絵 → 小見出し → 文。図の行は字のまま出さない
-      expect(parts, path).toMatch(
-        new RegExp(
-          `^<div><div class="picture" role="img" aria-label="設計、コーディング、自動テストの流れ。NG ならコーディングへ戻る">.*?</div></div><${level} class="picture-parts__title">自動化</${level}><div class="bio"><p>自動化の文です。</p>`,
-        ),
-      )
-      expect(parts, path).toContain('aria-label="Mac と iPhone のアプリの画面"')
-      expect(html, path).not.toContain('図 |')
-      // 図の行の無い塊は、小見出しと文だけが並ぶ
-      expect(parts, path).toContain(
-        `<div><${level} class="picture-parts__title">図の無い話</${level}><div class="bio"><p>図の無い文です。</p>`,
-      )
-    }
+    const html = await okText('/members/okazaki')
+    const parts = html.split('<div class="picture-parts">')[1] ?? ''
+    // 絵 → 小見出し → 文。図の行は字のまま出さない
+    expect(parts).toMatch(
+      /^<div><div class="picture" role="img" aria-label="設計、コーディング、自動テストの流れ。NG ならコーディングへ戻る">.*?<\/div><\/div><h3 class="picture-parts__title">自動化<\/h3><div class="bio"><p>自動化の文です。<\/p>/,
+    )
+    expect(parts).toContain('aria-label="Mac と iPhone のアプリの画面"')
+    expect(html).not.toContain('図 |')
+    // 図の行の無い塊は、小見出しと文だけが並ぶ
+    expect(parts).toContain(
+      '<div><h3 class="picture-parts__title">図の無い話</h3><div class="bio"><p>図の無い文です。</p>',
+    )
   })
 
   it('見込みと実績は、別々のマスの並びで見比べる', async () => {
@@ -2645,11 +2455,11 @@ describe('個人ページは1ページ', () => {
 
   /*
     1人のサイトの行き先は、サイト設定の1組だけ。その人の行にも同じ値が残っているので、置いて
-    いたころは、サイト設定のアドレスだけを変えると、前のアドレスが名札の下と /all に出た
+    いたころは、サイト設定のアドレスだけを変えると、前のアドレスが名札の下に出た
   */
   it('1人のサイトでは、その人の行に残った連絡先をどのページにも出さない', async () => {
     await seedMember({ github: 'https://github.com/old-name', email: 'old@example.test' })
-    for (const path of ['/', '/members/okazaki', '/all', '/contact']) {
+    for (const path of ['/', '/members/okazaki', '/contact']) {
       expect(await okText(path), path).not.toMatch(/old-name|old@example\.test/)
     }
   })
@@ -2709,8 +2519,6 @@ describe('個人ページは1ページ', () => {
     )
     // 塊の見出しは経歴の行にしない
     expect(career).not.toContain('<span class="period">Experience:</span>')
-    // 全体ページは Profile の Career（h3）の下なので h4
-    expect(await okText('/all')).toContain('<h4 class="side-head" lang="en">Experience</h4>')
   })
 
   it('canonical はそのページ自身。題は人の名前', async () => {
@@ -2855,51 +2663,6 @@ describe('1人のサイトのプロフィール', () => {
     expect(mainOf(await okText('/members/okazaki'))).not.toContain('class="cta"')
   })
 
-  it('全体ページでは、Team のカードの代わりにプロフィールを1つの節として置く', async () => {
-    await seedMember({
-      headline: 'つくる工程そのものを、速くする。',
-      bio: '紹介の段落。',
-      skillsText: 'LANGUAGES:\nC# | 3年以上',
-      careerText: '2024.03 | 入社 | ある会社',
-    })
-
-    const html = await okText('/all')
-    const profile = html.slice(
-      html.indexOf('<section id="profile"'),
-      html.indexOf('<section id="contact"'),
-    )
-    expect(profile).toContain('role="region" aria-label="Profile"')
-    expect(html).toContain('<a href="#profile" lang="en">Profile</a>')
-    // カード1枚の Team は置かない
-    expect(html).not.toContain('member--wide')
-    expect(html).not.toContain('<section id="team"')
-
-    /*
-      見出しの段: Hero の h1 → Profile の h2 → About / Skills / Career の h3 →
-      技術の小見出しの h4。段を飛ばすと、見出しで移動する人が骨格を掴めない
-    */
-    expect(profile.match(/<h[1-6][^>]*>[^<]*/g)).toEqual([
-      '<h2>Profile',
-      '<h3>About',
-      '<h3>Skills',
-      '<h4 class="side-head" lang="en">LANGUAGES',
-      '<h3>Career',
-    ])
-    expect(html.match(/<h1[^>]*>/g) ?? []).toHaveLength(1)
-    // 名札の名前は添え（見出しは節の h2）。その人の一文は、個人ページと同じく出さない
-    expect(profile).toContain('<strong class="nameplate__name">岡崎 昂功</strong>')
-    expect(profile).not.toContain('つくる工程そのものを')
-    expect(profile).toContain('紹介の段落。')
-    expect(profile).toContain('入社')
-
-    // 2人目を公開すると Team のカードの節に戻る。見出しは h2 のまま、h1 は Hero の1つ
-    await seedMember({ slug: 'hoshino', name: '星野' })
-    const two = await okText('/all')
-    expect(two).toContain('<div class="head"><h2>Team</h2>')
-    expect(two).not.toContain('<section id="profile"')
-    expect(two.match(/<h1[^>]*>/g) ?? []).toHaveLength(1)
-  })
-
   it('sitemap にはプロフィールを1度だけ載せ、/team と前の続きの URL は載せない', async () => {
     await seedMember(FULL)
 
@@ -2938,14 +2701,7 @@ describe('キーボードで読む', () => {
     await seedItem({ type: 'app', slug: 'appmixer', body: '背景です。' })
     await seedItem({ type: 'work' })
 
-    for (const path of [
-      '/',
-      '/projects',
-      '/contact',
-      '/all',
-      '/members/okazaki',
-      '/apps/item/appmixer',
-    ]) {
+    for (const path of ['/', '/projects', '/contact', '/members/okazaki', '/apps/item/appmixer']) {
       const found = boxes(await okText(path))
       expect(found.length, path).toBeGreaterThan(0)
       for (const box of found) expect(box, path).not.toContain('tabindex')
@@ -3076,7 +2832,7 @@ describe('URL の検査（描画）', () => {
   const jsonLdOf = (html: string) =>
     JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1] ?? 'null')
 
-  it('作品のリンクの javascript: と相対 URL は、一覧の行にも作品のページにも全体ページにも出さない', async () => {
+  it('作品のリンクの javascript: と相対 URL は、一覧の行にも作品のページにも出さない', async () => {
     const item = await seedItem({ title: 'AppMixer', slug: 'appmixer' })
     await db()
       .insert(schema.itemLinks)
@@ -3087,7 +2843,7 @@ describe('URL の検査（描画）', () => {
         { itemId: item.id, label: 'Repository', url: 'https://example.test/r', sortOrder: 3 },
       ])
 
-    for (const path of ['/projects', '/apps/item/appmixer', '/all']) {
+    for (const path of ['/projects', '/apps/item/appmixer']) {
       const main = mainOf(await okText(path))
       expect(main, path).not.toContain('javascript:')
       expect(main, path).not.toContain('href="github.com')
@@ -3110,9 +2866,8 @@ describe('URL の検査（描画）', () => {
       await resetDb()
       await seedMember({ github })
 
-      // 1人のサイト。個人ページの名札の下にも全体ページにも出さず、名乗りはサイトの GitHub に戻す
+      // 1人のサイト。個人ページの名札の下に出さず、名乗りはサイトの GitHub に戻す
       expect(await okText('/members/okazaki'), github).not.toContain(`href="${github}"`)
-      expect(await okText('/all'), github).not.toContain(`href="${github}"`)
       const top = await okText('/')
       expect(top, github).not.toContain(github)
       expect(jsonLdOf(top).sameAs, github).toEqual([SITE.github])
@@ -3186,7 +2941,8 @@ describe('robots.txt と sitemap.xml', () => {
     expect(locs).toContain(`${SITE.origin}/projects`)
     // 寄せる元の URL（Apps / Works の一覧）は載せない
     expect(locs).not.toContain(`${SITE.origin}/apps`)
-    expect(locs).toContain(`${SITE.origin}/all`)
+    // 前の全体ページも、入口へ寄せる元
+    expect(locs).not.toContain(`${SITE.origin}/all`)
     expect(locs).toContain(`${SITE.origin}/members/okazaki`)
     // 個人ページの Contact は外した（サイトの Contact へ 301）。寄せる元の URL は載せない
     expect(locs).not.toContain(`${SITE.origin}/members/okazaki/contact`)
@@ -3221,19 +2977,12 @@ describe('robots.txt と sitemap.xml', () => {
   })
 })
 
-describe('全体ページへの導線', () => {
-  it('全体ページ自身には出さない（自分への行き先）', async () => {
-    await seedItem()
-    expect(await okText('/all')).not.toContain('href="/all"')
-  })
-})
-
 describe('管理画面への入口', () => {
   it('訪問者には出さない。上の帯は今までと同じ姿のまま', async () => {
     await seedMember()
     await seedItem({ slug: 'appmixer' })
 
-    for (const path of ['/', '/projects', '/all', '/members/okazaki', '/apps/item/appmixer']) {
+    for (const path of ['/', '/projects', '/members/okazaki', '/apps/item/appmixer']) {
       const response = await get(path)
       // 404 の空の本文で「含まない」が緑にならないように（okText と同じ見張り）
       expect(response.status, path).toBe(200)
@@ -3254,7 +3003,6 @@ describe('管理画面への入口', () => {
       // 1人のサイトに Team のページは無い。その位置のプロフィールは、その人の編集へ
       // Contact の文言と宛先はサイト設定から編集する
       ['/contact', '/admin/site'],
-      ['/all', '/admin'],
       ['/members/okazaki', `/admin/members/${member.id}/edit`],
       ['/apps/item/appmixer', `/admin/items/${item.id}/edit`],
     ]
@@ -3398,7 +3146,7 @@ describe('共有カードとページごとの説明文', () => {
 
   it('画像の無い作品のページと、ほかのページはサイトの1枚のまま', async () => {
     await seedItem({ title: 'AppMixer', slug: 'appmixer' })
-    for (const path of ['/apps/item/appmixer', '/projects', '/all']) {
+    for (const path of ['/apps/item/appmixer', '/projects']) {
       const html = await okText(path)
       expect(html, path).toContain(
         `<meta property="og:image" content="${SITE.origin}/assets/opusmeum-card.png"/>`,
@@ -3413,7 +3161,7 @@ describe('共有カードとページごとの説明文', () => {
     await seedItem({ type: 'work' })
 
     // 1人のサイトなので /team は無い（プロフィールへ 301）
-    const paths = ['/', '/projects', '/contact', '/all', '/members/okazaki', '/apps/item/appmixer']
+    const paths = ['/', '/projects', '/contact', '/members/okazaki', '/apps/item/appmixer']
     const found = await Promise.all(paths.map(async (path) => descriptionOf(await okText(path))))
 
     for (const [index, text] of found.entries()) expect(text, paths[index]).not.toBe('')
@@ -3650,10 +3398,9 @@ describe('左の柱', () => {
     expect(links(pillarNavOf(html))).toEqual(links(tocOf(html)))
   })
 
-  it('全体ページと 404 には立てない', async () => {
+  it('404 には立てない', async () => {
     await seedMember()
-    // 全体ページは節を縦に積んだ1本の文書（紙にも刷る）。404 は D1 に聞かないので、名札も目次も無い
-    expect(await okText('/all')).not.toMatch(/data-pillar|class="pillar"/)
+    // D1 に聞かないので、名札も目次も無い
     expect(await (await get('/no-such-page')).text()).not.toMatch(/data-pillar|class="pillar"/)
   })
 })
@@ -3686,9 +3433,8 @@ describe('電話のメニュー', () => {
     }
   })
 
-  it('全体ページは目次を折り返すので、ボタンを持たない。404 にも無い', async () => {
+  it('404 には目次が無いので、ボタンも無い', async () => {
     await seedMember()
-    expect(await okText('/all')).not.toContain('menu-btn')
     expect(await (await get('/no-such-page')).text()).not.toContain('menu-btn')
   })
 })
@@ -3711,7 +3457,7 @@ describe('読み込みの幕', () => {
     const top = await okText('/')
     expect(top).toContain('<body data-site="" data-opening="" data-pillar="owner">')
     expect(top).toContain(CURTAIN)
-    for (const path of ['/projects', '/members/okazaki', '/apps/item/appmixer', '/all']) {
+    for (const path of ['/projects', '/members/okazaki', '/apps/item/appmixer']) {
       const html = await okText(path)
       expect(html, path).not.toContain('data-opening')
       expect(html, path).not.toContain('class="opening"')
@@ -3775,7 +3521,6 @@ describe('文書の外枠', () => {
     const paths = [
       '/',
       '/projects',
-      '/all',
       '/members/okazaki',
       '/apps/item/appmixer',
       '/admin/login', // 壁の外（AdminBare）
@@ -3827,7 +3572,7 @@ describe('文書の外枠', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
       vi.setSystemTime(new Date('2031-12-31T15:30:00Z'))
-      for (const path of ['/', '/projects', '/all']) {
+      for (const path of ['/', '/projects']) {
         const html = await okText(path)
         expect(html, path).toContain(`© 2032 ${SITE.name}`)
       }
@@ -3874,7 +3619,7 @@ const titleOf = (html: string) => html.match(/<title>([^<]*)<\/title>/)?.[1] ?? 
 describe('サイトの全ページ', () => {
   it('ページごとの URL は、どれも h1 をちょうど1つ持つ（sitemap の全 URL）', async () => {
     await seedEverything()
-    const paths = (await sitemapPaths()).filter((path) => path !== '/all')
+    const paths = await sitemapPaths()
     expect(paths.length).toBeGreaterThanOrEqual(9)
     for (const path of paths) {
       const html = await okText(path)
@@ -3902,17 +3647,12 @@ describe('サイトの全ページ', () => {
     // 割っていたころの続き・前の本文の画面は、転送するだけなので sitemap に無い
     expect([...titles.keys()].filter((path) => /\/\d+$|\/story$|\/about$/.test(path))).toEqual([])
   })
-
-  it('全体ページの題は入口と違う', async () => {
-    await seedMember()
-    expect(titleOf(await okText('/all'))).not.toBe(titleOf(await okText('/')))
-  })
 })
 
 describe('肩書きの無い人', () => {
   it('題にも説明にも「（）」を出さない。jobTitle も名乗らない（PUB-6）', async () => {
     await seedMember({ role: '', headline: '', bio: '' })
-    for (const path of ['/', '/members/okazaki', '/all']) {
+    for (const path of ['/', '/members/okazaki']) {
       const html = await okText(path)
       expect(html, path).not.toContain('（）')
     }
@@ -3932,7 +3672,7 @@ describe('作品の並び', () => {
     for (const [index, year] of years.entries()) {
       await seedItem({ title: `年「${year}」`, slug: `y${index}`, year, sortOrder: index * 10 })
     }
-    const html = await okText('/all')
+    const html = await okText('/projects')
     const order = years
       .map((year) => ({ year, at: html.indexOf(`年「${year}」`) }))
       .sort((a, b) => a.at - b.at)
@@ -3944,7 +3684,7 @@ describe('作品の並び', () => {
     await seedItem({ type: 'work', title: '業務の20', slug: 'w', year: '2026', sortOrder: 20 })
     await seedItem({ type: 'app', title: '個人の10', slug: 'a', year: '2026', sortOrder: 10 })
     await seedItem({ type: 'app', title: '個人の30', slug: 'b', year: '2026', sortOrder: 30 })
-    const html = await okText('/all')
+    const html = await okText('/projects')
     const at = (title: string) => html.indexOf(title)
     expect(at('個人の10')).toBeLessThan(at('業務の20'))
     expect(at('業務の20')).toBeLessThan(at('個人の30'))
@@ -4024,7 +3764,7 @@ describe('作品の星図を置かない', () => {
     expect(shot).toContain('<div class="detail detail--shot">')
     const bare = mainOf(await okText('/works/item/b'))
     expect(bare).toContain('<div class="detail"><div class="detail__text">')
-    for (const main of [list, shot, bare, mainOf(await okText('/all'))]) {
+    for (const main of [list, shot, bare]) {
       expect(main).not.toMatch(/class="chart|chart__|detail--chart/)
     }
   })

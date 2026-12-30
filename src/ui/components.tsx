@@ -90,7 +90,7 @@ import { PictureFrame } from './pictures'
   CSS はそのつもりで書いていないのに、互換モードの挙動に黙って合わせていた——
     - document.scrollingElement が html ではなく body になり、
       documentElement.clientHeight が画面の高さではなく中身の高さを返す
-      （check:fit を documentElement で書いていたら、/all でさえ差が 0 と出た）
+      （check:fit を documentElement で書いていたら、溢れているページでも差が 0 と出た）
     - form に下の余白 1em が付く
     - 字を持たない行（アイコンだけの行など）が、行の高さの支え（strut）を持たない
     - 表の中で書体の大きさが継がれない、など
@@ -319,21 +319,16 @@ export const Avatar = ({
 /*
   節の見出しと添え。
 
-  h1 は「この節が1つのページ（= 1つのドキュメント）になっている」とき。
-  ページごとに URL を分けた以上、見出しはそのページの中で完結していなければ
-  ならない——h2 から始まるドキュメントでは、読み上げの見出し移動で骨格を
-  掴めず、検索から直接着いた人も「ここは何のページか」を見出しから取れない。
-  縦に積んだ全体ページ（/all）だけは1つのドキュメントに節が並ぶので、
-  そちらは h2（h1 は Hero が1つ持つ）。
-
-  出し分けの元は renderBlock が受け取る whole（全体ページの節として描くか）で、
-  ここでは数えない。
+  h1 は、その節がページの題になっているとき（公開ページは1ページ = 1ドキュメント）。
+  見出しはそのページの中で完結していなければならない——h2 から始まるドキュメントでは、
+  読み上げの見出し移動で骨格を掴めず、検索から直接着いた人も「ここは何のページか」を
+  見出しから取れない。
 
   見た目は Cavani の節の見出し（字間の広い大文字と、右へ伸びる罫線）。item（作品の
   ページの作品名）だけは名札ではなく中身の名前なので、大きな字のまま（.head--item）。
 
   note（添え）は見出しに無い情報のときだけ渡す——作品のページの「業界 · 年」、
-  全体ページの作品の本文の「Story」、区分の絞り込みが並ばない Projects の区分名。
+  区分の絞り込みが並ばない Projects の区分名。
   見出しの訳語（About の「紹介」、Team の「メンバー」…）は渡さない。同じ見出しを
   2つの言語で2度言うだけになる（CLAUDE.md「文言」）。
 
@@ -342,10 +337,8 @@ export const Avatar = ({
   行が減っているあいだ「02 / 07」と全体の数を添える（数字は補助 site-behavior.ts が
   打つたびに書き直すので、書き直す先に印を付ける。countText と同じ字を補助も作る）。
 
-  sub は「ページの中の小節」で、その段（2 か 3）の見出しを小さい組（.head--sub）で
-  出す。作品のページの本文の小節「Story」（h1 の作品名の下の h2。ItemStory）と、
-  全体ページの Profile の節の中の About / Skills / Career と作品の本文（Profile・
-  Projects の h2 の下の h3）。
+  sub は「ページの中の小節」で、h2 を小さい組（.head--sub）で出す。作品のページの
+  本文の小節「Story」（h1 の作品名の下。ItemStory）など。
 
   chapter は個人ページの About / Skills / Career（.head--chapter）。ページの中の
   章で、main の子の section の h2。節の見出しと同じ線で章の切れ目を見せるが、字は
@@ -376,7 +369,7 @@ export const SectionHead = ({
   count?: number
   of?: number
   h1?: boolean
-  sub?: 2 | 3
+  sub?: boolean
   chapter?: boolean
   // ページを移るときにつなぐ名前（作品のページの h1。itemTransition）
   transition?: string
@@ -392,8 +385,6 @@ export const SectionHead = ({
         <h1 style={transition} lang={lang}>
           {title}
         </h1>
-      ) : sub === 3 ? (
-        <h3 lang={lang}>{title}</h3>
       ) : (
         <h2 lang={lang}>{title}</h2>
       )}
@@ -473,7 +464,7 @@ export const Screen = ({
 )
 
 /*
-  入口のページ（と、個人ページの頭の名札、全体ページの頭）。<header class="hero">。
+  入口のページ（と、個人ページの頭の名札）。<header class="hero">。
 
   profile は個人ページの頭（名札・大見出し）。すぐ下に About・Skills・Career の
   本文が続く読み物の頭で、本文の列と同じ左の軸に立てる。
@@ -571,7 +562,7 @@ const countText = (shown: number, of: number) =>
   shown === of ? twoDigits(of) : `${twoDigits(shown)} / ${twoDigits(of)}`
 
 /*
-  見出しの上に添える小さな札（入口の「名前・所在地」、全体ページの頭の職種）。
+  見出しの上に添える小さな札（入口の「名前・所在地」）。
   部分ごとに、英字だけなら lang="en"（読み上げの発音の印。langOf）を付ける。書体は
   どちらも本文のまま——「System Engineer」と「神奈川」を並べても、同じ字で組む。
   部分のあいだは区切りの字を置かず、間隔で分ける（app.css の .eyebrow）。
@@ -820,7 +811,7 @@ export const itemCardId = (item: { slug: string | null }) =>
   名前は1つのページの中でただ1つでなければならない（同じ名前が2つあると、その
   ページの切り替えごと捨てられる）。slug は作品ごとにただ1つで、字は a-z0-9 と
   - だけ（format.ts の toSlug）なので、そのまま CSS の名前になる。付けるのは一覧の
-  行の題と作品のページの h1 だけ（全体ページの本文の小節には付けない）。
+  行の題と作品のページの h1 だけ。
   style 属性に入る値なので、描く側でも字の形を見る——D1 を手で直した slug が、
   その要素に任意の CSS を足せないように
 */
@@ -890,22 +881,15 @@ export const ItemRow = ({
   item,
   showMember,
   showKind = true,
-  level = 3,
   live,
 }: {
   item: ItemView
   /*
     Projects のページの行だけが持つ。さがす欄と横の見本（補助 site-behavior.ts）が読む字を行に
     持たせ、?q= に当たらない行は hidden で描く（行は消さない——補助が語を消したら戻せるように）。
-    全体ページの行は持たない（さがす欄も見本も置かない）
+    管理画面のプレビューの行は持たない（さがす欄も見本も置かない）
   */
   live?: { hidden: boolean }
-  /*
-    行の題の見出しの段。Projects のページでは節の見出しが h1 なので h2、全体ページ（/all）では
-    節が h2 なので h3（renderBlock の whole）。どちらでも h3 にしていたころは、Projects の
-    ページが h1 のすぐ下に h3 を並べ、h2 を飛ばしていた（見出しで移動する人には段が抜けて聞こえる）
-  */
-  level?: 2 | 3
   showMember?: boolean
   showKind?: boolean
 }) => {
@@ -963,7 +947,8 @@ export const ItemRow = ({
         ) : null}
       </ul>
       <div class="entry__main">
-        {level === 2 ? <h2>{title}</h2> : <h3>{title}</h3>}
+        {/* 節の見出し（ページの h1）のすぐ下の段。h3 にすると段が1つ抜けて聞こえる */}
+        <h2>{title}</h2>
         {item.summary ? <p>{item.summary}</p> : null}
         <Metric item={item} />
         <Tags tags={item.tags} />
@@ -1199,7 +1184,7 @@ const Viewer = () => (
 export const ItemShots = ({ images }: { images: ItemImage[] }) =>
   images.length > 1 ? (
     <div class="shots" id="screenshots" data-showcase="">
-      <SectionHead title="Screenshots" sub={2} />
+      <SectionHead title="Screenshots" sub />
       <section class="gallery" aria-label="Screenshots">
         {images.map((image, index) => (
           <figure
@@ -1323,18 +1308,15 @@ export const ItemShots = ({ images }: { images: ItemImage[] }) =>
   順に続く——個人開発も業務も同じ見出しで並ぶ。
 
   欄の小見出しは Skills の英字の小見出しと同じ形（.side-head。英字だけなら lang="en"。
-  langOf）。要素の段は置かれる場所の階層で変わる——作品のページは Story（h2）の下なので h3、
-  全体ページは作品名（h3）の下なので h4（SkillGroups の level と同じ）。見た目は同じ。
+  langOf）。Story（h2）の下なので h3。
   個人ページの About（src/blocks.ts の aboutParts。Work / Personal）も同じ部品で描く。
 */
 export const StoryParts = ({
   parts,
-  level,
   columns,
   works,
 }: {
   parts: StoryPart[]
-  level: 3 | 4
   // 並べる幅があれば塊を横に並べる（About の Work / Personal。AboutParts）
   columns?: boolean
   // About だけが渡す（空でもよい）。渡すと、図になる段落を図で描く（AboutNote）
@@ -1344,15 +1326,9 @@ export const StoryParts = ({
     {parts.map((part) =>
       part.heading ? (
         <div key={part.heading}>
-          {level === 3 ? (
-            <h3 class="side-head" lang={langOf(part.heading)}>
-              {part.heading}
-            </h3>
-          ) : (
-            <h4 class="side-head" lang={langOf(part.heading)}>
-              {part.heading}
-            </h4>
-          )}
+          <h3 class="side-head" lang={langOf(part.heading)}>
+            {part.heading}
+          </h3>
           {works ? (
             <AboutNote paragraphs={part.paragraphs} works={works} />
           ) : (
@@ -1369,23 +1345,14 @@ export const StoryParts = ({
 )
 
 /*
-  英字の小見出し（.side-head。Skills の塊・Story の欄と同じ形）。段は置かれる場所の階層で
-  変わるので、呼ぶ側が渡す（見た目は同じ）
+  Contact のページの小見出し（.side-head。Skills の塊・Story の欄と同じ形）。ページの h1 の
+  すぐ下なので h2
 */
-const SideHeading = ({ level, text }: { level: 2 | 3 | 4; text: string }) =>
-  level === 2 ? (
-    <h2 class="side-head" lang={langOf(text)}>
-      {text}
-    </h2>
-  ) : level === 3 ? (
-    <h3 class="side-head" lang={langOf(text)}>
-      {text}
-    </h3>
-  ) : (
-    <h4 class="side-head" lang={langOf(text)}>
-      {text}
-    </h4>
-  )
+const SideHeading = ({ text }: { text: string }) => (
+  <h2 class="side-head" lang={langOf(text)}>
+    {text}
+  </h2>
+)
 
 /*
   見出しと説明の組の並び（Contact の相談の流れ。src/lib/format.ts の parsePairs）。
@@ -1414,33 +1381,25 @@ const PairList = ({ pairs, numbered }: { pairs: Pair[]; numbered?: boolean }) =>
 export const shownPairs = (pairs: Pair[]) => pairs.some((pair) => pair.title)
 
 /*
-  個人ページの About（全体ページの Profile の About も同じ）。紹介の段落（小見出しの無い頭の
+  個人ページの About。紹介の段落（小見出しの無い頭の
   塊）→ 小見出しの塊（Work / Personal …）の順に積み、小見出しの塊は
   並べる幅があれば横に並べる（経歴の Experience / Education と同じ決め方。.story-parts--columns）。
   作品の Story は同じ StoryParts を縦のまま使う（上から順に読む話なので並べない）。
 
   絵の載る塊（src/lib/figure.ts の pictureOf）が1つでもあれば、小見出しの塊は PictureParts で並べる
 */
-export const AboutParts = ({
-  parts,
-  level,
-  works = [],
-}: {
-  parts: StoryPart[]
-  level: 3 | 4
-  works?: IconItem[]
-}) => {
+export const AboutParts = ({ parts, works = [] }: { parts: StoryPart[]; works?: IconItem[] }) => {
   // slug の無い作品は行き先が無いので並べない（入口の Featured と同じ）
   const linked = works.filter((item) => itemHref(item))
   const lead = parts.filter((part) => !part.heading)
   const headed = parts.filter((part) => part.heading)
   return (
     <div class="about">
-      {lead.length ? <StoryParts parts={lead} level={level} works={linked} /> : null}
+      {lead.length ? <StoryParts parts={lead} works={linked} /> : null}
       {headed.some(pictureOf) ? (
-        <PictureParts parts={headed} level={level} works={linked} />
+        <PictureParts parts={headed} works={linked} />
       ) : headed.length ? (
-        <StoryParts parts={headed} level={level} works={linked} columns />
+        <StoryParts parts={headed} works={linked} columns />
       ) : null}
     </div>
   )
@@ -1451,23 +1410,14 @@ export const AboutParts = ({
   分かるように、1画面に2〜3列で並べる（.picture-parts）。小見出しは Work / Personal の札
   （.side-head）ではなく内容を言う字なので、大きく太い
 */
-const PictureParts = ({
-  parts,
-  level,
-  works,
-}: {
-  parts: StoryPart[]
-  level: 3 | 4
-  works: IconItem[]
-}) => (
+const PictureParts = ({ parts, works }: { parts: StoryPart[]; works: IconItem[] }) => (
   <div class="picture-parts">
     {parts.map((part) => {
       const picture = pictureOf(part)
-      const Heading = level === 3 ? 'h3' : 'h4'
       return (
         <div key={part.heading}>
           {picture ? <PictureFrame picture={picture} /> : null}
-          <Heading class="picture-parts__title">{part.heading}</Heading>
+          <h3 class="picture-parts__title">{part.heading}</h3>
           <AboutNote
             paragraphs={picture ? part.paragraphs.slice(1) : part.paragraphs}
             works={works}
@@ -1480,8 +1430,7 @@ const PictureParts = ({
 
 /*
   紹介文の段落の並び。図になる段落（src/lib/figure.ts）だけを、文の並びの中で図に替える。
-  works は「[Projects](/projects)」の段落に並べる作品。無ければその段落はリンクのまま（/all は
-  Projects の節が同じ文書にあるので渡さない）
+  works は「[Projects](/projects)」の段落に並べる作品。無ければその段落はリンクのまま
 */
 const AboutNote = ({ paragraphs, works }: { paragraphs: string[]; works: IconItem[] }) => (
   <div class="bio">
@@ -1563,37 +1512,8 @@ const Works = ({ items }: { items: IconItem[] }) => (
 export const ItemStory = ({ parts }: { parts: StoryPart[] }) =>
   parts.length ? (
     <div class="story" id="story">
-      <SectionHead title="Story" sub={2} />
-      <StoryParts parts={parts} level={3} />
-    </div>
-  ) : null
-
-/*
-  全体ページ（/all）の Projects の節に置く、作品の本文の列。一覧の行の下。
-
-  全体ページは中身を全部載せる場所（印刷・Ctrl-F・翻訳の宛先）なので、作品の
-  ページの小節にある本文も、ここで読めなければならない。行の中には入れない
-  ——行は面ごと作品のページへのリンクで（題の ::after が覆う）、覆いの下の
-  段落は選べも読み上げの移動もしにくい。
-
-  見出しは作品名に「Story」の添え（全体ページには作品名の見出しがほかに無い）で、
-  段は節の中の小節の h3（SectionHead の sub。/all の Profile の About と同じ段）。
-  テンプレートの欄の小見出しはその下の h4（StoryParts）。
-  本文の無い作品は並べない（見出しだけ残さない）。1つも無ければ列ごと出さない。
-*/
-export const ItemStories = ({
-  stories,
-}: {
-  stories: { key: number; title: string; parts: StoryPart[] }[]
-}) =>
-  stories.length ? (
-    <div class="stories">
-      {stories.map((story) => (
-        <div key={story.key}>
-          <SectionHead title={story.title} note="Story" sub={3} />
-          <StoryParts parts={story.parts} level={4} />
-        </div>
-      ))}
+      <SectionHead title="Story" sub />
+      <StoryParts parts={parts} />
     </div>
   ) : null
 
@@ -1604,8 +1524,7 @@ export const ItemStories = ({
   個人ページの足元はサイトの足元のまま（著作権表示とサイトの行き先。SiteSocials）。
   顔が出るのはここだけ。heading は「名前がこのページの見出しか」。
   大見出し（headline）を書いていない人では名前が h1 になる——書いている人では
-  大見出しが h1 で、名前は添え。全体ページ（/all）の Profile の節でも使い、
-  そこでは見出しは節の h2 なので、名前は添えのまま。
+  大見出しが h1 で、名前は添え。
 
   pillar は左の柱に立てる名札（src/ui/Layout.tsx の Pillar。1人のサイトの持ち主）。顔を上、
   名前を下に積み、顔は大きめ。見出しにはしない（どのページにも出るので、ページの題ではない）。
@@ -1656,14 +1575,11 @@ export const Nameplate = ({
 )
 
 /*
-  技術の塊（小見出しひとそろい）の列。個人ページの Skills の節と、全体ページ
-  （/all）の Profile の節の2か所で描く。
+  技術の塊（小見出しひとそろい）の列。個人ページの Skills の節で描く。
 
   小見出しは段落ではなく見出し。見た目は mono の小見出しとして組んであるのに
   要素が <p> だと、読み上げの見出し移動で塊に降りられない（個人ページでいちばん
-  密度が高い節）。要素の段は置かれる場所の階層で変わる——個人ページでは
-  ページの h1 → Skills の h2 の下なので h3、/all では Profile（h2）→ Skills（h3）の
-  下なので h4。見た目はどちらも同じ .side-head。
+  密度が高い節）。ページの h1 → Skills の h2 の下なので h3。
 
   塊の中は、経験の添え（「3年以上」）ごとの行に並べる（src/lib/format.ts の
   skillRows）。添えは行の頭に1度だけ置く——項目ごとに付けていたころは、同じ
@@ -1687,7 +1603,7 @@ const SkillList = ({ labels }: { labels: string[] }) => (
   </ul>
 )
 
-export const SkillGroups = ({ groups, level }: { groups: SkillGroup[]; level: 3 | 4 }) => (
+export const SkillGroups = ({ groups }: { groups: SkillGroup[] }) => (
   <div class="skills">
     {groups.map((group) => {
       const rows = skillRows(group.skills)
@@ -1696,15 +1612,9 @@ export const SkillGroups = ({ groups, level }: { groups: SkillGroup[]; level: 3 
       return (
         <div class="skill-group" key={group.heading}>
           {group.heading ? (
-            level === 3 ? (
-              <h3 class="side-head" lang={langOf(group.heading)}>
-                {group.heading}
-              </h3>
-            ) : (
-              <h4 class="side-head" lang={langOf(group.heading)}>
-                {group.heading}
-              </h4>
-            )
+            <h3 class="side-head" lang={langOf(group.heading)}>
+              {group.heading}
+            </h3>
           ) : null}
           {noted.length ? (
             <dl class="skill-rows">
@@ -2027,9 +1937,8 @@ export const Timeline = ({
   経歴の塊（Experience / Education。src/lib/format.ts の parseCareer）。見出しの無い塊1つ
   だけなら、前と同じ1本の経歴（Timeline）。塊が分かれていれば、塊ごとに小見出しを付け、
   並べる幅があれば横に並べる（app.css の .career-groups。持ち主の「企業と Education を2列に」）。
-  小見出しの段は置かれる場所の階層で変わる（SkillGroups と同じ。個人ページは h3、/all は h4）
 */
-export const CareerGroups = ({ groups, level }: { groups: CareerGroup[]; level: 3 | 4 }) => {
+export const CareerGroups = ({ groups }: { groups: CareerGroup[] }) => {
   const [only] = groups
   const timeline = (group: CareerGroup) => (
     <Timeline
@@ -2043,15 +1952,9 @@ export const CareerGroups = ({ groups, level }: { groups: CareerGroup[]; level: 
       {groups.map((group) => (
         <div class="career-group" key={group.heading}>
           {group.heading ? (
-            level === 3 ? (
-              <h3 class="side-head" lang={langOf(group.heading)}>
-                {group.heading}
-              </h3>
-            ) : (
-              <h4 class="side-head" lang={langOf(group.heading)}>
-                {group.heading}
-              </h4>
-            )
+            <h3 class="side-head" lang={langOf(group.heading)}>
+              {group.heading}
+            </h3>
           ) : null}
           {timeline(group)}
         </div>
@@ -2213,67 +2116,13 @@ export const DocumentBody = ({
           lang={langOf(proseText(block.blocks).replace(/\s+/g, ' '))}
         />
       ) : block.level === 2 ? (
-        <SectionHead key={index} title={block.text} sub={2} lang={langOf(block.text)} />
+        <SectionHead key={index} title={block.text} sub lang={langOf(block.text)} />
       ) : (
         <h3 key={index} class="doc__head" lang={langOf(block.text)}>
           {block.text}
         </h3>
       ),
     )}
-  </div>
-)
-
-/*
-  全体ページ（/all）に置く、1人のサイトのプロフィールの節の中身。
-
-  1人のサイトでは Team のページを作らず、その人のページ（/members/<slug>）が
-  サイトの並びに入る（src/routes/public/data.ts の profileOf）。/all は並びを
-  1つの文書に積んだものなので、Team のカード1枚ではなく、プロフィールそのものを
-  1つの節として置く。見出しの段は
-  Hero の h1 → Profile の h2（節の SectionHead）→ About / Skills / Career の h3
-  （SectionHead の sub）→ 紹介と技術の小見出しの h4（StoryParts / SkillGroups の level）。
-
-  新しい見た目はほとんど持たない——名札（Nameplate。1人のサイトの個人ページと同じく、その人の
-  一文 headline は出さない）、紹介（StoryParts）、技術（SkillGroups）、経歴（Timeline）。どれも個人ページと同じ部品。
-  足したのは小節を縦に並べる .profile の間隔と、h3 の段だけ。
-
-  中身の無い小節は出さない（見出しだけ残さない）。個人ページの About は空でも
-  「準備中です」を出すが、あれは名札の下に何も無いページを作らないためで、
-  ほかの節が続く1つの文書の中では要らない。その人だけの連絡先（OwnSocials）も出さない——
-  1人のサイトの行き先は、サイト設定の1組で決まる。
-*/
-export const ProfileWhole = ({
-  member,
-  about,
-  skills,
-  career,
-}: {
-  member: PublicMember
-  about: StoryPart[]
-  skills: SkillGroup[]
-  career: CareerGroup[]
-}) => (
-  <div class="profile">
-    <Nameplate member={member} />
-    {about.length ? (
-      <div>
-        <SectionHead title="About" sub={3} />
-        {/* About の h3 の下なので、Work / Personal の小見出しは h4 */}
-        <AboutParts parts={about} level={4} />
-      </div>
-    ) : null}
-    {skills.length ? (
-      <div>
-        <SectionHead title="Skills" sub={3} />
-        <SkillGroups groups={skills} level={4} />
-      </div>
-    ) : null}
-    {career.length ? (
-      <div>
-        <SectionHead title="Career" sub={3} />
-        <CareerGroups groups={career} level={4} />
-      </div>
-    ) : null}
   </div>
 )
 
@@ -2406,13 +2255,9 @@ export const OwnSocials = ({
     見せる——アドレスと @名前が字で残るので、紙に刷っても宛先が分かる。行は面ごと押せる
     （題の覆いと同じ。app.css の .contact-list）。矢印は行き先で決める: メールは →、
     外のサイト（別タブ）は ↗
-  - 単独ページは見える h1「Contact」。ページは h1 をちょうど1つ持つ（WCAG 1.3.1）。
-    全体ページ（/all）では、ほかの節と同じ見出しを目に見える形で置く
+  - 見える h1「Contact」。ページは h1 をちょうど1つ持つ（WCAG 1.3.1）
   - このページの足元には行き先を出さない（SiteSocials の contact。表と同じ行き先が
     1つのページに2つ並ぶ）
-
-  whole は「全体ページ（/all）の1節として描くか」。全体ページでは見出しを目に見える
-  h2 で置く（SectionHead）。
 */
 // 外のサイトの URL から、見せる名前（github.com/iam74k4 → iam74k4）。読めなければ所在そのもの
 const handleOf = (url: string) => {
@@ -2505,7 +2350,7 @@ export const ContactList = ({ copy, ...links }: ContactLinks & { copy?: boolean 
           <a class="contact-list__link" href={`mailto:${links.email}`}>
             <span class="contact-list__to">{links.email}</span>
           </a>
-          {/* アドレスを写す手。Contact のページだけ（全体ページとサポートには置かない）。補助（site-behavior.ts の CONTACT_INIT）が動くときだけ現れる */}
+          {/* アドレスを写す手。Contact のページだけ（サポートには置かない）。補助（site-behavior.ts の CONTACT_INIT）が動くときだけ現れる */}
           {copy ? (
             <button
               class="contact-list__copy"
@@ -2573,11 +2418,11 @@ const availabilityRows = (site: AvailabilityValues) => {
   ].filter((row) => row.value)
 }
 
-export const Availability = ({ site, level }: { site: AvailabilityValues; level: 2 | 3 }) => {
+export const Availability = ({ site }: { site: AvailabilityValues }) => {
   const rows = availabilityRows(site)
   return rows.length ? (
     <div class="availability">
-      <SideHeading level={level} text="Availability" />
+      <SideHeading text="Availability" />
       <dl class="availability__list">
         {rows.map((row) => (
           <div class="availability__row" key={row.label}>
@@ -2604,7 +2449,7 @@ export const Availability = ({ site, level }: { site: AvailabilityValues; level:
 */
 const MailForm = ({ email }: { email: string }) => (
   <form class="draft" method="post" action="/contact" data-draft={email} hidden>
-    <SideHeading level={2} text="Write an email" />
+    <SideHeading text="Write an email" />
     <fieldset class="draft__topics">
       <legend class="sr-only">ご相談の種類</legend>
       {MAIL_TOPICS.map((topic, index) => (
@@ -2702,10 +2547,10 @@ const MailForm = ({ email }: { email: string }) => (
 )
 
 // 相談の流れ（How it works。サイト設定の contactSteps）。上から順に番号を付けて横に並べる
-export const Steps = ({ pairs, level }: { pairs: Pair[]; level: 2 | 3 }) =>
+export const Steps = ({ pairs }: { pairs: Pair[] }) =>
   shownPairs(pairs) ? (
     <div class="steps">
-      <SideHeading level={level} text="How it works" />
+      <SideHeading text="How it works" />
       <PairList pairs={pairs} numbered />
     </div>
   ) : null
@@ -2714,10 +2559,9 @@ export const Steps = ({ pairs, level }: { pairs: Pair[]; level: 2 | 3 }) =>
   締めのページ。誘いの1文と連絡先の表（.contact__main）の横に受付状況を置き、並べる幅が
   無ければ表の下へ回す（.contact__body。幅の括りを持たず、箱の幅で決まる）。相談の流れは
   その下に横いっぱい。受付状況と相談の流れは書いたときだけ出す。小見出しはこのページの
-  h1 の下の h2（全体ページでは Contact が h2 なので h3）
+  h1 の下の h2
 */
 export const Contact = ({
-  whole,
   lead,
   availability,
   steps,
@@ -2727,12 +2571,11 @@ export const Contact = ({
   lead: string
   availability: AvailabilityValues
   steps: Pair[]
-  // 送る欄を出すか（src/routes/public/contact.ts の takesMail）。全体ページ（1枚の文書）には置かない
+  // 送る欄を出すか（src/routes/public/contact.ts の takesMail）
   form?: boolean
-  whole?: boolean
 }) => (
   <Screen id="contact" label="Contact">
-    <SectionHead title="Contact" h1={!whole} />
+    <SectionHead title="Contact" h1 />
     <div class="contact">
       <div class="contact__body">
         <div class="contact__main">
@@ -2741,12 +2584,12 @@ export const Contact = ({
               <Phrases text={lead} />
             </p>
           ) : null}
-          <ContactList {...links} copy={!whole} />
+          <ContactList {...links} copy />
         </div>
-        <Availability site={availability} level={whole ? 3 : 2} />
+        <Availability site={availability} />
       </div>
       {form ? <MailForm email={links.email} /> : null}
-      <Steps pairs={steps} level={whole ? 3 : 2} />
+      <Steps pairs={steps} />
     </div>
   </Screen>
 )
@@ -2757,8 +2600,7 @@ export const Contact = ({
   名前や一言は置かない（持ち主の「シンプルに」。誰のサイトかは入口の札と Profile が言う）。
 
   contact は「Contact のページか」。本文の連絡先の表に全部の行き先があるので、足元には
-  出さない（同じ行き先を1つのページに2つ置かない。足元は著作権表示だけになる）。全体ページ
-  （/all）では全部出す（あそこの Contact は節の1つで、足元は全体の足元）。
+  出さない（同じ行き先を1つのページに2つ置かない。足元は著作権表示だけになる）。
 */
 export const SiteSocials = ({
   contact,

@@ -191,7 +191,7 @@ export function itemDocumentPage(
         />
         {contact ? (
           <div class="doc-contact">
-            <SectionHead title="Contact" sub={2} />
+            <SectionHead title="Contact" sub />
             <ContactList
               email={site.email}
               github={site.github}

@@ -5,7 +5,7 @@ import * as schema from '../src/db/schema'
 import { ADMIN_BEHAVIOR } from '../src/ui/admin-behavior'
 import { GLYPHS } from '../src/ui/letters'
 import { ICON, LOGO_COLORS, WORDMARK } from '../src/ui/logo'
-import { db, get, okText, resetDb, seedItem, seedMember, signIn, touch } from './helpers'
+import { db, get, okText, resetDb, seedItem, signIn, touch } from './helpers'
 
 beforeEach(resetDb)
 
@@ -626,9 +626,9 @@ describe('ページの外枠', () => {
     expect(sheet).not.toContain('align-content: center')
   })
 
-  it('上の帯は貼り付き、地を敷いて本文より手前に出る。全体ページでは貼り付けない', () => {
+  it('上の帯は貼り付き、地を敷いて本文より手前に出る', () => {
     const frame = blockAt(sheet, '@media screen')
-    const top = bodyOf(frame, ':where(body[data-site]:not([data-whole])) .top {')
+    const top = bodyOf(frame, ':where(body[data-site]) .top {')
     expect(top).toContain('position: sticky')
     expect(top).toContain('top: 0')
     /*
@@ -646,21 +646,12 @@ describe('ページの外枠', () => {
     expect(bodyOf(sheet, ':root {')).toContain('--top-clear: calc(var(--top-h) + var(--sp-5))')
     const frame = blockAt(sheet, '@media screen')
     expect(ruleWith(frame, 'scroll-padding-top: var(--top-clear)').selector).toBe(
-      ':where(html:has(> body[data-site]:not([data-whole])))',
+      ':where(html:has(> body[data-site]))',
     )
     // なめらかに送るのは公開ページだけ。reduced-motion の素の html に譲る詳細度 0
     expect(bodyOf(sheet, ':where(html:has(> body[data-site])) {')).toContain(
       'scroll-behavior: smooth',
     )
-  })
-
-  it('全体ページの body にだけ、外枠を外す印が付く', async () => {
-    // CSS 側はこの印だけを頼りに /all を除いている。印が消えると全体ページにも
-    // 表紙の高さと貼り付く帯（目次は1行の横帯）が掛かる
-    expect(await okText('/all')).toContain('data-whole=""')
-
-    await seedMember()
-    expect(await okText('/members/okazaki')).not.toContain('data-whole')
   })
 
   it('上の帯の目次は1行のまま横に送る。切れている端をぼかし、最後の行き先は薄めない', () => {
@@ -697,13 +688,6 @@ describe('ページの外枠', () => {
     expect(filters.body).toContain('margin-inline-end: calc(var(--fade-w) * -1)')
     // 覆いは :root で決める。生の値を各セレクタに散らさない
     expect(sheet).toContain('--fade-right:')
-  })
-
-  it('全体ページの目次は折り返す（貼り付かない頭の帯。ページを横に動かさない）', () => {
-    const frame = blockAt(sheet, '@media screen')
-    const whole = bodyOf(frame, ':where(body[data-site][data-whole]) .toc {')
-    expect(whole).toContain('flex-wrap: wrap')
-    expect(whole).toContain('mask-image: none')
   })
 
   it('外枠の目印は :where() で包み、詳細度を 0 にする', () => {
@@ -747,7 +731,7 @@ describe('部品の作法', () => {
     */
     expect(bodyOf(sheet, '.socials a {')).toContain('color: var(--ink-mid)')
     expect(bodyOf(sheet, '.foot__meta {')).toContain('color: var(--ink-weak)')
-    // 著作権表示の中にリンクは置かない（全体ページへの1本は外した）
+    // 著作権表示の中にリンクは置かない
     expect(sheet).not.toContain('.foot__meta a')
   })
 
@@ -949,8 +933,8 @@ describe('部品の作法', () => {
 
   it('節の見出しは、h1 に上がっても字面が変わらない', () => {
     /*
-      ページごとの URL（1ページ = 1ドキュメント）では節の見出しが h1、縦に積んだ
-      全体ページ（/all）では h2。見出しの階層は読み上げと検索のためのもので、
+      ページの題になる節の見出しは h1、ページの中の章（個人ページの About など）は
+      h2。見出しの階層は読み上げと検索のためのもので、
       大きさの段ではない——要素セレクタを h2 に絞ったままにすると、h1 に
       上げたページだけがブラウザ既定の 2em 太字で出る。HTML も TypeScript も
       何も言わないので、気づくのは見た目が跳ねたときだけ。
@@ -1060,15 +1044,12 @@ describe('部品の作法', () => {
     )
     expect(heightFolds).toEqual([])
     const popover = blockAt(sheet, '@supports selector(:popover-open)')
-    expect(bodyOf(popover, ':where(body:not([data-whole])) .top .toc {')).toContain('display: none')
+    expect(bodyOf(popover, '.top .toc {')).toContain('display: none')
     expect(bodyOf(popover, '.menu-btn {')).toContain('display: inline-flex')
     expect(bodyOf(sheet, '.menu-btn {')).toContain('display: none')
-    expect(
-      bodyOf(
-        blockAt(sheet, '@media (min-width: 600px)'),
-        ':where(body:not([data-whole])) .top .toc {',
-      ),
-    ).toContain('display: flex')
+    expect(bodyOf(blockAt(sheet, '@media (min-width: 600px)'), '.top .toc {')).toContain(
+      'display: flex',
+    )
     // 柱は素で畳み、出すのは 900 以上だけ（畳む相手と同じ括り）
     expect(bodyOf(sheet, '.pillar {')).toContain('display: none')
     const wide = blockAt(blockAt(sheet, '@media screen'), '@media (min-width: 900px)')
@@ -1283,16 +1264,14 @@ describe('部品の作法', () => {
     )
   })
 
-  it('目次のいまのページは、帯の見えている幅の中で開く（貼り付く帯のときだけ）', () => {
+  it('目次のいまのページは、帯の見えている幅の中で開く', () => {
     /*
       CSS だけで組む帯は、何もしなければいつも左端で開き、並びの後ろの
-      節に着くと印が帯の外に出ていた。全体ページの目次は折り返すので要らない
+      節に着くと印が帯の外に出ていた
     */
     const frame = blockAt(sheet, '@media screen')
     const marker = ruleWith(frame, 'scroll-initial-target: nearest')
-    expect(marker.selector).toBe(
-      ":where(body[data-site]:not([data-whole])) .toc a[aria-current='page']",
-    )
+    expect(marker.selector).toBe(":where(body[data-site]) .toc a[aria-current='page']")
     // 右端のぼかしの下に座らせない
     expect(marker.body).toContain('scroll-margin-inline: var(--fade-w)')
     /*
@@ -1712,12 +1691,12 @@ describe('文字の段', () => {
     expect(sheet).not.toContain('.head--chapter {')
     expect(bodyOf(sheet, '.frame > main {')).toContain('gap: var(--section-gap)')
     /*
-      小節の見出し（作品のページの Story の h2、/all の Profile の h3）は、節の見出しより
+      小節の見出し（作品のページの Story の h2）は、節の見出しより
       ずっと小さく本文より大きい（大きくすると作品名の h1 と同じ格に見える）
     */
-    expect(bodyOf(sheet, '.head--sub :is(h2, h3) {')).toContain('font-size: var(--fs-lg)')
+    expect(bodyOf(sheet, '.head--sub h2 {')).toContain('font-size: var(--fs-lg)')
     // 一覧の行の題は節の見出しから2段以上離す
-    expect(bodyOf(sheet, '.entry__main :is(h2, h3) {')).toContain('font-size: var(--fs-display-xs)')
+    expect(bodyOf(sheet, '.entry__main h2 {')).toContain('font-size: var(--fs-display-xs)')
   })
 
   it('見出し・行の説明・段落は文節で折り、最後の行に1〜2字だけ落とさない', () => {
@@ -1731,7 +1710,7 @@ describe('文字の段', () => {
     for (const part of [
       '.hero h1',
       '.head :is(h1, h2, h3)',
-      '.entry__main :is(h2, h3, p)',
+      '.entry__main :is(h2, p)',
       '.bio :is(p, li)',
       // 画像の説明。細い列で「画 / 面」と1字だけの行が出た
       '.gallery__description',

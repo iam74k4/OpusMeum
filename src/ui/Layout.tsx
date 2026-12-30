@@ -179,8 +179,7 @@ const Pillar = ({
   電話の幅では、ロゴと行き先とログイン中の管理画面の入口が1行に収まらず、横に送る帯の
   最後の行き先が切れていた。開け閉めは popover 属性（HTML）だけで、script は使わない——
   外を押す・Esc で閉じるのもブラウザが持つ。popover を知らないブラウザでは、app.css が
-  ボタンを出さずに今までの横に送る帯を残す（行き先が消えない）。全体ページ（/all）は目次を
-  折り返すので、ここは出さない。
+  ボタンを出さずに今までの横に送る帯を残す（行き先が消えない）。
 */
 const SiteMenu = ({ nav }: { nav: NavItem[] }) => (
   <>
@@ -214,11 +213,6 @@ export const Layout = (props: {
   */
   footer: Child
   /*
-    縦に積んだ全体ページ（/all）のときだけ立てる。app.css は body のこの印で
-    「ページの外枠」（表紙の高さ・貼り付く帯）を外す。
-  */
-  whole?: boolean
-  /*
     ログインしている人にだけ渡る、管理画面の行き先（AdminLink）。訪問者には
     undefined が渡り、帯は今までと同じ姿のまま。
   */
@@ -249,10 +243,10 @@ export const Layout = (props: {
   children?: Child
 }) => {
   /*
-    左の柱を立てるか。全体ページ（/all）には立てない（節を縦に積んだ1本の文書で、紙にも刷る）。
-    名札も目次も無いページ（まだ誰も公開していないサイト）にも立てない——空の柱になる
+    左の柱を立てるか。名札も目次も無いページ（まだ誰も公開していないサイト）には立てない——
+    空の柱になる
   */
-  const pillar = !props.whole && Boolean(props.owner || props.nav.length)
+  const pillar = Boolean(props.owner || props.nav.length)
   return (
     <HtmlDocument>
       <head>
@@ -294,7 +288,6 @@ export const Layout = (props: {
     */}
       <body
         data-site=""
-        data-whole={props.whole ? '' : undefined}
         data-opening={props.opening && !props.preview ? '' : undefined}
         data-pillar={pillar ? (props.owner ? 'owner' : 'nav') : undefined}
         data-still={props.still && props.preview ? '' : undefined}
@@ -305,7 +298,7 @@ export const Layout = (props: {
         {props.preview}
         {/*
         上の帯。ロゴ（入口へ）と目次、受付状況、ログイン中だけ管理画面への入口。ページの上に
-        貼り付き（全体ページを除く）、ページを移っても同じ場所に居る。目次は、左の柱が
+        貼り付き、ページを移っても同じ場所に居る。目次は、左の柱が
         見えている幅（900 以上）では柱が受け、ここでは畳む（Pillar）。600 未満は
         ボタンで開くパネルが受ける（SiteMenu）。
       */}
@@ -321,15 +314,11 @@ export const Layout = (props: {
           ことが無い。行き先の名前が英字だけなら lang="en"（読み上げの発音の印。
           components.tsx の langOf）。
 
-          aria-label は行き先で出し分ける。全体ページの目次だけが本当に
-          ページ内（#projects）を指していて、ページごとの URL では別ページへ移る。
-          片方に固定した文字列は、必ずどちらかで嘘になる。
-
           ページの移動は、この目次と、ページの中のリンク（入口の一覧への手・
           作品の行・「← Projects」）だけ。画面の底の左右の手（ページャ）は置かない
           （CLAUDE.md の「公開ページは縦に読む」）。
         */}
-          <nav class="toc" aria-label={props.whole ? 'ページ内の移動' : 'ページの移動'}>
+          <nav class="toc" aria-label="ページの移動">
             {props.nav.map((item) => (
               <a
                 key={item.href}
@@ -348,7 +337,7 @@ export const Layout = (props: {
             </a>
           ) : null}
           {props.admin ? <AdminLink href={props.admin} /> : null}
-          {props.whole || !props.nav.length ? null : <SiteMenu nav={props.nav} />}
+          {props.nav.length ? <SiteMenu nav={props.nav} /> : null}
         </header>
         {/*
         tabindex={-1} は「Skip to content」のため。Safari（と iOS の全ブラウザ）は
@@ -369,7 +358,7 @@ export const Layout = (props: {
         {/*
         足元。著作権表示とサイトの行き先（GitHub・Instagram・X・Discord・Mail）だけ——持ち主の
         「シンプルに」。左の柱が見えている幅（900 以上）では、どちらも柱の底が受け、足元ごと畳む
-        （Pillar。どの幅でも片方には出ている）。全体ページ（/all）への1本は置かない（sitemap.xml が載せる）。
+        （Pillar。どの幅でも片方には出ている）。
       */}
         <footer class="foot">
           <Copyright />

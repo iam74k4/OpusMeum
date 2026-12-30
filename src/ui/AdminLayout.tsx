@@ -82,7 +82,7 @@ export const AdminLayout = (props: {
             <div class="admin-nav__foot">
               {/* どの画面からも、直した結果をすぐ見に行けるように */}
               <a class="btn btn--ghost" href="/admin/preview" target="_blank" rel="noreferrer">
-                全体プレビュー ↗
+                サイトのプレビュー ↗
               </a>
               <a class="btn btn--link" href="/" target="_blank" rel="noreferrer">
                 公開サイト ↗

@@ -45,7 +45,7 @@ import {
 } from '../public/data'
 import { itemDocumentPage, itemPage } from '../public/item'
 import { memberHref, memberPage } from '../public/member-page'
-import { nameWithLatin, pageTitle, siteDescription } from '../public/meta'
+import { nameWithLatin, pageTitle } from '../public/meta'
 import { type PickedImage, pickImage } from './images'
 import {
   formContext,
@@ -92,22 +92,19 @@ async function snapshot(c: Context<AppEnv>) {
 }
 
 type Snapshot = Awaited<ReturnType<typeof snapshot>>
-type PreviewScreen = BlockKey | 'all'
-const SCREENS: readonly PreviewScreen[] = [...BLOCK_KEYS, 'all']
 const PRIVATE_PROJECTS = '/admin/preview/projects'
-const SCREEN_LABELS: Record<PreviewScreen, string> = {
+const SCREEN_LABELS: Record<BlockKey, string> = {
   hero: '入口',
   team: 'Team',
   projects: 'Projects',
   contact: 'Contact',
-  all: '全体',
 }
 
 function previewNav(saved: Snapshot): NavItem[] {
   return BLOCK_KEYS.flatMap((key) => {
     if (key === 'team' && saved.data.profile)
       return [{ href: `/admin/preview/members/${saved.data.profile.id}`, label: 'Profile' }]
-    const label = renderBlock(key, saved.data, false)?.nav
+    const label = renderBlock(key, saved.data)?.nav
     if (!label) return []
     const href =
       key === 'projects'
@@ -141,7 +138,7 @@ function blockNode(saved: Snapshot, key: BlockKey): { node: Child; description: 
   if (key === 'team' && profile)
     return memberPage(profile, null, saved.site, true, worksIn(saved, profile), contactIn(saved))
   return (
-    renderBlock(key, saved.data, false, { projectsBase: PRIVATE_PROJECTS }) ?? {
+    renderBlock(key, saved.data, { projectsBase: PRIVATE_PROJECTS }) ?? {
       node: emptyScreen(SCREEN_LABELS[key]),
       description: '表示できる内容がありません',
     }
@@ -157,33 +154,9 @@ export const livePreview = (c: Context<AppEnv>) => c.req.query('live') === '1'
 function renderSnapshot(
   c: Context<AppEnv>,
   saved: Snapshot,
-  screen: PreviewScreen,
+  screen: BlockKey,
   options: Pick<PreviewLayoutProps, 'editHref' | 'unsaved' | 'still'>,
 ) {
-  if (screen === 'all') {
-    const data = { ...saved.data, band: null }
-    const sections = BLOCK_KEYS.map((key) => renderBlock(key, data, true)).filter(
-      (section) => section !== null,
-    )
-    const nav = sections.flatMap((section) =>
-      section.nav === null ? [] : [{ href: `#${section.id}`, label: section.nav }],
-    )
-    return c.html(
-      <PreviewLayout
-        title={pageTitle('全体')}
-        description={siteDescription(soloMember(saved.members), saved.site)}
-        label="全体"
-        nav={nav}
-        footer={footer(saved)}
-        owner={soloMember(saved.members)}
-        publicHref="/all"
-        whole
-        {...options}
-      >
-        {sections.map((section) => section.node)}
-      </PreviewLayout>,
-    )
-  }
   if (screen === 'projects') {
     // 公開一覧と同じフィルタ。対象は保存済み・公開中の人と作品だけ。
     const { filter, memberId } = readFilter(c, saved.data.kinds, saved.members)
@@ -228,8 +201,9 @@ async function postedForm(c: Context<AppEnv>) {
 }
 
 previewRoutes.get('/preview', async (c) => {
-  const asked = c.req.query('screen') ?? 'all'
-  const screen = SCREENS.find((one) => one === asked)
+  // 選んでいなければ入口から。ほかの画面へは、公開ページと同じ目次で移る
+  const asked = c.req.query('screen') ?? 'hero'
+  const screen = BLOCK_KEYS.find((one) => one === asked)
   if (!screen) return c.notFound()
   return renderSnapshot(c, await snapshot(c), screen, { editHref: '/admin' })
 })
@@ -245,7 +219,7 @@ function memberResponse(
   options: Pick<PreviewLayoutProps, 'editHref' | 'unsaved' | 'warnings' | 'still'>,
 ) {
   // この人物ページの名乗りだけ、保存した場合の公開人数・氏名・肩書きで確認する。
-  // 他のGETや全体プレビューへ仮のメンバーを渡さない。
+  // 他の画面のプレビューへ仮のメンバーを渡さない。
   const members = options.unsaved
     ? [
         ...saved.members.filter((one) => one.id !== member.id),
@@ -616,7 +590,7 @@ previewRoutes.post('/preview/site', async (c) => {
   const form = await postedForm(c)
   if (!form) return c.text('フォームを読み取れませんでした。編集画面から再送してください。', 400)
   const { site, errors } = readSiteForm(form)
-  const screen = SCREENS.find((one) => one === (str(form.get('previewScreen')) || 'hero'))
+  const screen = BLOCK_KEYS.find((one) => one === (str(form.get('previewScreen')) || 'hero'))
   const labels: Record<keyof SiteSettings, string> = {
     heroLead: '入口の紹介文',
     heroRoles: '入口で打ち替える言葉',

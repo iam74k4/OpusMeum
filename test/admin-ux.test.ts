@@ -208,7 +208,7 @@ describe('管理フォームの入力とプレビュー導線', () => {
       expect(html).toContain('formtarget="_blank"')
       expect(html).toContain('formnovalidate')
       expect(html).toContain('name="previewScreen"')
-      for (const screen of ['hero', 'projects', 'contact', 'all']) {
+      for (const screen of ['hero', 'projects', 'team', 'contact']) {
         expect(html).toContain(`value="${screen}"`)
       }
     }

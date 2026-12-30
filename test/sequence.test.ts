@@ -39,7 +39,7 @@ describe('目次', () => {
   })
 
   /*
-    並びの外のページ（全体ページなど）は、借りる行が無いので印はどこにも付かない
+    並びの外のページは、借りる行が無いので印はどこにも付かない
   */
   it('並びに無い key なら、どの行にも印は付かない。null も同じ', () => {
     expect(tableOfContents(PAGES, 'team').some((link) => link.active)).toBe(false)

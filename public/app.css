@@ -614,8 +614,7 @@
 /*
   ページの中の節へのリンク（#about など）では、なめらかに動かす。公開ページだけ
   （body[data-site]）で、管理画面には持たせない。送った先の上の空きは、
-  貼り付いた上の帯の下に隠れないよう「ページの外枠」が帯の高さぶんに差し替える
-  （帯が貼り付かない全体ページはこの --sp-7 のまま）。
+  貼り付いた上の帯の下に隠れないよう「ページの外枠」が帯の高さぶんに差し替える。
   詳細度を 0 にしてあるのは、下の prefers-reduced-motion で素の html の
   指定に譲るため。
 */
@@ -958,7 +957,6 @@ body[data-site] > .frame {
   開け閉めは popover 属性だけ（script は無い。外を押す・Esc で閉じるのもブラウザが持つ）。
   ボタンを出して帯の目次を畳むのは、popover を知っているブラウザだけ（下の @supports）——
   知らないブラウザでは、押しても開かないボタンの代わりに今までの横に送る帯が残る。
-  全体ページ（/all）は目次を折り返すので、ボタンを持たない（Layout.tsx が出さない）。
 */
 .menu-btn {
   display: none;
@@ -1108,7 +1106,7 @@ body[data-site] > .frame {
 }
 
 @supports selector(:popover-open) {
-  :where(body:not([data-whole])) .top .toc {
+  .top .toc {
     display: none;
   }
 
@@ -1201,7 +1199,7 @@ body[data-site] > .frame {
 /* ============================================================ 本文 */
 
 /*
-  入口と個人ページの頭（components.tsx の Hero。<header class="hero">）と、全体ページの頭。
+  入口と個人ページの頭（components.tsx の Hero。<header class="hero">）。
 */
 .hero {
   display: flex;
@@ -1233,8 +1231,7 @@ body[data-site] > .frame {
 }
 
 /*
-  見出しの上の小さな札（components.tsx の Eyebrow。入口の「名前 · 所在地」、全体ページの
-  頭の職種）。区切りの字は置かず、間隔で分ける——札が折り返したとき、行の頭に区切りの字
+  見出しの上の小さな札（components.tsx の Eyebrow。入口の「名前 · 所在地」）。区切りの字は置かず、間隔で分ける——札が折り返したとき、行の頭に区切りの字
   （「— Kanagawa」）が残らない。最初の部分（名前）だけ字を上げる。
 */
 .eyebrow {
@@ -1251,7 +1248,7 @@ body[data-site] > .frame {
 }
 
 /*
-  大見出し（入口の一文、全体ページの頭の名前、個人ページの大見出し）。
+  大見出し（入口の一文、個人ページの大見出し）。
 
   塊（、。まで。管理画面で改行を打ってあれば、打った1行）を1行ずつに積む
   （components.tsx の headlinePhrases）。1行に流していたころは、幅しだいで
@@ -1275,7 +1272,6 @@ body[data-site] > .frame {
   display: block;
 }
 
-/* リード文。入口と全体ページの頭の1文。小さい字なので 4.5:1 が要る（--ink-mid） */
 /*
   打ち替える言葉（components.tsx の TypedWords）。入口の大見出し（h1）そのもので、書体と
   大きさは上の .hero h1（--fs-display-xl）。字は1字ずつの span で、打った字数（--typed × 字数）
@@ -1539,7 +1535,7 @@ body[data-site] > .frame {
 :is(
   .hero h1,
   .head :is(h1, h2, h3),
-  .entry__main :is(h2, h3, p),
+  .entry__main :is(h2, p),
   .bio :is(p, li),
   .picture-parts__title,
   .doc__head,
@@ -1673,8 +1669,8 @@ body[data-site] > .frame {
 }
 
 /*
-  節の見出しの字。ページごとの URL（1ページ = 1ドキュメント）では h1、縦に積んだ
-  全体ページ（/all）では h2。要素が変わっても字面は同じ——見出しの階層は読み上げと
+  節の見出しの字。ページの題になる節は h1、ページの中の章（個人ページの About など）は
+  h2。要素が変わっても字面は同じ——見出しの階層は読み上げと
   検索のためのもので、大きさの段ではない。英字は大文字にして字間を広く取り、ロゴと同じ字
   （--font-caps）で組む
 */
@@ -1774,14 +1770,11 @@ body[data-site] > .frame {
 
 /*
   ページの中の小節の見出し（components.tsx の SectionHead の sub）。作品のページの
-  本文「Story」（h1 の作品名の下の h2）と、全体ページ（/all）の Profile の節の
-  About / Skills / Career と作品の本文（h2 の下の h3）。
+  本文「Story」（h1 の作品名の下の h2）など。
 
   節の見出し（--fs-display-xl）よりずっと小さく、静的な段のいちばん上（--fs-lg）にし、
   下の線を引かない。線まで同じだと、作品のページの Story が見出し（作品名）と
-  同じ格に見え、Profile の中の About が Projects や Contact と同じ格の節に見えて、
-  見出しの階層が字面から読めなくなる。要素の段（h2 / h3）は置かれる場所の
-  階層で決まり、見た目は同じ。
+  同じ格に見え、見出しの階層が字面から読めなくなる。
 */
 .head--sub {
   margin-bottom: var(--sp-4);
@@ -1791,7 +1784,7 @@ body[data-site] > .frame {
   content: none;
 }
 
-.head--sub :is(h2, h3) {
+.head--sub h2 {
   font-family: var(--font-display);
   font-size: var(--fs-lg);
   font-weight: 600;
@@ -1800,33 +1793,8 @@ body[data-site] > .frame {
 }
 
 /*
-  全体ページ（/all）の Profile の節（components.tsx の ProfileWhole）。名札・
-  大見出し・About・Skills・Career を縦に並べる間隔だけを持つ。中の部品は
-  個人ページと同じもので、見た目はそちらの規則がそのまま効く。
-*/
-.profile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-7);
-}
-
-/*
-  全体ページ（/all）の Projects の節の、一覧の行の下に並べる作品の本文
-  （components.tsx の ItemStories）。1作品ずつが Profile の小節と同じ組
-  （h3 の見出しと段落）なので、間隔も .profile と同じ段。一覧の行とのあいだも
-  同じだけ空ける。ページごとの URL では作品のページの小節（下の .story）。
-*/
-.stories {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-7);
-  margin-top: var(--sp-7);
-}
-
-/*
   作品のページの本文の小節「Story」（components.tsx の ItemStory）。説明・画像・
-  行き先の組（.detail）から1段離して、ここから本文だと分かるようにする。間隔は
-  全体ページの本文の列（.stories）と同じ段。
+  行き先の組（.detail）から1段離して、ここから本文だと分かるようにする。
 */
 .story {
   margin-top: var(--sp-7);
@@ -2624,10 +2592,10 @@ body[data-site] > .frame {
 }
 
 /*
-  行の題。節の見出し（--fs-display-xl）から2段以上離した --fs-display-xs。要素は置かれる
-  場所の段（Projects のページでは h2、全体ページでは h3。components.tsx の ItemRow の level）
+  行の題。節の見出し（--fs-display-xl）から2段以上離した --fs-display-xs。要素は
+  節の見出し（ページの h1）の下の h2（components.tsx の ItemRow）
 */
-.entry__main :is(h2, h3) {
+.entry__main h2 {
   font-family: var(--font-display);
   font-size: var(--fs-display-xs);
   font-weight: 600;
@@ -3711,7 +3679,7 @@ body[data-site] > .frame {
 
 /*
   技術の塊の小見出しと、作品の Story のテンプレートの欄の小見出し（components.tsx の
-  SkillGroups と StoryParts）。<h3 class="side-head">（/all では h4）。
+  SkillGroups と StoryParts）。<h3 class="side-head">。
 
   font-weight を素に戻してあるのは、見出し要素に上げたぶんを見た目に
   出さないため（ブラウザの既定は h2 = 太字）。ここで欲しかったのは
@@ -4618,7 +4586,7 @@ button.cta[aria-disabled] {
     幅があれば目次は帯の中に1行で並ぶ。ボタンとパネルは畳む（開いたまま窓を広げても、
     パネルが帯の目次と2組並ばない）
   */
-  :where(body:not([data-whole])) .top .toc {
+  .top .toc {
     display: flex;
   }
 
@@ -5867,9 +5835,7 @@ body[data-opening] .top > .brand {
   @media screen で括るのは、紙には貼り付ける帯も画面の底の足元も要らないため
   （紙の上の姿は末尾の @media print）。幅のメディアクエリ（600 / 900）とは別物。
 
-  当てる相手は公開ページと 404 / 500（body[data-site]。管理画面には付かない）。
-  [data-whole] が付くのは全体ページ（/all）で、あちらは節を縦に積んだ1本の文書
-  なので、帯の貼り付けを持たない。目印の側は :where() で包んで詳細度を 0 に
+  当てる相手は公開ページと 404 / 500（body[data-site]。管理画面には付かない）。目印の側は :where() で包んで詳細度を 0 に
   してある。
 
   この節はファイルの末尾近くに置く。骨格（.top / main）と部品の素の指定を
@@ -5880,7 +5846,7 @@ body[data-opening] .top > .brand {
     貼り付いた上の帯の下に見出しが隠れないよう、フラグメント（#about など）や
     フォーカスで送られた先を帯の高さぶん下に止める（:root の --top-clear）。
   */
-  :where(html:has(> body[data-site]:not([data-whole]))) {
+  :where(html:has(> body[data-site])) {
     scroll-padding-top: var(--top-clear);
   }
 
@@ -5976,10 +5942,9 @@ body[data-opening] .top > .brand {
   /*
     上の帯を貼り付ける。重なりは z-index: 2——作品の行の中のリンク（覆いの上に出す
     z-index: 1）より上。地（--bg）は素の
-    .top が敷いている。全体ページでは貼り付けない（節を縦に積んだ1本の文書で、
-    目次はページの中の行き先。帯は頭にあれば足りる）。
+    .top が敷いている。
   */
-  :where(body[data-site]:not([data-whole])) .top {
+  :where(body[data-site]) .top {
     position: sticky;
     top: 0;
     z-index: 2;
@@ -5998,7 +5963,7 @@ body[data-opening] .top > .brand {
     （進歩的な強化）。npm run check:fit が「印の矩形が帯の見えている矩形の中に
     ある」を測っている。
   */
-  :where(body[data-site]:not([data-whole])) .toc a[aria-current='page'] {
+  :where(body[data-site]) .toc a[aria-current='page'] {
     /* biome-ignore lint/correctness/noUnknownProperty: CSS Scroll Snap 2 の性質で、Biome の一覧にまだ無い（Chromium 133 から）。知らないブラウザは捨てる */
     scroll-initial-target: nearest;
     scroll-margin-inline: var(--fade-w);
@@ -6033,7 +5998,7 @@ body[data-opening] .top > .brand {
       ぼかしのぶんの空きを右に持ち、同じだけ右の余白へはみ出す（目次の .toc と同じ。
       溢れていなければ最後の手を薄めない）
     */
-    :where(body[data-site]:not([data-whole])) .filters {
+    :where(body[data-site]) .filters {
       flex-wrap: nowrap;
       overflow-x: auto;
       scrollbar-width: none;
@@ -6042,27 +6007,15 @@ body[data-opening] .top > .brand {
       mask-image: var(--fade-right);
     }
 
-    :where(body[data-site]:not([data-whole])) .filters a {
+    :where(body[data-site]) .filters a {
       flex-shrink: 0;
     }
-  }
-
-  /*
-    全体ページの目次は折り返す。帯は貼り付かない頭の1段なので、1行の横帯より
-    全部が見えるほうがよい（印刷・Ctrl-F の宛先で、末尾の Contact が帯の外に
-    隠れない）。ぼかしも外す。
-  */
-  :where(body[data-site][data-whole]) .toc {
-    flex-wrap: wrap;
-    overflow-x: visible;
-    mask-image: none;
   }
 }
 
 @media print {
   /*
-    紙の上ではリンクは押せない。サイトを通して刷るなら全体ページ（/all）を
-    刷ること。押す手（目次・絞り込み・戻る・帯・押し手）は紙では何もしないので落とす。
+    紙の上ではリンクは押せない。押す手（目次・絞り込み・戻る・帯・押し手）は紙では何もしないので落とす。
   */
   .top,
   .filters,

@@ -34,7 +34,7 @@ flowchart LR
     Item["作品1件（恒久リンク）<br>/apps/item/:slug ・ /works/item/:slug<br>本文は小節 #story"]
     OldStory["前の本文の画面<br>…/item/:slug/story"]
     Docs["作品の文書のページ<br>…/item/:slug/privacy ・ …/support"]
-    Whole["全体 GET /all"]
+    Whole["前の全体ページ<br>/all"]
     Profile["メンバー個別<br>/members/:slug<br>小節 #about ・ #skills ・ #career"]
     OldTeam["1人のサイトの Team<br>/team"]
     ProfileAlias["プロフィールの別名<br>/profile"]
@@ -79,7 +79,7 @@ flowchart LR
     Profile -->|"/members/:slug/contact → 301"| Contact
     Profile -->|"経歴のあとの「Contact →」（1人のサイト）"| Contact
 
-    Whole -->|"上の帯のロゴ"| Top
+    Whole -->|"301"| Top
 
     Contact -->|"連絡先の表（Email / GitHub / X / Instagram / Discord）"| Mail
     Profile -.->|"非公開 / 存在しない slug"| NotFound
@@ -99,7 +99,7 @@ flowchart LR
 ページの並び（`src/routes/public/site.ts` の `sitePageLinks`）から1本で組み、トップも個人
 ページも作品のページも同じところを通る。いまのページの行に印が付く（作品のページは
 Projects、個人ページは Profile か Team）。入口へはロゴで戻り、ほかは
-目次から開ける。`/all` は見出しの一覧を目次にする。
+目次から開ける。
 
 絞り込み（区分・メンバー）は**ページを移る**。絞り込みの手はリンクで、押すと絞り込んだ一覧の
 ページへ遷移する。絞り込みは目次の Projects の行き先にも同じ query が付いて、目次から
@@ -161,9 +161,8 @@ Projects、個人ページは Profile か Team）。入口へはロゴで戻り�
   個人ページの帯も付けない。効かせると「All」にも名前にも印が付かないまま
   一覧だけが絞られる
 
-全体ページ（`/all`）は公開ページからリンクしない（足元は著作権表示と行き先だけ）。
-管理画面の全体プレビュー（「公開中の画面を見る ↗」）から開く（`sitemap.xml` にも載る）。印刷・Ctrl-F・翻訳・全体の点検のための
-1本で、サイトの全部が1つの文書に並ぶ。詳しくは [screens.md](./screens.md#全体ページ)。
+全部の節を1枚に積んだページ（前の `/all`）は無い。画面ごとに分かれているはずのものが1枚に
+まとまって見えるのでやめ、URL は入口へ送る。
 
 管理画面へは、**ログインしている人にだけ**上の帯に出る「管理画面」から行く（訪問者の
 見た目は変わらない）。目次のすぐ後ろ（帯の右端）に置く。
@@ -176,7 +175,6 @@ Projects、個人ページは Profile か Team）。入口へはロゴで戻り�
 | Projects | 作品の一覧（`/admin/items`） |
 | Team（2人以上のサイト） | プロフィールの一覧 |
 | Contact | サイト設定（`/admin/site`。文言・公開する宛先・受付状況・相談の流れを編集） |
-| 全体ページ（`/all`） | 作品の一覧（`/admin` の行き先） |
 | 作品1件 | その項目の編集 |
 | 個人ページ（1人のサイトのプロフィールも） | その人の編集 |
 
@@ -210,10 +208,10 @@ flowchart TD
     IDel["削除の確認<br>GET /items/:id/delete"]
     Media["画像と容量<br>GET /admin/media"]
     SiteSettings["サイト設定<br>GET /admin/site"]
-    Public["公開ページ<br>/ ・ /all"]
+    Public["公開ページ"]
 
     Login -->|"GitHub / Google でログイン（認証の節）<br>成功 → 303（?next= があればそこへ）"| Items
-    Items -->|"左ナビの足元「全体プレビュー ↗」（どの画面からも）"| Preview
+    Items -->|"左ナビの足元「サイトのプレビュー ↗」（どの画面からも）"| Preview
     Items -->|"非公開の行の「プレビュー」（ダイアログ）"| Preview
     Members -->|"非公開の行の「プレビュー」（ダイアログ）"| Preview
     MForm -->|"入力中の内容をダイアログで"| Preview

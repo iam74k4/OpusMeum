@@ -102,8 +102,6 @@ export async function sitemapXml(c: Context<AppEnv>) {
       ページ（/members/<slug>）もここに入り、/team は入らない（301 で寄せる元）。
     */
     ...sitePageLinks(pages, NO_FILTER).map((link) => link.canonical),
-    // 縦に積んだ全体版。正が自分自身なので、ここに並ぶ資格がある
-    '/all',
     /*
       個人ページ。1人のサイトのプロフィールは上のサイトのページと同じ URL に
       なる（重なりは下で落とす）。2人以上のサイトでは、ここにしか出てこない
