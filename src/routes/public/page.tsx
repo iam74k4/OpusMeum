@@ -2,11 +2,12 @@ import { drizzle } from 'drizzle-orm/d1'
 import type { Context } from 'hono'
 import { getCookie } from 'hono/cookie'
 import type { Child } from 'hono/jsx'
+import type { BlockKey } from '../../blocks'
 import * as schema from '../../db/schema'
 import type { PublicMember } from '../../domain'
 import type { AppEnv } from '../../env'
 import { getSessionUser, sessionCookie } from '../../lib/auth'
-import type { NavLink, Page } from '../../lib/sequence'
+import type { NavLink } from '../../lib/sequence'
 import { SITE } from '../../site'
 import { Layout, type OgImage, type StatusLink } from '../../ui/Layout'
 
@@ -64,13 +65,12 @@ export function movedTo(c: Context<AppEnv>, to: string) {
 /*
   サイトのページから、その中身を直す管理画面へ。
 
-  打ち込むブロックはその編集画面。決まった中身のブロックは、中身の出どころへ
-  ——Projects は項目の一覧、Team はメンバーの一覧。入口と Contact はサイト設定（入口の
-  大見出しは打ち替える言葉、その下は職種の一覧とリード文で、どれもサイト設定の欄。札の
-  名前と所在地はプロフィールのページの入口から、その人の編集で直す）。
+  中身の出どころへ送る——Projects は項目の一覧、Team はメンバーの一覧。入口と Contact は
+  サイト設定（入口の大見出しは打ち替える言葉、その下は職種の一覧とリード文で、どれも
+  サイト設定の欄。札の名前と所在地はプロフィールのページの入口から、その人の編集で直す）。
 */
-export const blockAdminPath = (block: schema.Block) => {
-  switch (block.type) {
+export const blockAdminPath = (key: BlockKey) => {
+  switch (key) {
     case 'projects':
       return '/admin/items'
     case 'team':
@@ -78,8 +78,6 @@ export const blockAdminPath = (block: schema.Block) => {
     case 'hero':
     case 'contact':
       return '/admin/site'
-    default:
-      return `/admin/blocks/${block.id}/edit`
   }
 }
 
@@ -101,8 +99,8 @@ export async function screenPage(
     description: string
     /*
       このページに載せる構造化データ。載せるかどうかは呼ぶ側が決めて、載せない
-      ページでは渡さない。サイトの名乗り（Person / Organization）はサイトの並びの
-      先頭のページにだけ（firstOnly）。個人ページの Person と作品のページの
+      ページでは渡さない。サイトの名乗り（Person / Organization）は入口にだけ
+      （top.tsx の renderScreen）。2人以上のサイトの個人ページの Person と作品のページの
       CreativeWork は「この URL が何か」なので、それぞれのページに載せる。
     */
     jsonLd?: unknown
@@ -137,10 +135,3 @@ export async function screenPage(
     </Layout>,
   )
 }
-
-/*
-  サイトの名乗り（構造化データ）はサイトの並びの先頭のページにだけ載せる。ほかの
-  ページで同じ人・同じ器をもう一度名乗らない（CLAUDE.md「1ページ = 1ドキュメント」）。
-*/
-export const firstOnly = (pages: Page[], here: Page, jsonLd: unknown) =>
-  pages[0] === here ? jsonLd : undefined

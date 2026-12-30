@@ -6,7 +6,6 @@ import {
   findPublishedItem,
   listPublishedMembers,
   loadSiteSettings,
-  publishedBlocks,
 } from '../../db/queries'
 import * as schema from '../../db/schema'
 import {
@@ -214,9 +213,7 @@ export function itemDocumentPage(
   一覧の中の位置ではなく slug で1件を名指しするので、何を足しても外しても、並べ
   替えても指す先が動かない（貼るための URL）。
 
-  トップの構成（どのブロックを置いているか）には依らない。Projects の節を外した
-  日に、貼られた作品のリンクまで死んではいけない。出る条件は「作品が公開中」の
-  1つだけ。
+  出る条件は「作品が公開中」の1つだけ。
 
   中身は一覧の行を開いたもの（ItemDetail。画像の無い作品は文の列だけ）と、画像が
   2枚以上の作品の小節「Screenshots」（#screenshots。ショーケース。ItemShots）と、本文の
@@ -239,10 +236,9 @@ export async function renderItem(
   rest: 'story' | ItemDocumentKey | null,
 ) {
   const db = drizzle(c.env.DB, { schema })
-  const [item, members, blocks, site] = await Promise.all([
+  const [item, members, site] = await Promise.all([
     findPublishedItem(db, slug),
     listPublishedMembers(db),
-    publishedBlocks(db),
     loadSiteSettings(db),
   ])
 
@@ -287,14 +283,13 @@ export async function renderItem(
   // 構造化データの画像（image）は絵だけ。動画は画像として名乗らない
   const images = itemImages(item).filter((image) => !isVideoUrl(image.url))
   // 目次はサイトのページのまま。このページに絞り込みは無いので、素の並びを聞く
-  const { pages } = await sitePages(db, blocks, members, NO_FILTER, undefined, site)
+  const { pages } = await sitePages(db, members, NO_FILTER, undefined, site)
   const links = sitePageLinks(pages, NO_FILTER, solo)
 
   /*
     「← Projects」の行き先。一覧のこの作品の行（id は itemCardId）。一覧は全件を
     1ページに並べるので、どこに載っているかを数えなくてよい。URL は自分で組まず、
-    サイトの並びから Projects のページを引く——Projects を先頭に置いた構成では / に
-    なり、置いていない構成ではそもそも一覧が無い（そのときは戻る道を出さない）。
+    サイトの並びから Projects のページを引く。
   */
   const list = links.find((link) => link.key === 'projects')
 
@@ -333,7 +328,7 @@ export async function renderItem(
   const page = itemPage(item, {
     backHref: list ? `${list.href}#${itemCardId(item)}` : undefined,
     memberHref:
-      showMemberOf(blocks, members) && item.memberSlug ? `/members/${item.memberSlug}` : undefined,
+      showMemberOf(members) && item.memberSlug ? `/members/${item.memberSlug}` : undefined,
     documentHref: (key) => itemDocumentHref(item, key),
   })
 

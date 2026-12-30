@@ -1,19 +1,16 @@
 /*
   check:fit の2本目の中身。**重い中身の、複数人のサイト**。
 
-  seed.sql は本人のサイトと同じ形の見本（1人・打ち込むブロック0本・本文0件）で、
-  それだけを測っていたころは、打ち込むブロック6種・3人以上の Team・作品の本文・
-  上限の長さの名前は一度も測られていなかった。
+  seed.sql は本人のサイトと同じ形の見本（1人・本文0件）で、それだけを測っていたころは、
+  3人以上の Team・作品の本文・上限の長さの名前は一度も測られていなかった。
 
   公開ページは縦に読む（ページはスクロールし、中身は割らない）。だから測るのは
   「1画面に収まるか」ではなく、長い中身でも横にはみ出さない・切られない・目次が
   貼り付いたまま見える、のほう。中身は**長いほう**で作る。
 
-  - 打ち込むブロック6種を2形ずつ。長い段落・行の多い一覧を、均等に割った形と
-    1つに寄せた形（行末の空きが寄ると横の組みが変わる）で。見出しは上限の長さ
-    （MAX_CHARS.blockHeading）、ひとことの一文も上限（MAX_STATEMENT_SENTENCE）
   - メンバー6人（Team のグリッド）。うち2人は長い肩書き・上限の大見出し・長い
-    紹介文・技術3塊・長い経歴を、均等に割った形と寄せた形で持つ
+    紹介文・技術3塊・長い経歴を、均等に割った形と1つに寄せた形（行末の空きが寄ると
+    横の組みが変わる）で持つ
   - 作品7件。いちばん重い一覧の行（画像あり・説明の上限 100 字・実績値・タグ5つ・
     リンク5本・担当者名）、画像の無い行、作品名が上限ちょうどの作品。
     2件は長い本文（6段落）を2形で持つ
@@ -30,8 +27,7 @@
 
 import { importTs } from './ts-import.mjs'
 
-const { BLOCK_TYPES, MAX_CHARS, MAX_STATEMENT_SENTENCE, blockType, publishErrors } =
-  await importTs('src/blocks.ts')
+const { MAX_CHARS, publishErrors } = await importTs('src/blocks.ts')
 
 const len = (text) => [...text].length
 
@@ -90,102 +86,6 @@ const insert = (table, rows) => {
   return `INSERT INTO ${table} (${columns.join(', ')}) VALUES\n${values.join(',\n')};\n`
 }
 
-/* ------------------------------------------------------------ ブロックの中身 */
-
-const YEAR = '2024.03 — 現在' // 12字。経歴・できごとの年月でいちばん長い書き方
-
-/*
-  1行1件のブロックの行を、per 行・合計およそ max 字で（リンク集の URL は数えない）。
-*/
-function rowsOf(key, max, per, shape) {
-  switch (key) {
-    case 'now': {
-      // 「何を | 補足」。最小の行は6字
-      return split(max, per, shape, 6).map((n, i) => {
-        const what = words(Math.min(n - 2, 18), i)
-        return `${what} | ${words(n - len(what), i + 3)}`
-      })
-    }
-    case 'numbers': {
-      // 「値 | 単位 | 説明」。値2字・単位2字、最小の行は8字
-      return split(max, per, shape, 8).map((n, i) => `${10 + i} | 人日 | ${words(n - 4, i)}`)
-    }
-    case 'links': {
-      // 「ラベル | URL | 補足」。URL は数えない。最小の行は8字
-      return split(max, per, shape, 8).map(
-        (n, i) => `Link ${i} | https://example.com/${i} | ${words(n - len(`Link ${i}`), i)}`,
-      )
-    }
-    case 'timeline': {
-      // 「年月 | 何を | 補足」。最小の行は年月（12字）+ 4字
-      return split(max, per, shape, len(YEAR) + 4).map((n, i) => {
-        const rest = n - len(YEAR)
-        const what = words(Math.min(rest - 2, 24), i)
-        return `${YEAR} | ${what} | ${words(rest - len(what), i + 2)}`
-      })
-    }
-    default:
-      throw new Error(`${key} の行の作り方を知らない`)
-  }
-}
-
-/*
-  打ち込むブロックの中身の量（1ページに並ぶぶん）。1画面に収めていたころの上限
-  （メモ 400 字・いま 250 字…）の数倍にしてある——ページは縦に読むので、長いほうで測る。
-*/
-const HEAVY = {
-  statement: 480,
-  now: { chars: 900, rows: 16 },
-  numbers: { chars: 480, rows: 10 },
-  links: { chars: 640, rows: 16 },
-  timeline: { chars: 900, rows: 12 },
-  note: { chars: 1800, paragraphs: 8 },
-}
-
-function blockRows() {
-  const rows = []
-  let order = 10
-  const push = (row) => {
-    rows.push({ id: rows.length + 1, published: 1, sort_order: order, ...row })
-    order += 10
-  }
-  push({ type: 'hero', title: '', body: '' })
-  push({ type: 'projects', title: '', body: '' })
-  push({ type: 'team', title: '', body: '' })
-
-  const heading = MAX_CHARS.blockHeading
-  for (const type of BLOCK_TYPES) {
-    if (type.kind !== 'free') continue
-    for (const shape of ['even', 'lump']) {
-      if (type.key === 'statement') {
-        // 一文は上限ちょうど。添え書きは均等は短く、寄せは長く
-        push({
-          type: type.key,
-          title: text(MAX_STATEMENT_SENTENCE, 1),
-          body: text(shape === 'even' ? 60 : HEAVY.statement, 4),
-        })
-        continue
-      }
-      if (type.key === 'note') {
-        // 段落。寄せた形の小さな段落は 12 字
-        const body = split(HEAVY.note.chars, HEAVY.note.paragraphs, shape, 12)
-          .map((n, i) => text(n, i))
-          .join('\n\n')
-        push({ type: type.key, title: words(heading, 2), body })
-        continue
-      }
-      const heavy = HEAVY[type.key]
-      push({
-        type: type.key,
-        title: words(heading, 5),
-        body: rowsOf(type.key, heavy.chars, heavy.rows, shape).join('\n'),
-      })
-    }
-  }
-  push({ type: 'contact', title: '', body: '' })
-  return rows
-}
-
 /* ------------------------------------------------------------ メンバー */
 
 const SKILLS = `LANGUAGES:
@@ -211,9 +111,18 @@ PRACTICE:
 Git / GitHub Actions
 Playwright`
 
-// 経歴は10行。1画面に収めていたころの上限（1画面 5行・250 字）の倍を超える
+const YEAR = '2024.03 — 現在' // 12字。経歴の年月でいちばん長い書き方
+
+// 経歴は「年月 | 何を | 補足」を10行、合わせて 700 字。1画面に収めていたころの上限（1画面 5行・
+// 250 字）の倍を超える。最小の行は年月（12字）+ 4字
 function career(shape) {
-  return rowsOf('timeline', 700, 10, shape).join('\n')
+  return split(700, 10, shape, len(YEAR) + 4)
+    .map((n, i) => {
+      const rest = n - len(YEAR)
+      const what = words(Math.min(rest - 2, 24), i)
+      return `${YEAR} | ${what} | ${words(rest - len(what), i + 2)}`
+    })
+    .join('\n')
 }
 
 // 段落の列。total 字を parts 段落に（寄せた形の小さな段落は 12 字）
@@ -505,14 +414,8 @@ function shotRows(items) {
   できないので、それを測っても意味が無い（上限を超えた名前・空の説明・代替テキストの
   無い画像）。黙って起きるので、ここで止める。
 */
-function audit(blocks, members, items, shots) {
+function audit(members, items, shots) {
   const problems = []
-  for (const block of blocks) {
-    const type = blockType(block.type)
-    if (type.kind !== 'free') continue
-    const errors = publishErrors({ kind: 'block', type, title: block.title, body: block.body })
-    if (errors) problems.push(`block-${block.id}（${type.key}）: ${JSON.stringify(errors)}`)
-  }
   for (const member of members) {
     const errors = publishErrors({ kind: 'member', headline: member.headline })
     if (errors) problems.push(`member ${member.slug}: ${JSON.stringify(errors)}`)
@@ -545,7 +448,6 @@ const LINKS = ['Repository', 'Release', 'Website', 'Docs', 'Changelog']
   欠けていたら止まる（「測ったつもりで、そのページが生えていなかった」を止める）。
 */
 export function fixture({ solo = false } = {}) {
-  const blocks = blockRows()
   /*
     solo は同じ中身の1人のサイト。公開中のメンバーが1人なら、Team の位置に
     その人のプロフィールが入り、足元が名前と職種で名乗る（src/routes/public/data.ts の
@@ -574,7 +476,7 @@ export function fixture({ solo = false } = {}) {
 
   const shots = shotRows(items)
 
-  audit(blocks, members, items, shots)
+  audit(members, items, shots)
 
   const text = [
     '-- scripts/lib/fit-fixture.mjs が作った、check:fit 専用の重い中身',
@@ -583,8 +485,6 @@ export function fixture({ solo = false } = {}) {
     'DELETE FROM item_tags;',
     'DELETE FROM items;',
     'DELETE FROM members;',
-    'DELETE FROM blocks;',
-    insert('blocks', blocks),
     insert('members', members),
     insert('items', items),
     insert('item_tags', tags),
@@ -611,54 +511,10 @@ export function fixture({ solo = false } = {}) {
     // 1人のサイトでは /team はプロフィールへの 301 で、sitemap に載らない
     ...(solo ? [] : ['/team']),
     '/contact',
-    ...blocks
-      .filter((block) => blockType(block.type)?.kind === 'free')
-      .map((b) => `/block-${b.id}`),
     // 個人ページは1ページ（About・Skills・Career は小節）
     ...shown.map((member) => `/members/${member.slug}`),
     // 作品のページ（本文は小節 #story）
     ...items.map(itemPath),
   ]
   return { sql: text, expect }
-}
-
-/*
-  check:fit の4本目の中身の足し分。**本人のサイトと同じ形の見本（seed.sql）に、打ち込むブロックを
-  既定の見出しのまま3本**（いま・数字・リンク集。見出しは src/blocks.ts の title）。
-
-  seed は目次が3行（Projects / Profile / Contact）で、どの寸法でも帯に収まる。
-  重い fixture は目次が 12 行で、帯はいつも溢れる。そのあいだの、本人が
-  ブロックを数本足しただけの姿を測る相手が無かった——390 の指ではこの3本で帯が
-  126px 溢れ、並びの後ろの節（Links・Contact）に着くと、目次の印が帯の外に
-  押し出されていた。中身の字数は上限ではなく、ふつうに書く長さ。
-
-  seed の決まった4本（sort_order 10〜40）の、Team と Contact のあいだに差し込む。
-  id を決めておくのは、生えるはずの URL（expect）を名指しするため。
-*/
-export function seedBlocks() {
-  const rows = [
-    {
-      key: 'now',
-      body: '個人サイトの作り直し | Cloudflare Workers で\nAI エージェントの設定の整理 | 3つの道具',
-    },
-    { key: 'numbers', body: '20 | 人日 | 見込み 40人日から半減\n14 | 画面 | 製造・単体テスト' },
-    {
-      key: 'links',
-      body: 'GitHub | https://github.com/example | コード\nZenn | https://zenn.dev/ | 記事',
-    },
-  ].map((row, index) => ({
-    id: 91 + index,
-    type: row.key,
-    title: blockType(row.key).title,
-    body: row.body,
-    published: 1,
-    sort_order: 31 + index,
-  }))
-  return {
-    sql: [
-      '-- scripts/lib/fit-fixture.mjs の seedBlocks: seed.sql に既定の見出しのブロックを3本',
-      insert('blocks', rows),
-    ].join('\n'),
-    expect: rows.map((row) => `/block-${row.id}`),
-  }
 }

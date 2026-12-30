@@ -1,5 +1,5 @@
+import { BLOCK_KEYS, type BlockKey } from '../../blocks'
 import { countPublishedByKind, type Db, listPublishedItems } from '../../db/queries'
-import type * as schema from '../../db/schema'
 import { type ItemFilter, type KindCounts, type PublicMember, totalOf } from '../../domain'
 import type { Page } from '../../lib/sequence'
 import { isAvailabilityState, type SiteSettings } from '../../site'
@@ -10,16 +10,16 @@ import {
   filterApplies,
   type ItemListData,
   kindsOf,
-  profileOf,
   scopeOf,
   showMemberOf,
+  soloMember,
   type TopData,
 } from './data'
 import { memberHref } from './member-page'
 import { nameWithLatin, pageTitle, siteTitle } from './meta'
 
 /*
-  サイトのページの並び——管理の「構成」で置いた順に、ブロックを1つずつページに
+  サイトのページの並び——ブロック（src/blocks.ts の BLOCK_KEYS）を1つずつページに
   したもの。トップ（top.tsx）・作品のページ（item.tsx）・個人ページ（member.tsx）・
   sitemap（crawl.ts）が同じこの並びを読む。作品のページや個人ページに出る目次は、
   トップの目次そのものでなければならない——別に組むと、節が1つ増えた日に片方
@@ -32,16 +32,15 @@ import { nameWithLatin, pageTitle, siteTitle } from './meta'
 */
 export type BlockPage = {
   kind: 'block'
-  block: schema.Block
-  slug: string
+  // ブロックの種類。URL の1語（/projects）でもある
+  key: BlockKey
   nav: string | null
-  toc: boolean
   // <title> のページの部分（Rendered の title）
   title: string | null
 }
 
 /*
-  1人のサイトのプロフィール（data.ts の profileOf）。Team のブロックの位置に、
+  1人のサイトのプロフィール（data.ts の soloMember）。Team のブロックの位置に、
   その人のページがそのまま並ぶ。URL は /members/<slug> のままで、描くのも
   個人ページの経路（member.tsx）。サイトの並びに入っているのは、目次に
   「Profile」の1行を持たせるため。
@@ -56,30 +55,22 @@ export type ProfilePage = {
 
 export type SitePage = BlockPage | ProfilePage
 
-function pageList(blocks: schema.Block[], data: TopData): SitePage[] {
+function pageList(data: TopData): SitePage[] {
   const pages: SitePage[] = []
-  for (const block of blocks) {
+  for (const key of BLOCK_KEYS) {
     // 1人のサイトの Team は、その人のページに置き換わる
-    const person = block.type === 'team' ? data.profile : undefined
-    if (person) {
-      pages.push({ kind: 'profile', member: person })
+    if (key === 'team' && data.profile) {
+      pages.push({ kind: 'profile', member: data.profile })
       continue
     }
     /*
       描いて、そのブロックが出るかと名前を聞く。中身が無ければ null が返り、
-      ページは生まれない——未配置・非公開・0件のブロックに URL が無いのは、
-      renderBlock の「節ごと出さない」がそのまま伸びた結果。描いた節は捨てる
+      ページは生まれない——0件のブロックに URL が無いのは、renderBlock の
+      「節ごと出さない」がそのまま伸びた結果。描いた節は捨てる
     */
-    const rendered = renderBlock(block, data, false)
+    const rendered = renderBlock(key, data, false)
     if (!rendered) continue
-    pages.push({
-      kind: 'block',
-      block,
-      slug: rendered.slug,
-      nav: rendered.nav,
-      toc: rendered.toc,
-      title: rendered.title,
-    })
+    pages.push({ kind: 'block', key, nav: rendered.nav, title: rendered.title })
   }
   return pages
 }
@@ -91,8 +82,8 @@ function pageList(blocks: schema.Block[], data: TopData): SitePage[] {
   残る。一覧の無いページには付けて回らない」）。落とすのは、そのページでは何の
   意味も持たない項目だけ。
 */
-const pageQuery = (slug: string, filter: ItemFilter): string =>
-  filterApplies(slug) ? filterQuery(filter) : ''
+const pageQuery = (key: string, filter: ItemFilter): string =>
+  filterApplies(key) ? filterQuery(filter) : ''
 
 /*
   いま出すページの行を引く。一覧（Projects）だけが絞り込みを効かせて行を引き、
@@ -104,7 +95,7 @@ export async function pageRows(
   filter: ItemFilter,
   memberId: number | null,
 ): Promise<Pick<ItemListData, 'rows'>> {
-  if (!filterApplies(page.block.type)) return { rows: [] }
+  if (!filterApplies(page.key)) return { rows: [] }
   const scope = scopeOf(filter, memberId)
   return { rows: await listPublishedItems(db, scope.kind || scope.memberId ? scope : {}) }
 }
@@ -117,7 +108,6 @@ export async function pageRows(
 */
 export async function sitePages(
   db: Db,
-  blocks: schema.Block[],
   members: PublicMember[],
   filter: ItemFilter,
   // 区分ごとの件数。呼ぶ側が絞り込みを読むのに先に引いていれば渡す（二度引かない）
@@ -135,34 +125,31 @@ export async function sitePages(
     members,
     kinds: kindsOf(counts),
     filter,
-    showMember: showMemberOf(blocks, members),
+    showMember: showMemberOf(members),
     projects: { total: totalOf(counts), rows: [] },
     counts,
-    band: bandOf(blocks, counts),
-    profile: profileOf(blocks, members),
+    band: bandOf(counts),
+    profile: soloMember(members),
   }
 
-  return { pages: pageList(blocks, counted), counted }
+  return { pages: pageList(counted), counted }
 }
 
 /*
   サイトのページの並びを、目次の1行ずつ（Page）に写す。
 
-  canonical: 先頭のページは / と /<slug> の2つの URL で開けるので、正は / の
-  ほうにそろえる。2つ目からは、そのページの URL が正。絞り込みは付けない——
-  同じ中身の取り出し方なので、絞り込みの組み合わせのぶんだけ URL が数えられると、
-  どれが本体か分からなくなる。
-
-  href も先頭だけは / に寄せる（目次が /hero を指して、入口と同じ中身の URL を
-  リンクから辿れる場所に増やさない）。/hero を直接開いた人のためのルートは
-  残してある（top.tsx の renderScreen で読み替える）。
+  入口（並びの先頭の Hero）は / と /hero の2つの URL で開けるので、href も canonical も
+  / にそろえる（入口と同じ中身の URL を、リンクから辿れる場所に増やさない）。/hero を
+  直接開いた人のためのルートは残してある（top.tsx の renderScreen で読み替える）。
+  ほかのページは、そのページの URL が正。canonical に絞り込みは付けない——同じ中身の
+  取り出し方なので、絞り込みの組み合わせのぶんだけ URL が数えられると、どれが本体か
+  分からなくなる。
 
   1人のサイトのプロフィール（ProfilePage）は key を 'profile'、名前を「Profile」に
-  する。先頭に来ても / には寄せない——そのページを描くのは個人ページの経路で、
-  / は renderScreen がそこへ送る。
+  する。描くのは個人ページの経路（member.tsx）。
 */
 export const sitePageLinks = (pages: SitePage[], filter: ItemFilter, solo?: PublicMember): Page[] =>
-  pages.map((page, position) => {
+  pages.map((page) => {
     if (page.kind === 'profile') {
       const href = memberHref(page.member.slug)
       return {
@@ -173,13 +160,12 @@ export const sitePageLinks = (pages: SitePage[], filter: ItemFilter, solo?: Publ
         title: pageTitle(nameWithLatin(page.member)),
       }
     }
-    const query = pageQuery(page.slug, filter)
+    const at = page.key === 'hero' ? '/' : `/${page.key}`
     return {
-      key: page.slug,
-      // 全体ページの見出し一覧（toc）とは別に、すべての独立ページへ案内する
-      nav: position === 0 && page.block.type === 'hero' ? null : page.nav,
-      href: position === 0 ? `/${query}` : `/${page.slug}${query}`,
-      canonical: position === 0 ? '/' : `/${page.slug}`,
+      key: page.key,
+      nav: page.nav,
+      href: `${at}${pageQuery(page.key, filter)}`,
+      canonical: at,
       title: page.title === null ? siteTitle(solo) : pageTitle(page.title),
     }
   })

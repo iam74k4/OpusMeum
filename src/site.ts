@@ -13,6 +13,10 @@ export const LEGACY_HOSTS: readonly string[] = ['opushall.dev', 'astlog.dev']
 export const SITE = {
   name: 'OpusMeum',
   origin: 'https://opusmeum.dev',
+  /*
+    2人以上のサイトで、打ち替える言葉が空のときの入口の大見出し（リード文も空なら説明文にも）。
+    設定にはしない——1人のサイトではどこにも出ないのに、必須の欄として残っていた
+  */
   tagline: 'つくったものを、ひとつずつ記録する。',
   // 入口の大見出し（職種）の下のリード文。空なら出さない（説明文は名前と肩書きだけで組む）
   heroLead: '',
@@ -134,7 +138,6 @@ export const AVAILABILITY_KEYS = [
   ほかの手に添える行き先で、それだけではページを作らない
 */
 export const SITE_SETTING_KEYS = [
-  'tagline',
   'heroLead',
   'heroRoles',
   'contactLead',
@@ -153,7 +156,6 @@ export type SiteSettings = Record<SiteSettingKey, string>
 
 // 大きな見出しと表紙の文は、管理画面から変えても既存のレイアウトに収まる長さにする。
 export const SITE_SETTING_LIMITS = {
-  tagline: 80,
   heroLead: 160,
   // 4つ × 24 字と改行（フォームからは \r\n で届く）。1つの言葉の長さは HERO_ROLES が見る
   heroRoles: 110,
@@ -240,11 +242,8 @@ export function siteSettingsErrors(site: SiteSettings): Record<string, string> |
       errors[key] = `${SITE_SETTING_LIMITS[key]} 字までにしてください`
     }
   }
-  for (const key of ['tagline', 'contactLead'] as const) {
-    if (!site[key]) errors[key] = '文を入れてください'
-  }
+  if (!site.contactLead) errors.contactLead = '文を入れてください'
   for (const key of [
-    'tagline',
     'heroLead',
     'contactLead',
     'availabilityReply',

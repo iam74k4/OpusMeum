@@ -122,9 +122,11 @@ export function memberPage(
         ) : null}
         {/*
           この人だけの連絡先。個人ページの Contact は持たずサイトの Contact に
-          合流させたので、サイトと違う行き先を持つ人のぶんはここに置く
+          合流させたので、サイトと違う行き先を持つ人のぶんはここに置く。1人のサイトでは
+          置かない——行き先はサイト設定の1組で決まり、置くと、サイト設定のアドレスだけを
+          変えた日に、この人の行に残った前のアドレスが出る
         */}
-        <OwnSocials member={member} site={site} />
+        {titled ? null : <OwnSocials member={member} site={site} />}
         {/* 帯は id も名前も持たない。目次からは指さないので、指すための名前が要らない */}
         {band}
       </Hero>
@@ -153,7 +155,7 @@ export function memberPage(
       {career.length ? (
         <Screen id="career" label="Career">
           <SectionHead title="Career" chapter />
-          {/* 小節の見出しが h2 なので、塊の小見出しは h3。行はトップの「できごと」と同じ部品 */}
+          {/* 小節の見出しが h2 なので、塊の小見出しは h3 */}
           <CareerGroups groups={career} level={3} />
         </Screen>
       ) : null}

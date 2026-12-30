@@ -3,18 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { loadSiteSettings } from '../src/db/queries'
 import * as schema from '../src/db/schema'
 import { SITE_VERSION_KEY } from '../src/lib/page-cache'
-import {
-  db,
-  form,
-  get,
-  okText,
-  resetDb,
-  seedItem,
-  seedMember,
-  signIn,
-  TEST_SITE,
-  touch,
-} from './helpers'
+import { db, form, get, okText, resetDb, seedItem, seedMember, signIn, TEST_SITE } from './helpers'
 import { file, png, svg } from './images'
 
 beforeEach(resetDb)
@@ -66,15 +55,10 @@ describe('管理プレビューの認証と非公開', () => {
   it('Cookieやqueryだけでは非公開を読めず、ログインへ送る', async () => {
     const member = await seedMember({ published: 0, name: '非公開の人' })
     const item = await seedItem({ published: 0, slug: 'private-item', title: '非公開の作品' })
-    const [block] = await db()
-      .insert(schema.blocks)
-      .values({ type: 'note', body: '秘密のメモ', published: 0 })
-      .returning()
     const paths = [
       '/admin/preview?screen=hero',
       `/admin/preview/members/${member.id}`,
       `/admin/preview/items/${item.id}`,
-      `/admin/preview/blocks/${block?.id}?published=1`,
     ]
     for (const path of paths) {
       const response = await get(path)
@@ -100,20 +84,17 @@ describe('管理プレビューの認証と非公開', () => {
     expect(response.status).toBe(403)
   })
 
-  it.each(['members', 'items', 'blocks'])(
-    '%sの不正なIDは別の行へ丸めず404にする',
-    async (resource) => {
-      const fetch = await signIn()
-      for (const id of ['0', '01', '1x', '-1', '9007199254740992']) {
-        const response = await fetch(`/admin/preview/${resource}/${id}`)
-        expect(response.status).toBe(404)
-      }
-    },
-  )
+  it.each(['members', 'items'])('%sの不正なIDは別の行へ丸めず404にする', async (resource) => {
+    const fetch = await signIn()
+    for (const id of ['0', '01', '1x', '-1', '9007199254740992']) {
+      const response = await fetch(`/admin/preview/${resource}/${id}`)
+      expect(response.status).toBe(404)
+    }
+  })
 })
 
 describe('保存済みの公開画面と非公開', () => {
-  it('全体の本文は公開/allと一致し、非公開は混ざらずDB初期化もしない', async () => {
+  it('全体の本文は公開/allと一致し、非公開は混ざらず内容の版も変えない', async () => {
     await seedMember({ bio: '公開プロフィール' })
     await seedItem({ slug: 'public-item', summary: '公開の作品' })
     await seedItem({ slug: 'private-item', title: '秘密の作品', published: 0 })
@@ -126,7 +107,6 @@ describe('保存済みの公開画面と非公開', () => {
     expect(mainOf(html)).toBeTruthy()
     expect(html).not.toContain('秘密の作品')
     expect(html).not.toContain('秘密の人')
-    expect(await db().select().from(schema.blocks)).toEqual([])
     expect(await env.MEDIA.get(SITE_VERSION_KEY)).toBe(version)
   })
 
@@ -176,34 +156,6 @@ describe('保存済みの公開画面と非公開', () => {
     expect(html).toContain('href="/admin/preview?screen=team"')
     expect((await fetch('/admin/preview?screen=team')).status).toBe(200)
     expect(await okText(`/members/${member.slug}`)).toContain('このメンバーのつくったもの')
-  })
-
-  it('非公開のブロックは単体だけで表示し、全体には混ぜない', async () => {
-    const [block] = await db()
-      .insert(schema.blocks)
-      .values({ type: 'note', title: '非公開メモ', body: 'メモの本文', published: 0 })
-      .returning()
-    await touch()
-    const fetch = await signIn()
-    const version = await env.MEDIA.get(SITE_VERSION_KEY)
-    const html = await previewText(await fetch(`/admin/preview/blocks/${block?.id}`))
-    expect(html).toContain('非公開メモ')
-    expect(html).toContain('メモの本文')
-    const whole = await previewText(await fetch('/admin/preview'))
-    expect(whole).not.toContain('メモの本文')
-    expect((await get(`/block-${block?.id}`)).status).toBe(404)
-    expect((await db().select().from(schema.blocks))[0]?.published).toBe(0)
-    expect(await env.MEDIA.get(SITE_VERSION_KEY)).toBe(version)
-  })
-
-  it('空のブロックにも公開されない理由を出す', async () => {
-    const [block] = await db()
-      .insert(schema.blocks)
-      .values({ type: 'links', published: 0 })
-      .returning()
-    const fetch = await signIn()
-    const html = await previewText(await fetch(`/admin/preview/blocks/${block?.id}`))
-    expect(html).toContain('公開対象の内容がありません')
   })
 })
 
@@ -349,32 +301,22 @@ describe('保存前のサイト設定・見た目', () => {
     },
   )
 
-  it.each(['empty', 'disabled'])(
-    '%sのProfile / Teamには表示対象がない理由を示し、DB・KVを変えない',
-    async (state) => {
-      if (state === 'empty') {
-        await seedMember({ published: 0, name: '未公開の人' })
-      } else {
-        await seedMember({ name: '公開の人' })
-        await db().insert(schema.blocks).values({ type: 'team', published: 0 })
-      }
-      const fetch = await signIn()
-      const before = await previewStorageState()
-      for (const target of ['site']) {
-        const html = await previewText(
-          await fetch(`/admin/preview/${target}`, {
-            method: 'POST',
-            body: form(previewValues(target)),
-          }),
-        )
-        expect(mainOf(html)).toContain('公開対象の内容がありません')
-        expect(mainOf(html)).not.toContain('公開の人')
-        expect(mainOf(html)).not.toContain('未公開の人')
-        expect(html).not.toContain('celestial--art')
-      }
-      expect(await previewStorageState()).toEqual(before)
-    },
-  )
+  it('公開中の人がいない Profile / Team には表示対象がない理由を示し、DB・KVを変えない', async () => {
+    await seedMember({ published: 0, name: '未公開の人' })
+    const fetch = await signIn()
+    const before = await previewStorageState()
+    for (const target of ['site']) {
+      const html = await previewText(
+        await fetch(`/admin/preview/${target}`, {
+          method: 'POST',
+          body: form(previewValues(target)),
+        }),
+      )
+      expect(mainOf(html)).toContain('公開対象の内容がありません')
+      expect(mainOf(html)).not.toContain('未公開の人')
+    }
+    expect(await previewStorageState()).toEqual(before)
+  })
 
   it('不正な宛先・表示対象・壊れた本文を400で返し、保存しない', async () => {
     const fetch = await signIn()
@@ -416,7 +358,7 @@ describe('保存前プレビューから編集を続ける案内', () => {
     const unsaved = await previewText(
       await fetch('/admin/preview/site', {
         method: 'POST',
-        body: form({ ...TEST_SITE, tagline: '保存前だけの紹介' }),
+        body: form({ ...TEST_SITE, heroLead: '保存前だけの紹介' }),
       }),
     )
     expect(unsaved).toContain('編集を続けるにはプレビューを閉じてください')
@@ -442,8 +384,8 @@ describe('保存前プレビューから編集を続ける案内', () => {
     const cases = [
       {
         path: '/admin/preview/site',
-        body: form({ ...TEST_SITE, tagline: '' }),
-        messages: ['サイトの一言: 文を入れてください'],
+        body: form({ ...TEST_SITE, contactLead: '' }),
+        messages: ['Contact の案内文: 文を入れてください'],
       },
       {
         path: '/admin/preview/site',

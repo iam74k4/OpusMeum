@@ -127,7 +127,7 @@ export const pairsText = (pairs: Pair[]) =>
 /*
   1行1件・「|」区切りのテキストを、列の配列に開く。
 
-  経歴も、ブロック（数字・リンク集・できごと …）の body も、どれもこの形。
+  経歴と図の欄がこの形。
   列の意味は使う側で決めるので、ここでは名前を付けない。読み方を1か所に
   まとめておかないと、書式を変えるたびに両方を直すことになる
 */
@@ -144,10 +144,9 @@ export function parseLines(text: string): string[][] {
 
   **掛ける場所は2か所——保存するときと、描くとき。** 保存で弾くのは「公開ページで
   落とすものは、管理画面でも保存させない」ため（作品のリンクは src/routes/admin/items.tsx の
-  readLinks、リンク集は blockErrors）。描くときにもう一度見るのは、この検査より
-  前に保存された行や、手で DB に入れた行を守るため（components.tsx の LinkRow・
-  LinkList）。呼ぶ側が掛けたはずだ、という前提に部品を寄りかからせない——
-  作品のページが検査の無い行を LinkList に渡していたことが実際にあった。
+  readLinks）。描くときにもう一度見るのは、この検査より前に保存された行や、手で DB に
+  入れた行を守るため（components.tsx の LinkRow）。呼ぶ側が掛けたはずだ、という前提に部品を
+  寄りかからせない——作品のページが検査の無い行を部品に渡していたことが実際にあった。
 
   / で始まるものは同じサイトの経路として通すが、// と /\ は除く。
   //example.com はブラウザではプロトコル相対の外部 URL で、
@@ -314,8 +313,7 @@ export function yearFrom(year: string): number | null {
 /*
   続いている期間の書き方を、書く前に言う一文。期間は「2024.03 — 現在」で、先を空けない
   （CLAUDE.md「文言」。「2024.03 —」は書きかけに見える）。言うのは管理画面の経歴の欄
-  （src/routes/admin/members.tsx）と、できごとのブロックの案内（src/blocks.ts の hint）と
-  行ごとの入力欄（src/block-editor.ts の BLOCK_ROW_NOTES）
+  （src/routes/admin/members.tsx）
 */
 export const ONGOING_HINT = '続いているものは「2024.03 — 現在」と書く（先を空けない）'
 

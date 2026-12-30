@@ -99,35 +99,16 @@ describe('古い編集を上書きしない', () => {
     })
   })
 
-  it('ブロックの本文と公開状態も古い版から上書きしない', async () => {
-    const [block] = await db()
-      .insert(schema.blocks)
-      .values({ type: 'note', title: '元の題', body: '元の本文', published: 0 })
-      .returning()
-    if (!block) throw new Error('fixture')
-    const signed = await signIn({ rawForms: true })
-    const save = (body: string) =>
-      signed(`/admin/blocks/${block.id}`, {
-        method: 'POST',
-        body: form({ type: 'note', title: '題', body, _version: block.updatedAt }),
-      })
-    expect((await save('新しい本文')).status).toBe(303)
-    const conflict = await save('残す入力')
-    expect(conflict.status).toBe(409)
-    expect(await conflict.text()).toContain('残す入力')
-    expect((await db().select().from(schema.blocks))[0]?.body).toBe('新しい本文')
-  })
-
   it('サイト設定は全体を1つの版として保存する', async () => {
     const signed = await signIn({ rawForms: true })
     const version = await settingsVersion(db(), 'site.')
     const save = (values: Record<string, string>) =>
       signed('/admin/site', { method: 'POST', body: form({ ...values, _version: version }) })
-    expect((await save({ ...TEST_SITE, tagline: '最新の紹介' })).status).toBe(303)
-    const response = await save({ ...TEST_SITE, tagline: '未保存の紹介' })
+    expect((await save({ ...TEST_SITE, heroLead: '最新の紹介' })).status).toBe(303)
+    const response = await save({ ...TEST_SITE, heroLead: '未保存の紹介' })
     expect(response.status).toBe(409)
     expect(await response.text()).toContain('入力内容は残しています')
-    expect((await loadSiteSettings(db())).tagline).toBe('最新の紹介')
+    expect((await loadSiteSettings(db())).heroLead).toBe('最新の紹介')
   })
 })
 

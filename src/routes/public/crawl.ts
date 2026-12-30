@@ -1,12 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1'
 import type { Context } from 'hono'
 import { itemDocument } from '../../blocks'
-import {
-  listPublishedItemKeys,
-  listPublishedMembers,
-  loadSiteSettings,
-  publishedBlocks,
-} from '../../db/queries'
+import { listPublishedItemKeys, listPublishedMembers, loadSiteSettings } from '../../db/queries'
 import * as schema from '../../db/schema'
 import { ITEM_DOCUMENTS } from '../../domain'
 import type { AppEnv } from '../../env'
@@ -20,8 +15,8 @@ import { sitePageLinks, sitePages } from './site'
 /*
   クローラ向けの2本（robots.txt と sitemap.xml）と、security.txt。
 
-  手で URL を並べた表は置かない——構成を並べ替えたり、作品を1件足したり
-  した日に、実物と表が静かにずれる。公開ページのページの並びをそのまま数え上げる
+  手で URL を並べた表は置かない——作品や人を1件足した
+  日に、実物と表が静かにずれる。公開ページのページの並びをそのまま数え上げる
   （site.ts の sitePages。公開ページが節を出すかどうかを決めているのと同じ式）。
   check:fit も測る URL をここから引く。
 
@@ -91,38 +86,27 @@ export async function sitemapXml(c: Context<AppEnv>) {
   const db = drizzle(c.env.DB, { schema })
   // 作品は URL を組むぶん（区分・slug）だけ。一覧の行の子（タグ・リンク・担当・
   // プラットフォーム）は要らないので、全件ぶんを引かない
-  const [members, blocks, items, site] = await Promise.all([
+  const [members, items, site] = await Promise.all([
     listPublishedMembers(db),
-    publishedBlocks(db),
     listPublishedItemKeys(db),
     loadSiteSettings(db),
   ])
 
   // 絞り込みを付けない素のサイト。?kind= 付きの URL は正ではないので載せない
-  const { pages } = await sitePages(db, blocks, members, NO_FILTER, undefined, site)
+  const { pages } = await sitePages(db, members, NO_FILTER, undefined, site)
 
   const paths = [
     /*
-      入口。置いたものが全部非公開でも 200 で「まだ何も置いていません」を出す
-      （オーナーが自分のサイトから締め出されないための分岐）ので、並びが
-      空でもここは在る。例外は並びの先頭がプロフィールのとき（1人のサイトで
-      Hero を外し Team を先頭に置いた構成）で、/ はそのページへ送るだけなので
-      載せない——送る元の URL を並べない（/apps や /team と同じ）。
-    */
-    ...(pages[0]?.kind === 'profile' ? [] : ['/']),
-    /*
-      トップのページ。並べるのは href ではなく canonical——先頭は / と /<slug> の
-      2つの URL で開けるので、正の1つだけを出す（重なりは下で落とす）。1人の
-      サイトではプロフィールのページ（/members/<slug>）もここに入り、/team は
-      入らない（301 で寄せる元）。
+      サイトのページ。並べるのは href ではなく canonical——入口は / と /hero の
+      2つの URL で開けるので、正の1つだけを出す。1人のサイトではプロフィールの
+      ページ（/members/<slug>）もここに入り、/team は入らない（301 で寄せる元）。
     */
     ...sitePageLinks(pages, NO_FILTER).map((link) => link.canonical),
     // 縦に積んだ全体版。正が自分自身なので、ここに並ぶ資格がある
     '/all',
     /*
       個人ページ。1人のサイトのプロフィールは上のサイトのページと同じ URL に
-      なる（重なりは下で落とす）。Team を置いていないサイトや2人以上のサイトでは、
-      ここにしか出てこない
+      なる（重なりは下で落とす）。2人以上のサイトでは、ここにしか出てこない
     */
     ...members.map((member) => memberHref(member.slug)),
     // 作品1件の恒久リンク。slug の無い行（列より前からある作品）は URL を持たない

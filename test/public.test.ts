@@ -12,9 +12,10 @@ import { saveSiteSettings } from '../src/db/queries'
 import * as schema from '../src/db/schema'
 import { ITEM_DOCUMENTS, ITEM_KINDS, ITEM_STATUSES } from '../src/domain'
 import { sniffImage } from '../src/lib/image'
+import { describe as describeText } from '../src/routes/public/meta'
 import { publicRoutes } from '../src/routes/public/routes'
 import { MAIL_TOPICS } from '../src/site'
-import { itemDocumentHref, itemHref, LinkList, LinkRow, splitPhrases } from '../src/ui/components'
+import { itemDocumentHref, itemHref, LinkRow, splitPhrases } from '../src/ui/components'
 import { cardSvg, ICON, iconSvg, WORDMARK, wordmarkSvg } from '../src/ui/logo'
 import { SITE_BEHAVIOR } from '../src/ui/site-behavior'
 import {
@@ -99,7 +100,7 @@ const cornerAlpha = async (base64: string) => {
 }
 
 describe('全体ページ', () => {
-  it('置いたブロックを1ページに出す。canonical は自分自身', async () => {
+  it('全部のブロックを1ページに出す。canonical は自分自身', async () => {
     await seedMember()
     await seedItem({ type: 'app' })
 
@@ -125,10 +126,10 @@ describe('全体ページ', () => {
 
     const html = await okText('/all')
     /*
-      固定の一覧を書くと、節を1つ外した日にここだけ古い名前を出し続ける。
+      固定の一覧を書くと、作品が0件の日にも Projects を名乗り続ける。
       公開中が1人なので、Team の位置はプロフィール（Profile）
     */
-    expect(html).toContain('content="Projects · Profile · Contact を1ページにまとめた全体版です。')
+    expect(html).toContain('content="Profile · Projects · Contact を1ページにまとめた全体版です。')
   })
 })
 
@@ -324,26 +325,14 @@ describe('名乗り', () => {
     expect(await okText('/')).not.toContain('alternateName')
   })
 
-  it('個人ページは、1人のあいだ worksFor を名乗らない', async () => {
+  it('個人ページは、1人のあいだ何も名乗らない（トップが同じ URL を Person と名乗る）', async () => {
     await seedMember()
-    /*
-      Team を置かない1人のサイト。個人ページは並びの外のページで、Person を
-      名乗る（Team を置くと並びの途中になり、名乗り自体を載せない）
-    */
-    await db()
-      .insert(schema.blocks)
-      .values([
-        { type: 'hero' as const, published: 1, sortOrder: 10 },
-        { type: 'contact' as const, published: 1, sortOrder: 20 },
-      ])
-    const solo = await okText('/members/okazaki')
-    expect(solo).toContain('"@type":"Person"')
-    // トップが同じ URL を Person として名乗っているので、
-    // ここで同じ URL の Organization を書くと1つの URL が2つの型を持つ
-    expect(solo).not.toContain('worksFor')
+    expect(await okText('/members/okazaki')).not.toContain('application/ld+json')
 
     await seedMember({ slug: 'hoshino', name: '星野' })
-    expect(await okText('/members/okazaki')).toContain('worksFor')
+    const page = await okText('/members/okazaki')
+    expect(page).toContain('"@type":"Person"')
+    expect(page).toContain('worksFor')
   })
 
   it('ロゴの形は1か所が正。素材のファイルがずれたら落とす', async () => {
@@ -629,7 +618,7 @@ describe('入口の画面', () => {
     expect(whole).toContain('<p class="eyebrow"><span lang="en">System Engineer</span></p>')
   })
 
-  it('公開中が2人以上なら、大見出しはサイトの一言。札は添えない', async () => {
+  it('公開中が2人以上なら、大見出しは既定の一文。札は添えない', async () => {
     await seedMember()
     await seedMember({ slug: 'tanaka', name: '田中 未来', sortOrder: 20 })
 
@@ -759,33 +748,13 @@ describe('入口の押し手', () => {
     expect(mainOf(await okText('/projects'))).toContain('class="filters"')
   })
 
-  it('一覧のページが無ければ一覧への1本を置かず、プロフィールが主の1本になる', async () => {
-    await seedMember()
-    await seedItem()
-    await db()
-      .insert(schema.blocks)
-      .values([
-        { type: 'hero' as const, published: 1, sortOrder: 10 },
-        { type: 'team' as const, published: 1, sortOrder: 20 },
-        { type: 'contact' as const, published: 1, sortOrder: 30 },
-      ])
+  it('作品が無ければ一覧への1本を置かず、プロフィールが主の1本になる。人もいなければ並びごと置かない', async () => {
+    expect(heroOf(await okText('/'))).not.toContain('hero__actions')
 
+    await seedMember()
     const hero = heroOf(await okText('/'))
     expect(hero).not.toContain('href="/projects"')
     expect(hero).toContain('<a class="cta" href="/members/okazaki" lang="en">Profile')
-  })
-
-  it('一覧もプロフィールも並びに無ければ、押し手の並びごと置かない', async () => {
-    await seedMember()
-    await seedItem()
-    await db()
-      .insert(schema.blocks)
-      .values([
-        { type: 'hero' as const, published: 1, sortOrder: 10 },
-        { type: 'contact' as const, published: 1, sortOrder: 20 },
-      ])
-
-    expect(heroOf(await okText('/'))).not.toContain('hero__actions')
   })
 })
 
@@ -800,27 +769,7 @@ describe('ページの移動', () => {
     await seedMember({ skillsText: 'C# | 3年以上', careerText: '2024.03 | 入社 | ある会社' })
     await seedItem({ slug: 'appmixer', body: '背景です。' })
     await seedItem({ slug: 'second', title: '二つ目' })
-    const [note] = await db()
-      .insert(schema.blocks)
-      .values([
-        { type: 'hero' as const, published: 1, sortOrder: 10 },
-        { type: 'projects' as const, published: 1, sortOrder: 20 },
-        { type: 'note' as const, title: 'メモ', body: '段落。', published: 1, sortOrder: 30 },
-        { type: 'team' as const, published: 1, sortOrder: 40 },
-        { type: 'contact' as const, published: 1, sortOrder: 50 },
-      ])
-      .returning()
-      .then((rows) => rows.filter((row) => row.type === 'note'))
-    if (!note) throw new Error('ブロックを置けなかった')
-
-    for (const path of [
-      '/',
-      '/projects',
-      `/block-${note.id}`,
-      '/members/okazaki',
-      '/apps/item/appmixer',
-      '/contact',
-    ]) {
+    for (const path of ['/', '/projects', '/members/okazaki', '/apps/item/appmixer', '/contact']) {
       const html = await okText(path)
       expect(html, path).not.toContain('class="pager')
       expect(html, path).not.toMatch(/rel="(prev|next)"/)
@@ -829,26 +778,6 @@ describe('ページの移動', () => {
       expect(tocOf(html), path).toContain('href="/members/okazaki"')
       expect(tocOf(html), path).toContain('href="/contact"')
     }
-  })
-
-  it('入口と一覧のあいだにページを置いても、入口の1本は一覧へ送る', async () => {
-    await seedMember()
-    await seedItem()
-    await db()
-      .insert(schema.blocks)
-      .values([
-        { type: 'hero' as const, published: 1, sortOrder: 10 },
-        {
-          type: 'statement' as const,
-          title: 'つくる速さは、設計で決まる。',
-          published: 1,
-          sortOrder: 20,
-        },
-        { type: 'projects' as const, published: 1, sortOrder: 30 },
-      ])
-
-    const html = await okText('/')
-    expect(html).toContain('class="cta" href="/projects"')
   })
 })
 
@@ -900,31 +829,6 @@ describe('ページごとの見出し', () => {
     // 1つの文書に節が並ぶページでは、h1 は Hero の1つだけ
     const whole = await okText('/all')
     expect(whole).toContain('<h2>Projects</h2>')
-    expect(h1s(whole)).toHaveLength(1)
-  })
-
-  it('一文だけのページでは、その一文が h1。/all では段落のまま', async () => {
-    const rows = await db()
-      .insert(schema.blocks)
-      .values([
-        { type: 'hero' as const, published: 1, sortOrder: 10 },
-        {
-          type: 'statement' as const,
-          title: 'つくる速さは、設計で決まる。',
-          published: 1,
-          sortOrder: 20,
-        },
-      ])
-      .returning()
-    const statement = rows[1]
-    if (!statement) throw new Error('ブロックを置けなかった')
-
-    // 見出しを持たないページをひとつも残さない。ここは大きな一文が見出しそのもの
-    const screen = await okText(`/block-${statement.id}`)
-    expect(screen).toContain('<h1 class="statement__text">つくる速さは、設計で決まる。</h1>')
-
-    const whole = await okText('/all')
-    expect(whole).toContain('<p class="statement__text">つくる速さは、設計で決まる。</p>')
     expect(h1s(whole)).toHaveLength(1)
   })
 
@@ -984,9 +888,9 @@ describe('ページごとの見出し', () => {
     expect(html).toContain('<h1 class="nameplate__name">岡崎 昂功</h1>')
     expect(mainOf(html)).not.toContain('つくる工程そのものを')
     expect(h1s(html)).toHaveLength(1)
-    // 入口の大見出しは職種（持ち主が一文を外した）。一文が残るのは全体ページの Profile だけ
+    // 入口の大見出しは職種（持ち主が一文を外した）。全体ページの Profile にも出さない
     expect(heroOf(await okText('/'))).not.toContain('つくる工程そのものを')
-    expect(await okText('/all')).toContain('class="profile__headline"')
+    expect(await okText('/all')).not.toContain('つくる工程そのものを')
   })
 
   it('2人以上のサイトの個人ページの h1 は大見出し。無ければ名札の名前', async () => {
@@ -1637,21 +1541,6 @@ describe('作品1件の恒久リンク', () => {
     expect(mainOf(await okText('/apps/item/san'))).toContain('三番目')
   })
 
-  it('一覧の節を外しても、貼られた作品のリンクは死なない', async () => {
-    await seedItem({ title: 'AppMixer', slug: 'appmixer' })
-    // Projects の節を置かない構成にする（トップから /projects が消える）
-    await db()
-      .insert(schema.blocks)
-      .values([
-        { type: 'hero' as const, published: 1, sortOrder: 10 },
-        { type: 'contact' as const, published: 1, sortOrder: 20 },
-      ])
-
-    expect((await get('/projects')).status).toBe(404)
-    // 出る条件は「作品が公開中」の1つだけ。トップの構成には依らない
-    expect((await get('/apps/item/appmixer')).status).toBe(200)
-  })
-
   it('非公開の作品は 404。URL を知っている人にだけ見える作品を作らない', async () => {
     await seedItem({ title: '非公開のアプリ', slug: 'draft-one', published: 0 })
     expect((await get('/apps/item/draft-one')).status).toBe(404)
@@ -1899,9 +1788,9 @@ describe('作品1件の恒久リンク', () => {
     expect(html).toContain(`"url":"${SITE.origin}/apps/item/appmixer"`)
   })
 
-  it('構造化データは、どの作品のページにも載る。名乗りと違って並びの先頭だけではない', async () => {
+  it('構造化データは、どの作品のページにも載る。名乗りと違って入口だけではない', async () => {
     /*
-      名乗り（Person / Organization）はサイトの並びの先頭にだけ載せる。その決まりを
+      名乗り（Person / Organization）は入口にだけ載せる。その決まりを
       作品のページにも当てると、どの作品のページも「この URL は何か」を言わなくなる
     */
     await seedItem({ title: 'AppMixer', slug: 'appmixer', sortOrder: 10 })
@@ -2058,30 +1947,6 @@ describe('作品1件のページの行き来', () => {
     expect(backOf(await okText('/apps/item/work-6'))).toBe('/projects#item-work-6')
     // 戻った先に、その id の行が載っている
     expect(mainOf(await okText('/projects'))).toContain('<article class="entry" id="item-work-6" ')
-  })
-
-  it('一覧の節を置いていなければ、戻る道は出さない（行き先が 404 になる）', async () => {
-    await seedItem({ title: 'AppMixer', slug: 'appmixer' })
-    await db()
-      .insert(schema.blocks)
-      .values([
-        { type: 'hero' as const, published: 1, sortOrder: 10 },
-        { type: 'contact' as const, published: 1, sortOrder: 20 },
-      ])
-
-    expect(backOf(await okText('/apps/item/appmixer'))).toBeNull()
-  })
-
-  it('一覧を先頭に置いた構成では、戻り先は /（並びの先頭の URL）の行', async () => {
-    await seedItem({ title: 'AppMixer', slug: 'appmixer' })
-    await db()
-      .insert(schema.blocks)
-      .values([
-        { type: 'projects' as const, published: 1, sortOrder: 10 },
-        { type: 'contact' as const, published: 1, sortOrder: 20 },
-      ])
-
-    expect(backOf(await okText('/apps/item/appmixer'))).toBe('/#item-appmixer')
   })
 
   it('サイトの中の行き先（担当）には ↗ を付けない。↗ は外へ出る・別タブの印だけ', async () => {
@@ -2778,6 +2643,17 @@ describe('個人ページは1ページ', () => {
     expect(other).toContain('href="mailto:tanaka@example.test"')
   })
 
+  /*
+    1人のサイトの行き先は、サイト設定の1組だけ。その人の行にも同じ値が残っているので、置いて
+    いたころは、サイト設定のアドレスだけを変えると、前のアドレスが名札の下と /all に出た
+  */
+  it('1人のサイトでは、その人の行に残った連絡先をどのページにも出さない', async () => {
+    await seedMember({ github: 'https://github.com/old-name', email: 'old@example.test' })
+    for (const path of ['/', '/members/okazaki', '/all', '/contact']) {
+      expect(await okText(path), path).not.toMatch(/old-name|old@example\.test/)
+    }
+  })
+
   it('その人の GitHub / メールは、読み上げの名前でその人のものだと名乗る', async () => {
     /*
       2人以上のサイトの個人ページには、足元にサイトの GitHub / メール、Hero に
@@ -2896,7 +2772,7 @@ describe('前の個人ページの URL', () => {
 /*
   1人のサイトのプロフィール。
 
-  公開中のメンバーが1人で Team を置いているとき、Team のページは作らない。
+  公開中のメンバーが1人のとき、Team のページは作らない。
   その位置にその人のページが入り、目次には「Profile」の1行で並ぶ。1枚の細い
   カードだけの Team のページは、「複数いる前提の器に1人しか入っていない」ことを
   ページ1枚ぶん使って告知していた。
@@ -2910,7 +2786,7 @@ describe('1人のサイトのプロフィール', () => {
 
     const labels = (html: string) =>
       [...tocOf(html).matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map((match) => match[1])
-    expect(labels(await okText('/'))).toEqual(['Projects', 'Profile', 'Contact'])
+    expect(labels(await okText('/'))).toEqual(['Profile', 'Projects', 'Contact'])
 
     const html = await okText('/members/okazaki')
     expect(tocOf(html)).toContain(
@@ -3010,11 +2886,9 @@ describe('1人のサイトのプロフィール', () => {
       '<h3>Career',
     ])
     expect(html.match(/<h1[^>]*>/g) ?? []).toHaveLength(1)
-    // 名札の名前は添え（見出しは節の h2）。大見出しは個人ページの h1 と同じ太さの1文
+    // 名札の名前は添え（見出しは節の h2）。その人の一文は、個人ページと同じく出さない
     expect(profile).toContain('<strong class="nameplate__name">岡崎 昂功</strong>')
-    expect(profile).toContain(
-      '<p class="profile__headline"><span class="phrase">つくる工程そのものを、</span><span class="phrase">速くする。</span></p>',
-    )
+    expect(profile).not.toContain('つくる工程そのものを')
     expect(profile).toContain('紹介の段落。')
     expect(profile).toContain('入社')
 
@@ -3024,14 +2898,6 @@ describe('1人のサイトのプロフィール', () => {
     expect(two).toContain('<div class="head"><h2>Team</h2>')
     expect(two).not.toContain('<section id="profile"')
     expect(two.match(/<h1[^>]*>/g) ?? []).toHaveLength(1)
-  })
-
-  it('/all の Profile の大見出しも、打った改行の行ごとに積む', async () => {
-    await seedMember({ headline: 'つくる工程そのものを、速くする。\nそれが仕事です。' })
-    const html = await okText('/all')
-    expect(html).toContain(
-      '<p class="profile__headline"><span class="phrase">つくる工程そのものを、速くする。</span><span class="phrase">それが仕事です。</span></p>',
-    )
   })
 
   it('sitemap にはプロフィールを1度だけ載せ、/team と前の続きの URL は載せない', async () => {
@@ -3054,47 +2920,6 @@ describe('1人のサイトのプロフィール', () => {
     expect(two).toContain(`${SITE.origin}/team`)
     expect(two).toContain(`${SITE.origin}/members/okazaki`)
     expect(two).toContain(`${SITE.origin}/members/hoshino`)
-  })
-
-  it('Team を置かない1人のサイトでは、個人ページは並びの外。目次に印は付かない', async () => {
-    const member = await seedMember(FULL)
-    await seedItem({ memberId: member.id })
-    await db()
-      .insert(schema.blocks)
-      .values([
-        { type: 'hero' as const, published: 1, sortOrder: 10 },
-        { type: 'projects' as const, published: 1, sortOrder: 20 },
-        { type: 'contact' as const, published: 1, sortOrder: 30 },
-      ])
-
-    const html = await okText('/members/okazaki')
-    // 目次はサイトのもの。Profile の行も印も無い
-    expect(tocOf(html)).not.toContain('Profile')
-    expect(html).not.toContain('aria-current="page"')
-    // 帯はこちらでは出る（入口の「Projects →」と行き先が同じでも、このページはサイトの並びの外）
-    expect(mainOf(html)).toContain('class="band"')
-    // カードの担当者名から入る（Team が無いので、個人ページへの道はそこだけ）
-    expect(mainOf(await okText('/projects'))).toContain('href="/members/okazaki"')
-  })
-
-  it('Hero を外して Team を先頭に置いたら、/ はプロフィールへ送る', async () => {
-    await seedMember()
-    await db()
-      .insert(schema.blocks)
-      .values([
-        { type: 'team' as const, published: 1, sortOrder: 10 },
-        { type: 'contact' as const, published: 1, sortOrder: 20 },
-      ])
-
-    // そのページは /members/<slug> にある。構成しだいで変わる行き先なので 302
-    const top = await get('/')
-    expect(top.status).toBe(302)
-    expect(top.headers.get('location')).toBe('/members/okazaki')
-
-    // 並びの先頭なので、ここで名乗る
-    expect(await okText('/members/okazaki')).toContain('application/ld+json')
-    // 送る元の / は sitemap に載せない
-    expect(await okText('/sitemap.xml')).not.toContain(`<loc>${SITE.origin}/</loc>`)
   })
 })
 
@@ -3320,17 +3145,6 @@ describe('URL の検査（描画）', () => {
     )
     expect(row).not.toContain('javascript:')
     expect(row).toContain('href="https://example.test"')
-
-    const list = String(
-      LinkList({
-        rows: [
-          ['XSS', 'javascript:alert(1)'],
-          ['OK', '/projects'],
-        ],
-      }),
-    )
-    expect(list).not.toContain('javascript:')
-    expect(list).toContain('href="/projects"')
   })
 })
 
@@ -3396,28 +3210,14 @@ describe('robots.txt と sitemap.xml', () => {
     expect(xml).toContain('/apps/item/shown')
   })
 
-  it('同じ URL は1度だけ並べる。全部非公開でも入口は載る', async () => {
-    await seedMember()
-    await seedItem({ type: 'app' })
-
-    const locs = [...(await okText('/sitemap.xml')).matchAll(/<loc>([^<]+)<\/loc>/g)]
-    expect(new Set(locs.map((match) => match[1])).size).toBe(locs.length)
-
-    // 置いたものが全部非公開でも、入口は 200 のまま（「まだ何も置いていません」）
-    await db().insert(schema.blocks).values({ type: 'hero', published: 0, sortOrder: 10 })
+  it('同じ URL は1度だけ並べる。何も登録が無くても入口は載る', async () => {
     expect((await get('/')).status).toBe(200)
     expect(await okText('/sitemap.xml')).toContain(`<loc>${SITE.origin}/</loc>`)
-  })
 
-  it('先頭のページは正の URL ひとつだけ。/<slug> は載せない', async () => {
+    await seedMember()
     await seedItem({ type: 'app' })
-    // Hero を置かなければ、先頭のページは Projects。/ と /projects の2つで開ける
-    await db().insert(schema.blocks).values({ type: 'projects', published: 1, sortOrder: 10 })
-
-    const xml = await okText('/sitemap.xml')
-    // 正は / のほう（sitePageLinks が先頭だけ / に寄せている）
-    expect(xml).toContain(`<loc>${SITE.origin}/</loc>`)
-    expect(xml).not.toContain(`<loc>${SITE.origin}/projects</loc>`)
+    const locs = [...(await okText('/sitemap.xml')).matchAll(/<loc>([^<]+)<\/loc>/g)]
+    expect(new Set(locs.map((match) => match[1])).size).toBe(locs.length)
   })
 })
 
@@ -3454,7 +3254,7 @@ describe('管理画面への入口', () => {
       // 1人のサイトに Team のページは無い。その位置のプロフィールは、その人の編集へ
       // Contact の文言と宛先はサイト設定から編集する
       ['/contact', '/admin/site'],
-      ['/all', '/admin/blocks'],
+      ['/all', '/admin'],
       ['/members/okazaki', `/admin/members/${member.id}/edit`],
       ['/apps/item/appmixer', `/admin/items/${item.id}/edit`],
     ]
@@ -3466,21 +3266,6 @@ describe('管理画面への入口', () => {
       // 共有のキャッシュに置かれると、次の訪問者に入口が出る
       expect(response.headers.get('cache-control'), path).toBe('private, no-store')
     }
-  })
-
-  it('打ち込むブロックのページは、そのブロックの編集へ送る', async () => {
-    await seedMember()
-    const [block] = await db()
-      .insert(schema.blocks)
-      .values({ type: 'statement', title: 'つくる速さは、設計で決まる。', published: 1 })
-      .returning()
-    if (!block) throw new Error('ブロックを置けなかった')
-    const signed = await signIn()
-
-    const html = await (await signed(`/block-${block.id}`)).text()
-    expect(html).toContain(
-      `<a class="top__admin" href="/admin/blocks/${block.id}/edit" aria-label="管理画面">`,
-    )
   })
 
   it('期限の切れたセッションでは出さない', async () => {
@@ -3502,6 +3287,13 @@ describe('管理画面への入口', () => {
 describe('共有カードとページごとの説明文', () => {
   const descriptionOf = (html: string) =>
     html.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? ''
+
+  it('説明文は長すぎたら切る。どこで切れるかはこちらで決める', () => {
+    const cut = describeText('あ'.repeat(400))
+    expect([...cut]).toHaveLength(110)
+    expect(cut.endsWith('…')).toBe(true)
+    expect(describeText('短い文。\n次の行。')).toBe('短い文。 次の行。')
+  })
 
   it('og:image はサイトに1枚。実在する素材を絶対 URL で指す', async () => {
     await seedItem()
@@ -3733,41 +3525,6 @@ describe('共有カードとページごとの説明文', () => {
     expect(descriptionOf(await okText('/projects'))).toBe(
       'つくったもの 1 件。業務。開発工程の効率化（20 人日 見込み 40人日から半減）',
     )
-  })
-
-  it('打ち込んだブロックは、そのページに出ている文字から作る', async () => {
-    const [block] = await db()
-      .insert(schema.blocks)
-      .values({
-        type: 'timeline',
-        title: '年表',
-        body: '2026 | 出した | 補足',
-        published: 1,
-        sortOrder: 10,
-      })
-      .returning()
-
-    const html = await okText(`/block-${block?.id}`)
-    expect(descriptionOf(html)).toBe('年表。2026 出した 補足')
-  })
-
-  it('説明文は長すぎたら切る。どこで切れるかはこちらで決める', async () => {
-    await seedMember({ headline: 'あ'.repeat(80) })
-    await db()
-      .insert(schema.blocks)
-      .values({
-        type: 'note',
-        title: 'メモ',
-        body: 'あ'.repeat(400),
-        published: 1,
-        sortOrder: 10,
-      })
-
-    // 個人ページの説明文（大見出し）は短いので、長い段落を持つメモのページで見る
-    const [note] = await db().select().from(schema.blocks)
-    const text = descriptionOf(await okText(`/block-${note?.id}`))
-    expect([...text]).toHaveLength(110)
-    expect(text.endsWith('…')).toBe(true)
   })
 })
 
@@ -4036,7 +3793,7 @@ describe('文書の外枠', () => {
     for (const path of [
       '/admin/members',
       '/admin/items',
-      '/admin/blocks',
+      '/admin/media',
       '/admin/site',
       '/admin/account',
     ]) {
@@ -4081,9 +3838,8 @@ describe('文書の外枠', () => {
 })
 
 /*
-  サイトを「置けるものを全部置いた」姿にする。sitemap の全 URL を回す検査
+  サイトを「出せるものを全部出した」姿にする。sitemap の全 URL を回す検査
   （h1・<title>）が、手で並べた URL ではなく実物の並びを見るため。
-  書くブロックは全種類、メモは見出しを空けたもの。
 */
 async function seedEverything() {
   await seedMember({
@@ -4102,58 +3858,6 @@ async function seedEverything() {
       support: i === 0 ? 'ご質問はメールでどうぞ。' : '',
     })
   }
-  await db()
-    .insert(schema.blocks)
-    .values([
-      { type: 'hero', published: 1, sortOrder: 10 },
-      { type: 'statement', title: 'つくる速さは、設計で決まる。', published: 1, sortOrder: 20 },
-      { type: 'projects', published: 1, sortOrder: 30 },
-      {
-        type: 'now',
-        title: 'Now',
-        body: 'ポートフォリオ | 作り直し中',
-        published: 1,
-        sortOrder: 40,
-      },
-      {
-        type: 'numbers',
-        title: '数字で見る',
-        body: '20 | 人日 | 半減',
-        published: 1,
-        sortOrder: 50,
-      },
-      {
-        type: 'links',
-        title: 'Links',
-        body: 'GitHub | https://github.com/iam74k4',
-        published: 1,
-        sortOrder: 60,
-      },
-      {
-        type: 'timeline',
-        title: 'Timeline',
-        body: '2024.03 | 入社 | 会社',
-        published: 1,
-        sortOrder: 70,
-      },
-      // 見出しを空けたメモ（段落だけのページ）
-      {
-        type: 'note',
-        title: '',
-        body: Array.from({ length: 4 }, (_, i) => `メモの段落 ${i} です。`).join('\n\n'),
-        published: 1,
-        sortOrder: 80,
-      },
-      {
-        type: 'note',
-        title: 'あとがき',
-        body: '見出しのあるメモです。',
-        published: 1,
-        sortOrder: 90,
-      },
-      { type: 'team', published: 1, sortOrder: 100 },
-      { type: 'contact', published: 1, sortOrder: 110 },
-    ])
 }
 
 const sitemapPaths = async () => {
@@ -4164,38 +3868,18 @@ const sitemapPaths = async () => {
 const titleOf = (html: string) => html.match(/<title>([^<]*)<\/title>/)?.[1] ?? ''
 
 /*
-  見出しの無いメモ（PUB-3）と、ページごとの題（PUB-2）。どちらも sitemap の全 URL で見る
-  ——固定のブロックと個人ページだけを並べていた検査は、管理画面が許す「見出しを
-  空けたメモ」のページに h1 が1つも無いことを見逃していた。
+  見出し（PUB-3）と題（PUB-2）。どちらも sitemap の全 URL で見る——手で並べた URL だけを見ていた
+  検査は、並べ忘れたページに h1 が1つも無いことを見逃していた。
 */
 describe('サイトの全ページ', () => {
-  it('ページごとの URL は、どれも h1 をちょうど1つ持つ（sitemap の全 URL、書くブロックの全種類）', async () => {
+  it('ページごとの URL は、どれも h1 をちょうど1つ持つ（sitemap の全 URL）', async () => {
     await seedEverything()
     const paths = (await sitemapPaths()).filter((path) => path !== '/all')
-    expect(paths.length).toBeGreaterThan(10)
+    expect(paths.length).toBeGreaterThanOrEqual(9)
     for (const path of paths) {
       const html = await okText(path)
       expect(html.match(/<h1[^>]*>/g) ?? [], path).toHaveLength(1)
     }
-  })
-
-  it('見出しを空けたメモは、種類の名前（メモ）を読み上げの h1・region と独立ページの目次に使う', async () => {
-    await seedEverything()
-    const note = await db().query.blocks.findFirst({
-      where: (t, { and, eq }) => and(eq(t.type, 'note'), eq(t.title, '')),
-    })
-    const html = await okText(`/block-${note?.id}`)
-    expect(mainOf(html)).toContain('<h1 class="sr-only">メモ</h1>')
-    expect(mainOf(html)).toContain('aria-label="メモ"')
-    expect(tocOf(html)).toContain(`href="/block-${note?.id}" aria-current="page">メモ</a>`)
-    expect(tocOf(await okText('/all'))).not.toContain(`href="#block-${note?.id}"`)
-    // 見出しのあるメモは今までどおり目に見える h1 で、目次にも並ぶ
-    const titled = await db().query.blocks.findFirst({
-      where: (t, { eq }) => eq(t.title, 'あとがき'),
-    })
-    const other = await okText(`/block-${titled?.id}`)
-    expect(other).toContain('<h1>あとがき</h1>')
-    expect(tocOf(other)).toContain('あとがき')
   })
 
   it('sitemap の URL はどれも違う <title> を持つ。数え方（2 / 4）はもう添えない', async () => {
@@ -4217,8 +3901,6 @@ describe('サイトの全ページ', () => {
     expect(titles.get('/apps/item/item-0/support')).toBe(`作品0 · Support — ${SITE.name}`)
     // 割っていたころの続き・前の本文の画面は、転送するだけなので sitemap に無い
     expect([...titles.keys()].filter((path) => /\/\d+$|\/story$|\/about$/.test(path))).toEqual([])
-    // 名前の無いページは、そのページの文の頭（入口と同じ題にしない）
-    expect([...titles.values()]).toContain(`つくる速さは、設計で決まる。 — ${SITE.name}`)
   })
 
   it('全体ページの題は入口と違う', async () => {
@@ -4404,50 +4086,6 @@ describe('転送をブラウザに覚えさせるか', () => {
       expect(response.status, round).toBe(301)
       expect(response.headers.get('x-opusmeum-cache'), round).toBe(round)
       expect(response.headers.get('cache-control'), round).toBeNull()
-    }
-  })
-})
-
-/*
-  固定のブロックが2行ある D1（PUB-1）。いまは DB の部分一意索引が2行目を拒むが、
-  索引より前に二重送信でできた重複は残りうる。読む側（publishedBlocks）でも1行に
-  絞り、同じ URL が並びに2度並ぶ（目次に同じ行き先が2行出る。当時は画面の底の
-  「次」が自分自身を指して先へ進めなかった）を起こさない。
-*/
-describe('固定のブロックの重複', () => {
-  it('2組ある構成でも、目次の行き先は1つずつで、全体ページの節も1つずつ', async () => {
-    const index = env.TEST_MIGRATIONS.flatMap((one) => one.queries).find((query) =>
-      query.includes('blocks_fixed_once'),
-    )
-    if (!index) throw new Error('blocks_fixed_once の移行が無い')
-    await env.DB.prepare('DROP INDEX blocks_fixed_once').run()
-    try {
-      await seedMember({ slug: 'hoshino', name: '星野' })
-      await seedMember()
-      await seedItem({ title: 'AppMixer', slug: 'appmixer' })
-      await db()
-        .insert(schema.blocks)
-        .values(
-          (['hero', 'projects', 'team', 'contact'] as const).flatMap((type, at) => [
-            { type, published: 1, sortOrder: (at + 1) * 10 },
-            { type, published: 1, sortOrder: (at + 1) * 10 + 100 },
-          ]),
-        )
-
-      for (const path of ['/', '/projects', '/team', '/contact']) {
-        const hrefs = [...tocOf(await okText(path)).matchAll(/href="([^"]+)"/g)].map(
-          (match) => match[1],
-        )
-        expect(hrefs, path).toEqual(['/projects', '/team', '/contact'])
-      }
-
-      const whole = await okText('/all')
-      for (const id of ['projects', 'team', 'contact']) {
-        expect(whole.match(new RegExp(`id="${id}"`, 'g')), id).toHaveLength(1)
-      }
-    } finally {
-      await db().delete(schema.blocks)
-      await env.DB.prepare(index).run()
     }
   })
 })

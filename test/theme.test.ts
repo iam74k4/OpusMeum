@@ -242,7 +242,6 @@ describe('スタイルシートの分け方', () => {
       [
         '@media (forced-colors: active)',
         '@media (hover: hover)',
-        '@media (max-width: 899px)',
         '@media (min-width: 600px)',
         '@media (min-width: 900px)',
         '@media (pointer: coarse)',
@@ -724,19 +723,6 @@ describe('ページの外枠', () => {
   外枠ではなく、部品の作法。どれも「壊れても HTML は変わらず、TypeScript も
   黙っている」種類の決まりなので、値ではなく規則の形を見張る。
 */
-/*
-  F5（TEST-2）で上限ちょうどの中身を測って見つかった溢れの直し。値の出どころと
-  付け先をここで見張り、効いているかは npm run check:fit が 27通りで測る。
-*/
-describe('上限ちょうどの中身で収めるための組み方', () => {
-  it('リンク集の矢印は行の右上に据え、補足が長くても1行ぶんを取らない', () => {
-    expect(bodyOf(sheet, '.linklist__go {')).toContain('position: absolute')
-    const row = bodyOf(sheet, '.linklist li a {')
-    expect(row).toContain('position: relative')
-    expect(row).toContain('padding-inline-end')
-  })
-})
-
 describe('部品の作法', () => {
   it('目次に番号は振らない。数えるものも置かない', async () => {
     await seedItem({ type: 'app', title: '壱' })
@@ -824,7 +810,7 @@ describe('部品の作法', () => {
       実物へ送り出す）なのに、本文と同じ --ink-mid だった。区別は opacity .6 の
       ↗（実効 3.97:1）と、地に対し 1.30:1 の罫線だけ。しかも色が変わるのは
       @media (hover: hover) の中だけで、タッチ端末では最後まで気づかれない。
-      同じ「外に出る」動作の .linklist__go / .band__go / .member__go に合わせる。
+      同じ「外に出る」動作の .band__go / .member__go に合わせる。
     */
     expect(bodyOf(sheet, '.links a {')).toContain('color: var(--accent)')
     expect(ruleWith(sheet, "content: '↗'").body).not.toContain('opacity')
@@ -1275,11 +1261,11 @@ describe('部品の作法', () => {
     */
     const reach = ruleWith(adminSheet, 'inset: min(0px, (100% - var(--tap)) / 2) 0')
     expect(reach.selector).toContain('.row__title::after')
-    expect(reach.selector).toContain('a.row__sub::after')
     expect(reach.body).toContain('position: absolute')
     // 広げる先（::after）の基準は名前そのもの
-    expect(bodyOf(adminSheet, '.row__title,\na.row__sub {')).toContain('position: relative')
-    expect(bodyOf(adminSheet, '.row__title {')).not.toContain('min-height')
+    const name = ruleWith(adminSheet, 'position: relative;\n  align-self: flex-start;')
+    expect(name.selector).toBe('.row__title')
+    expect(name.body).not.toContain('min-height')
   })
 
   it('管理画面への入口は目次のぼかしに触れず、電話の幅では鉛筆だけ', () => {
@@ -1746,7 +1732,6 @@ describe('文字の段', () => {
       '.hero h1',
       '.head :is(h1, h2, h3)',
       '.entry__main :is(h2, h3, p)',
-      '.statement__text',
       '.bio :is(p, li)',
       // 画像の説明。細い列で「画 / 面」と1字だけの行が出た
       '.gallery__description',

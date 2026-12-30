@@ -46,7 +46,7 @@
 一覧の行の題（`--fs-display-xs`）より2段以上大きい。行の説明は `--fs-base`、段落（`.bio p`）は
 `--fs-md` で、1行は約40字（`--measure: 40em`）。小節の見出し（`SectionHead` の `sub`。作品の
 Story の `h2`、`/all` の Profile の `h3`）は `--fs-lg` で線を引かない。個人ページの頭の大見出し
-（`h1`）は `--fs-display`（`/all` の Profile の大見出し `.profile__headline` も同じ段・同じ太さ）。
+（`h1`）は `--fs-display`。
 
 **折り返しは文節で。** 見出し・行の説明・段落・締めの1文に `word-break: auto-phrase` と
 `text-wrap: pretty`（app.css の `.phrase` のすぐ下の1本。知らないブラウザは捨てる）。
@@ -143,7 +143,7 @@ JSON-LD はデータ。プレビューは実行script無し。動かない手は
 **一覧の行は書いたぶんを全部出す。** 説明を行数で切らず、タグと行き先も畳まない（一覧は
 縦に読む）。長さは説明の上限（100 字の2文。`MAX_CHARS.itemSummary`）で受ける。
 
-**公開画像は KV の3区画**（`avatars/`・`items/`・`music/`。`music/` は外した音楽の札の残りで、新しくは置かない）。削除時は `archive/<元キー>` へ90日控えを置く。
+**公開画像は KV の2区画**（`avatars/`・`items/`）。削除時は `archive/<元キー>` へ90日控えを置く。
 控えと `site:version` は `/images/*` から読めない。キーは
 `<置き場>/<slug>-<乱数>.<拡張子>` で、付けるのは `src/routes/admin/images.ts` の `putImage`
 だけ。取り込みの検査は `pickImage` の1本。**画像があるのに代替テキストが空なら、公開として
@@ -164,8 +164,8 @@ H.264 の動画（MP4・MOV。MOV も MP4 として置く）（`src/lib/image.ts
 
 **URL の検査は保存と描画の2か所。** 保存で弾き、描く部品の中でもう一度見る（検査より前に
 入った行を落とす）。作品のリンクは `isSafeUrl`（`https?://`・`mailto:`・`/`。制御文字は不可）、
-ラベルか URL の片方だけの行も 400 で何行目かを示す（`readLinks`）。描くのは `LinkRow` /
-`LinkList`。メンバーの GitHub は `https://` だけ（`isHttpsUrl`。保存は `memberErrors`、描くのは
+ラベルか URL の片方だけの行も 400 で何行目かを示す（`readLinks`）。描くのは `LinkRow`。
+メンバーの GitHub は `https://` だけ（`isHttpsUrl`。保存は `memberErrors`、描くのは
 `Socials` と JSON-LD の `sameAs`）。受け取れない値なので、非公開でも見る。
 
 **作品のページの共有カードは、その作品の画像**（`src/routes/public/item.tsx` の
@@ -228,9 +228,9 @@ admin.css が `navigation: none` で打ち消し、動きを減らす設定で�
 本文（題・説明・実績値・技術・行き先）・矢印の3区画。列の数を数える規則は持たず、行の中の区画の幅（`--entry-*`）だけを決める（広い画面ほど本文が細る、を起こさない）。3区画に並べるかは行の枠の幅で決める（`@container entries`）。
 見出しの下に絞り込み（区分の件数つき）と、作品が `FIND_FROM` 件に届けばさがす欄（`Finder`。`?q=`。規則は `findWords` / `findHit` と補助の2か所。当たらない行は `hidden` で描く）。
 
-**トップは決まったブロックの並び。** 置く・外すのは管理画面の「ページ構成」から（足したページは
-Contact の手前。動かす手は無い）。
-見た目を変える口は作らない。
+**ページの並びは4つで決まり**（入口・Profile / Team・Projects・Contact。`src/blocks.ts` の `BLOCK_KEYS`）。
+足す・外す・並べ替える画面は持たない（前の「ページ構成」と打ち込む6種類は、使わないまま画面と
+検査だけが増えた）。中身の無いページは自動で消える（`blockShown`）。見た目を変える口も作らない。
 
 **同じ行き先を1つのページに2つ置かない。** Contact のページの足元に行き先を出さない、
 1人のサイトのプロフィールに帯を出さない（入口の「Projects →」と同じ行き先・同じ件数）、
@@ -239,10 +239,13 @@ Contact の手前。動かす手は無い）。
 **技術の補足は行に1度**（`src/lib/format.ts` の `skillRows`、描くのは `SkillGroups`）。補足と
 項目は `<dl>` の `dt` / `dd` で結ぶ。
 
-**管理画面の目次は3つ**（作品・プロフィール・サイト設定）。`/admin` は作品の一覧へ送り、ページ構成と
-「画像と容量」はサイト設定の足元から。概要・区分のタブ・一覧の ↑↓ と「編集」「削除」の印は
+**管理画面の目次は3つ**（作品・プロフィール・サイト設定）。`/admin` は作品の一覧へ送り、
+「画像と容量」・アカウントはサイト設定の足元から。概要・区分のタブ・一覧の ↑↓ と「編集」「削除」の印は
 持たない（順は編集画面の数、編集は名前、削除は編集画面の「設定」の足元。
 `test/admin-lists.test.ts`）。
+
+**1人のサイトでどこにも出ない欄は出さない**（見出し・個人の連絡先・並び順・担当。値は hidden で残し、
+2人目が居れば出す）。公開側も出さない——残った前のアドレスが出る。
 
 **編集画面は部品に分ける**（`FormParts`。切り替え・字数・さがす欄は `src/ui/form-behavior.ts`。
 JS なしでは部品が順に並ぶ）。保存の帯は1段で、キャンセルと削除を置かない。
@@ -258,8 +261,7 @@ JS なしでは部品が順に並ぶ）。保存の帯は1段で、キャンセ�
 ### 公開ページは縦に読む
 
 **節ごとに1ページ。ページは普通に縦にスクロールし、目次はページの上に貼り付ける。** 入口・
-Projects・Profile・Contact・打ち込むブロックがそれぞれ1ページ。先頭の Hero はロゴで戻り、ほかは
-見出しがなくても目次に載せる。`/all` の目次は見出しだけ。行き来は目次と本文のリンク（「Projects →」・一覧の行・
+Projects・Profile・Contact がそれぞれ1ページ。入口へはロゴで戻り、ほかは目次に載せる。行き来は目次と本文のリンク（「Projects →」・一覧の行・
 「← Projects」）だけで、**画面の底のページャ（← 前 / 次 →）は置かない**。
 - **前の URL は殺さない。** `/<ページ>/<n>` は `/<ページ>` へ素の 301（query は付けたまま）、
   `/members/<slug>/about`・`/skills`・`/career`（と `/<n>`）は `/members/<slug>#about` などへ、
@@ -293,15 +295,12 @@ Projects・Profile・Contact・打ち込むブロックがそれぞれ1ページ
 中の小節は `h2`（個人ページの About / Skills / Career、作品の Story）。`/all` だけが Hero の `h1` に
 節が `h2` でぶら下がる（1人のサイトの Profile の節は `h3` / `h4` まで。`SectionHead` の `sub` と
 `StoryParts` / `SkillGroups` の `level`）。出し分けは `renderBlock` の `whole`（全体ページの節として描くか）1つが
-決める。**目に見える見出しの無いページ**（締めの Contact・見出しを空けたメモ）は
-`.sr-only` の `h1`（`HiddenHeading`）を置き、メモは名前「メモ」を持つ（`test/public.test.ts` の
-「サイトの全ページ」が `h1` を数える）。`<title>`・`description`・canonical・構造化データも
+決める（`test/public.test.ts` の「サイトの全ページ」が `h1` を数える）。`<title>`・`description`・canonical・構造化データも
 ページごとに変える。題は `src/routes/public/meta.ts` の `pageTitle` 1本、名前と肩書きは
 `nameWithRole` 1本（肩書きが空なら名前だけ）。sitemap の全 URL の題が重ならないことをテストが
 見ている。
 
-サイトの名乗りの構造化データ（`Person` / `Organization`）はページの並びの**先頭にだけ**載せる
-（`src/routes/public/page.tsx` の `firstOnly`）。作品の `CreativeWork` と2人以上のサイトの個人
+サイトの名乗りの構造化データ（`Person` / `Organization`）は**入口にだけ**載せる。作品の `CreativeWork` と2人以上のサイトの個人
 ページの `Person` は「この URL が何か」なので、それぞれのページに載せる。
 
 **ページの並びに同じ URL を2度並べない。** 目次を組む `src/lib/sequence.ts` の
@@ -320,21 +319,19 @@ Instagram・X・Discord は空なら出さない（Discord は URL が無けれ�
 
 **個人ページは1ページで、サイトの並びの一部。** `/members/<slug>` に 名札 → 大見出し → About →
 Skills → Career を縦に並べる。**1人のサイトのその人のページは大見出しを置かず、名札の名前を
-大きな h1 にする**（`Nameplate` の `title`。一文が残るのは `/all` の Profile だけ）（`src/routes/public/member-page.tsx` の `memberPage`。小節は
+大きな h1 にする**（`Nameplate` の `title`。一文は `/all` にも出さず、管理画面の欄も出さない）（`src/routes/public/member-page.tsx` の `memberPage`。小節は
 `#about` などの id、書いていない Skills / Career は出さない）。上の帯も足元もサイトのままで、専用の
 ものに入れ替えない（別のサイトへ飛んだように見える）。組み方は
 `src/routes/public/member.tsx` の `renderMemberScreen`。
-- 1人のサイト（Team を置いているとき。`profileOf`）: Team の位置にこのページが入る。目次は
+- 1人のサイト: Team の位置にこのページが入る。目次は
   「Profile」の1行で、このページでその行に印（`src/routes/public/site.ts` の `PROFILE_KEY`）。
   経歴のあとに Contact の押し手。`/team` はこのページへ 301
 - 2人以上: Team から入るページ。目次の印は Team
-- Team を置いていないサイト: 並びの外（目次に印は無い。一覧の行の担当者名から入る）
 - 個人ページだけの Contact は持たない（`/members/<slug>/contact` はサイトの Contact へ 301）
 
-**このサイトは1人として名乗る。** 文言は管理画面の「サイト設定」の `tagline` と `heroLead`、それ以外は
+**このサイトは1人として名乗る。** 文言は管理画面の「サイト設定」の `heroLead`、それ以外は
 「公開中のメンバーがちょうど1人か」（`src/routes/public/data.ts` の `soloMember`）で決まる。
-1人のあいだは Team の代わりにプロフィール、`/all` でも Profile の節。「ページ構成」の
-Team の行も「プロフィールに置き換わる」と言う。2人目を公開すると自動で器（Organization）と
+1人のあいだは Team の代わりにプロフィール、`/all` でも Profile の節。2人目を公開すると自動で器（Organization）と
 Team に戻る。人数は数えて告知しない。
 
 ### 作品の並びと選択肢
@@ -359,12 +356,12 @@ Team に戻る。人数は数えて告知しない。
 ### 入口と Contact
 
 **入口は字が主役。** 札（1人のサイトなら「名前・所在地」。`Eyebrow`。職種は大見出しが言うので
-札に重ねない）→ 大見出し（打ち替える言葉 `TypedWords`。無ければ1人なら肩書き、2人以上ならサイトの一言）→
+札に重ねない）→ 大見出し（打ち替える言葉 `TypedWords`。無ければ1人なら肩書き、2人以上なら `SITE.tagline`）→
 職種の一覧（`HeroRoles`。言葉が2つ以上のとき）→ リード文（`heroLead`。任意）→
 押し手（`Cta`）を左の軸に縦に積む。
 件数の帯は置かない。本文の縦の真ん中に置き、大見出しの下に短い太い線を引く（Cavani の入口）。絵は、本文が広いとき（`@container page`）だけ右下に出す作品（`Featured`。並びの先頭から画像のある5件まで。番号で替える。自動では替えない）だけ。どの幅でも1画面に収める。
 押し手は「Projects →」（Projects のページがあって作品があるとき。`bandOf`）が主で、
-「Profile →」（1人のサイトでその人のページが並びにあるとき。`profileOf`）は枠線だけの2本目
+「Profile →」（1人のサイトのとき）は枠線だけの2本目
 （`Cta` の `quiet`。同じ強さを2本並べない）。`/all` の頭は名前を目に見える `h1` で置く。
 
 **Contact は連絡先があるときだけ出す。** メール・GitHub・Discord のどれかが設定にあれば
@@ -383,7 +380,7 @@ Team に戻る。人数は数えて告知しない。
 
 - 見出しは言い切り。動詞で終える
 - **本文は「です・ます」**（`SITE.heroLead`・紹介文・`SITE.contactLead`・作品の Story）
-- **長い文章の欄（紹介文・作品の本文・メモ）は小さな Markdown**（`src/lib/markdown.ts`。箇条書き・
+- **長い文章の欄（紹介文・作品の本文）は小さな Markdown**（`src/lib/markdown.ts`。箇条書き・
   太字・リンクだけ。HTML の文字列は作らず、リンクは `isSafeUrl`。説明文と題は `plainText`）。紹介文の
   「Work:」の行は小見出し（`aboutParts`）、図は `src/lib/figure.ts`
 - **一覧の行の説明（`items.summary`）は常体の2文**（「何であるか。何をしたか。」）。目録の文なので
@@ -404,35 +401,27 @@ Team に戻る。人数は数えて告知しない。
 
 ## よくある変更
 
-**Projects に項目を足す・トップの節を置く／外す・プラットフォームの種類を増やす・外した画像を
+**Projects に項目を足す・プラットフォームの種類を増やす・外した画像を
 取り出す** → 管理画面から。本番へ `d1 execute --remote` で手打ちしない（リポジトリに残らない）。
 
 **メンバーの項目（列）を増やす** → `src/db/schema.ts` → `npm run db:generate` →
 `src/routes/admin/members.tsx` のフォームと `src/routes/public/member-page.tsx`・
 `src/ui/components.tsx` の表示。`drizzle/` の SQL は手で書かない。
 
-**ブロックの種類を増やす** → **4か所**。`src/blocks.ts` の `BLOCK_TYPES` に1行 → 同じファイルの
+**ページの種類を増やす** → **4か所**。`src/blocks.ts` の `BLOCK_KEYS` に1語 → 同じファイルの
 `blockShown` に1分岐 → 描く部品を components.tsx → `src/routes/public/blocks.tsx` の
 `renderBlock` に1分岐。2つの `switch` に `default` を置かない（足し忘れを TS2366 で落とす）。
-中身が無ければ `null`。body は「1行1件・`|` 区切り」で `parseLines`、行と段落に開く式は
-`blockLines` / `blockTexts` / `blockUnitCount` が1本の正。見出し部品に `h1={!whole}` を渡す
-（型は黙っている）。
-- **公開ページで落とす中身は、管理画面でも保存させない**（`blockValueErrors` と
-  `publishErrors`）。リンク集は**全部の行**が通るときだけ保存し、落ちる行を名指しする。落ちるかは
-  `blockLines` に聞く（`isSafeUrl` の条件を写さない）
-- 関門が見る長さは**名前と目録の文だけ**（`MAX_CHARS`: 作品名 32・説明 100・大見出し 80・
-  ブロックの見出し 10。ひとことの一文 120 は `MAX_STATEMENT_SENTENCE`）。中身（段落・行・タグ・
-  リンク）の長さや数は見ない
+中身が無ければ `null`。見出し部品に `h1={!whole}` を渡す（型は黙っている）。
 
-**公開の関門は1か所、「published が 1 になるとき」**（`publishErrors`）。書く・編集で公開・一覧の
-スイッチ・作品とメンバーの保存が、どれもこの1本を通る。一覧のスイッチを止めたら 303 で
+**公開の関門は1か所、「published が 1 になるとき」**（`publishErrors`）。一覧のスイッチ・
+作品とメンバーの保存が、どれもこの1本を通る。長さを見るのは**名前と目録の文だけ**（`MAX_CHARS`: 作品名 32・
+説明 100・大見出し 80）で、中身（段落・行・タグ・リンク）の長さや数は見ない。一覧のスイッチを止めたら 303 で
 その行の編集画面へ（`?publish=blocked`）。公開のトグルを足すなら同じ関門を通す。
 
 **非公開に戻す保存では長さを見ない**（公開を外せなくなる）。
 作品の非公開で見るのは題と受け取れない値（画像・URL・並び順・消えた担当とプラットフォーム）だけ。
 作品名と説明の長さ・代替テキスト・**説明が空であること**（メンバーは大見出しの長さ）は公開するときにだけ止める。
 説明の無いまま公開された作品の説明文は事実から組む（`src/routes/public/item.tsx` の `itemFacts`）。
-書くブロックは中身が空なら非公開でも作らせない。
 
 **作品の保存は、全部書けるか何も書かないか**（1つの `db.batch`。`src/routes/admin/items.tsx` の
 `childWrites`）。新しい子の行は親を slug で引く。**複数行の INSERT は束縛変数の上限（1文に
@@ -440,10 +429,6 @@ Team に戻る。人数は数えて告知しない。
 
 **編集は `_version` を照合する。** 競合は入力を残して409。`src/db/edit.ts` の検査を batch の先頭に置き、子の書き換えまで原子的に止める。設定は値と日時のスナップショットで比較。
 **追加は `form_key` で重複を防ぐ。** 再送による更新はまだ編集されていない行だけ。公開の関門も通す。
-
-**決まった中身のブロック（hero / projects / team / contact）は1つずつ。3か所で守る**——部分一意
-索引 `blocks_fixed_once`（`FIXED_BLOCK_KEYS` から作る）、書く側の1文（`src/db/queries.ts` の
-`initBlocks`）、読む側の重複落とし（`publishedBlocks`）。
 
 **並び順の欄は全角の数字も読む。** 読めなければ 400 で欄を示し、黙って別の数に倒さない
 （`src/lib/format.ts` の `int`）。
@@ -541,8 +526,7 @@ URL を動かすなら前の URL は転送で残す（貼られたリンクを�
 - **固定のルートは `/:screen` より前に登録する。** `src/routes/public/routes.ts` の `/:screen` と
   `/:screen/:page` は catch-all で最後にある。下に足した固定ルートは吸われて**静かに 404** になる
   （`test/public.test.ts` の「URL の登録順」。`docs/screens.md` の URL 表も登録順）。catch-all は
-  1語目がページの名前の形（`PAGE_NAME`）のときだけ D1 に聞く——ページの名前の付け方（`renderBlock`
-  の `id`）を変えるなら、ここも一緒に変える
+  1語目がページの種類（`BLOCK_KEYS`）のときだけ D1 に聞く
 - **`<html>` を直に書かない。** 外枠はどれも `src/ui/components.tsx` の `HtmlDocument` で開く
   （DOCTYPE を出す。無いと互換モードで組まれる。`test/public.test.ts` の「文書の外枠」）
 - **`public/` に置いたファイルは Worker より先に配られる**（`public/robots.txt` を置くと Worker の

@@ -94,10 +94,10 @@ jobs:
       - name: ブラウザ
         run: npx playwright install --with-deps chromium
 
-      # scripts/check-fit.mjs が、使い捨ての D1 を4つ（seed・seed＋ブロック3本・上限
-      # ちょうどの複数人のサイト・同じ中身の1人のサイト）作って wrangler dev を順に立て、
-      # 終わったら落とす。上限ちょうどの中身は scripts/lib/fit-fixture.mjs が
-      # src/blocks.ts の上限から作る。3書体 × 3寸法 × 訪問者 / ログインの姿で測る
+      # scripts/check-fit.mjs が、使い捨ての D1 を3つ（seed・上限ちょうどの
+      # 複数人のサイト・同じ中身の1人のサイト）作って wrangler dev を順に立て、終わったら落とす。
+      # 上限ちょうどの中身は scripts/lib/fit-fixture.mjs が src/blocks.ts の上限から作る。
+      # 3寸法 × 訪問者 / ログインの姿で測る
       - name: レイアウト（はみ出し・切り取り・目次の貼り付け）
         run: npm run check:fit
 

@@ -1,4 +1,3 @@
-import { type BlockKey, blockVisibleParts } from '../../blocks'
 import type * as schema from '../../db/schema'
 import type { ItemView, PublicMember } from '../../domain'
 import { isHttpsUrl } from '../../lib/format'
@@ -29,23 +28,11 @@ export const nameWithLatin = (member: Pick<schema.Member, 'name' | 'nameLatin'>)
   <title> の組み方。ページの名前を「 · 」でつなぎ、最後にサイトの名前を置く。
 
   ページごとに違う題にする（CLAUDE.md「1ページ = 1ドキュメント」。履歴・タブ・
-  検索結果から選び直せるように）。
-    - 名前の無いページ（ひとこと・見出しの無いメモ）は、そのページに出ている文の
-      頭を抜き出す（excerpt。入口と同じ題にしない）
-    - 個人ページは人の名前（「岡崎 昂功 — OpusMeum」）、作品のページは作品名
+  検索結果から選び直せるように）。個人ページは人の名前（「岡崎 昂功 — OpusMeum」）、
+  作品のページは作品名。
 */
 export const pageTitle = (...parts: string[]) =>
   `${parts.filter((part) => part !== '').join(' · ')} — ${SITE.name}`
-
-// 題に使う文の頭。説明文（describe）と同じく1行に畳んで、字で数えて切る
-const TITLE_EXCERPT = 30
-
-export const excerpt = (text: string) => {
-  const letters = [...text.replace(/\s+/g, ' ').trim()]
-  return letters.length > TITLE_EXCERPT
-    ? `${letters.slice(0, TITLE_EXCERPT - 1).join('')}…`
-    : letters.join('')
-}
 
 /*
   入口の題と説明。1人なら名前と職種を載せる——共有リンクのカードにも検索の
@@ -55,9 +42,9 @@ export const excerpt = (text: string) => {
 export const siteTitle = (solo?: PublicMember) =>
   solo ? pageTitle(nameWithRole(solo)) : `${SITE.name} — Projects`
 
-// リード文は書かなくてよい欄。空なら、1人は名乗りだけ、2人以上はサイトの一言で説明する
+// リード文は書かなくてよい欄。空なら、1人は名乗りだけ、2人以上は既定の一文（SITE.tagline）で説明する
 export const siteDescription = (solo?: PublicMember, site: SiteSettings = SITE) =>
-  solo ? `${nameWithRole(solo)}のポートフォリオ。${site.heroLead}` : site.heroLead || site.tagline
+  solo ? `${nameWithRole(solo)}のポートフォリオ。${site.heroLead}` : site.heroLead || SITE.tagline
 
 /*
   ページごとの説明文（<meta name="description"> と og:description）。
@@ -91,13 +78,6 @@ export const describe = (text: string) => {
     ? `${letters.slice(0, DESCRIPTION_MAX - 1).join('')}…`
     : one
 }
-
-/*
-  1行1件のものを説明文に畳む。リンク集の URL（2列目）は落とす——href で
-  あって本文には出ない（どの列が本文かは src/blocks.ts の blockVisibleParts）。
-*/
-export const lineDigest = (key: BlockKey, rows: string[][]) =>
-  rows.map((parts) => blockVisibleParts(key, parts).join(' ')).join('、')
 
 /*
   一覧の行の実績値（.metric）を説明文に畳む。値・単位・添えの順は、行に
@@ -148,9 +128,8 @@ export const siteJsonLd = (members: PublicMember[], site: SiteSettings = SITE) =
   // 足元に出すサイトの Instagram と X も、同じ名乗りの別の口として並べる（通らない URL は名乗らない）
   const elsewhere = [site.instagram, site.x].filter((url) => isHttpsUrl(url))
   if (solo) {
-    // 通らない GitHub（相対 URL・javascript:）は名乗らず、サイトのものに戻す
-    const github = isHttpsUrl(solo.github) ? solo.github : site.github
-    const sameAs = [...(github ? [github] : []), ...elsewhere]
+    // GitHub もサイト設定のもの。1人のサイトでは、その人の行の連絡先はどこにも出さない（OwnSocials）
+    const sameAs = [...(site.github ? [site.github] : []), ...elsewhere]
     return {
       '@context': 'https://schema.org',
       ...personJsonLd(solo, SITE.origin, {

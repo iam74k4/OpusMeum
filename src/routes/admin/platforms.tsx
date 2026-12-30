@@ -7,7 +7,7 @@ import { str, toSlug } from '../../lib/format'
 import { Confirm } from '../../ui/AdminForm'
 import { AdminLayout } from '../../ui/AdminLayout'
 import { TrashIcon } from '../../ui/icons'
-import { db, flashFor, readSortOrder } from './request'
+import { db, flashFor } from './request'
 
 /*
   プラットフォームの選択肢（個人開発の作品の札。macOS・iOS …）を、管理画面で足す・直す・消す。
@@ -39,7 +39,7 @@ export function platformLabelError(label: string): string | null {
 export const samePlatform = (platforms: readonly schema.Platform[], label: string) =>
   platforms.find((one) => one.label.trim().toLowerCase() === label.trim().toLowerCase())
 
-// 並びの最後に足す（10 刻み。間に入れやすい）
+// 並びの最後に足す。並びは足した順で、作品のフォームで選ぶときの順にしか使わないので、変える欄は持たない
 export const nextPlatformOrder = (platforms: readonly schema.Platform[]) =>
   Math.max(0, ...platforms.map((one) => one.sortOrder)) + 10
 
@@ -71,28 +71,24 @@ async function usage(database: ReturnType<typeof db>): Promise<Map<string, numbe
   return new Map(rows.flatMap((row) => (row.key ? [[row.key, row.total] as const] : [])))
 }
 
-type Typed = { label: string; sortOrder: string }
-
 /*
-  1画面で全部を直す。行ごとに小さなフォーム（表示名・並び順・保存）を持ち、追加は下の枠。
+  1画面で全部を直す。行ごとに小さなフォーム（表示名・保存）を持ち、追加は下の枠。
   弾いたときは、その行（か追加の枠）に打った字を残して同じ画面を描き直す
 */
 async function page(
   c: Context<AppEnv>,
-  failed?: { key: string | null; typed: Typed; error: Record<string, string> },
+  failed?: { key: string | null; label: string; error: string },
 ) {
   const database = db(c)
   const [platforms, used] = await Promise.all([listPlatforms(database), usage(database)])
-  const errorOf = (key: string | null, field: 'label' | 'sortOrder') =>
-    failed && failed.key === key ? failed.error[field] : undefined
-  const typedOf = (key: string | null) => (failed && failed.key === key ? failed.typed : null)
-  const fresh = typedOf(null)
+  const failedAt = (key: string | null) => (failed && failed.key === key ? failed : null)
+  const fresh = failedAt(null)
   return c.html(
     <AdminLayout
       title="プラットフォーム"
       active="items"
       account={c.get('account')}
-      errors={failed?.error}
+      errors={failed ? { label: failed.error } : undefined}
       flash={
         c.req.query('added')
           ? '選択肢を足しました'
@@ -118,7 +114,7 @@ async function page(
       ) : (
         <ul class="rows">
           {platforms.map((platform) => {
-            const typed = typedOf(platform.key)
+            const stopped = failedAt(platform.key)
             const total = used.get(platform.key) ?? 0
             return (
               <li class="row row--option" key={platform.key} id={`platform-${platform.key}`}>
@@ -126,31 +122,16 @@ async function page(
                   <label class="field">
                     <span class="field__label">表示名</span>
                     <input
-                      class={errorOf(platform.key, 'label') ? 'input input--error' : 'input'}
+                      class={stopped ? 'input input--error' : 'input'}
                       name="label"
-                      value={typed?.label ?? platform.label}
+                      value={stopped?.label ?? platform.label}
                       maxlength={PLATFORM_LABEL_MAX}
                       required
                       aria-label={`${platform.label} の表示名`}
                     />
-                    {errorOf(platform.key, 'label') ? (
+                    {stopped ? (
                       <span class="field__error" id="field-label-error">
-                        {errorOf(platform.key, 'label')}
-                      </span>
-                    ) : null}
-                  </label>
-                  <label class="field option__order">
-                    <span class="field__label">並び順</span>
-                    <input
-                      class={errorOf(platform.key, 'sortOrder') ? 'input input--error' : 'input'}
-                      name="sortOrder"
-                      inputmode="numeric"
-                      value={typed?.sortOrder ?? String(platform.sortOrder)}
-                      aria-label={`${platform.label} の並び順`}
-                    />
-                    {errorOf(platform.key, 'sortOrder') ? (
-                      <span class="field__error" id="field-sortOrder-error">
-                        {errorOf(platform.key, 'sortOrder')}
+                        {stopped.error}
                       </span>
                     ) : null}
                   </label>
@@ -183,30 +164,16 @@ async function page(
           <label class="field">
             <span class="field__label">表示名</span>
             <input
-              class={errorOf(null, 'label') ? 'input input--error' : 'input'}
+              class={fresh ? 'input input--error' : 'input'}
               name="label"
               value={fresh?.label ?? ''}
               maxlength={PLATFORM_LABEL_MAX}
               placeholder="例: VS Code"
               required
             />
-            {errorOf(null, 'label') ? (
+            {fresh ? (
               <span class="field__error" id="field-label-error">
-                {errorOf(null, 'label')}
-              </span>
-            ) : null}
-          </label>
-          <label class="field option__order">
-            <span class="field__label">並び順</span>
-            <input
-              class={errorOf(null, 'sortOrder') ? 'input input--error' : 'input'}
-              name="sortOrder"
-              inputmode="numeric"
-              value={fresh?.sortOrder ?? String(nextPlatformOrder(platforms))}
-            />
-            {errorOf(null, 'sortOrder') ? (
-              <span class="field__error" id="field-sortOrder-error">
-                {errorOf(null, 'sortOrder')}
+                {fresh.error}
               </span>
             ) : null}
           </label>
@@ -227,17 +194,14 @@ platformRoutes.post('/platforms', async (c) => {
   const form = await c.req.formData()
   const label = str(form.get('label'))
   const platforms = await listPlatforms(database)
-  const order = readSortOrder(form, nextPlatformOrder(platforms))
-  const typed = { label, sortOrder: order.text }
-  const problem =
+  const error =
     platformLabelError(label) ??
     (samePlatform(platforms, label) ? '同じ名前の選択肢がもうあります' : null)
-  const error = { ...(problem ? { label: problem } : {}), ...order.error }
-  if (Object.keys(error).length) return page(c, { key: null, typed, error })
+  if (error) return page(c, { key: null, label, error })
   const key = platformKeyFor(label, platforms)
   await database
     .insert(schema.platforms)
-    .values({ key, label, sortOrder: order.value })
+    .values({ key, label, sortOrder: nextPlatformOrder(platforms) })
     .onConflictDoNothing()
   return c.redirect(`/admin/platforms?added=1#platform-${key}`, 303)
 })
@@ -251,19 +215,12 @@ platformRoutes.post('/platforms/:key', async (c) => {
   if (!current) return c.notFound()
   const form = await c.req.formData()
   const label = str(form.get('label'))
-  const order = readSortOrder(form, current.sortOrder)
   const twin = samePlatform(platforms, label)
-  const problem =
+  const error =
     platformLabelError(label) ??
     (twin && twin.key !== key ? '同じ名前の選択肢がもうあります' : null)
-  const error = { ...(problem ? { label: problem } : {}), ...order.error }
-  if (Object.keys(error).length) {
-    return page(c, { key, typed: { label, sortOrder: order.text }, error })
-  }
-  await database
-    .update(schema.platforms)
-    .set({ label, sortOrder: order.value })
-    .where(eq(schema.platforms.key, key))
+  if (error) return page(c, { key, label, error })
+  await database.update(schema.platforms).set({ label }).where(eq(schema.platforms.key, key))
   return c.redirect(`/admin/platforms?saved=1#platform-${key}`, 303)
 })
 

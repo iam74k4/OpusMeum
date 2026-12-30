@@ -184,18 +184,19 @@ describe('前の DB ＋ 今のコード', () => {
   })
 
   /*
-    外した Principles の列（members.principles_text）は、この版で読む・書く側から外した
-    （expand → contract の1段目。src/db/schema.ts の members）。列を落とす移行は、この版が
+    外した Principles の列（members.principles_text）とページ構成の表（blocks）は、読む・書く側から
+    先に外した（expand → contract の1段目。src/db/schema.ts）。落とす移行は、この版が
     どの環境にも出たあとの次のリリースで出す。移行はデプロイより先に流れるので、そのあいだ
-    動いているのはこの版——列を落とした D1 でも、この版のコードが描けて、メンバーを書けることを
+    動いているのはこの版——落とした D1 でも、この版のコードが描けて、メンバーを書けることを
     ここで確かめておく
   */
-  it('Principles の列を落とした D1 でも、今のコードは描けて、メンバーを足して直せる', async () => {
+  it('Principles の列とページ構成の表を落とした D1 でも、今のコードは描けて、メンバーを足して直せる', async () => {
     await emptyD1()
     await migrate(() => true)
     await liveRows()
     const before = await snapshot()
     await d1().prepare('ALTER TABLE `members` DROP COLUMN `principles_text`').run()
+    await d1().prepare('DROP TABLE `blocks`').run()
     const after = await snapshot()
     for (const path of PAGES) {
       expect(after[path]?.status, path).toBeLessThan(400)

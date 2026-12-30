@@ -3,8 +3,8 @@ import { MEDIA_ARCHIVE_PREFIX } from './media-retention'
 /*
   管理画面から上げた画像と動画が KV で使っている容量と、その上限。
 
-  数えるのは公開の3つの置き場（avatars/・items/ と、外した音楽の札のジャケットが残る music/）だけ。外した画像の控え
-  （archive/。90日で消える）は数えない——数えると、外して空けたつもりの容量が90日戻らず、
+  数えるのは公開の2つの置き場（avatars/・items/）だけ。外した画像の控え（archive/。90日で
+  消える）は数えない——数えると、外して空けたつもりの容量が90日戻らず、
   上限の近くで何も足せなくなる。控えは「画像と容量」の画面に別に出す。
 
   大きさは置くときに metadata に添えたもの（putImage の size）を一覧から読む。添える前に
@@ -13,7 +13,7 @@ import { MEDIA_ARCHIVE_PREFIX } from './media-retention'
 */
 export const MEDIA_QUOTA_BYTES = 300_000_000
 
-const LIVE_PREFIXES = ['avatars/', 'items/', 'music/']
+const LIVE_PREFIXES = ['avatars/', 'items/']
 
 export type MediaUsage = { used: number; archived: number }
 
