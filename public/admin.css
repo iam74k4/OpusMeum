@@ -326,7 +326,7 @@ a.crumbs {
 
 /*
   選択肢の行（プラットフォーム。src/routes/admin/platforms.tsx）。行の中に小さなフォームを持ち、
-  表示名・並び順・保存を1行に置く（狭い幅では折り返す）。追加の枠（.catalog）も同じ形
+  表示名・保存を1行に置く（狭い幅では折り返す）。追加の枠（.catalog）も同じ形
 */
 .option {
   display: flex;
@@ -342,10 +342,6 @@ a.crumbs {
 
 .option .field {
   flex: 1 1 180px;
-}
-
-.option .option__order {
-  flex: 0 1 96px;
 }
 
 .row--option .row__actions {
@@ -371,6 +367,7 @@ a.crumbs {
   触ったときに下線で押せることを見せる。
 */
 .row__title {
+  position: relative;
   align-self: flex-start;
   color: var(--ink);
   text-decoration: underline;
@@ -382,15 +379,9 @@ a.crumbs {
 /*
   名前の的は字の高さ（22px ほど）では足りない。::after を字の上下へ --tap まで広げる——
   行の高さは変えない（min-height にすると、一覧が行の数だけ伸びる）。2行に折り返した名前は
-  もう --tap より高いので広げない（min の 0px）。ブロックの行の「中身を編集 →」も同じ
+  もう --tap より高いので広げない（min の 0px）
 */
-.row__title,
-a.row__sub {
-  position: relative;
-}
-
-.row__title::after,
-a.row__sub::after {
+.row__title::after {
   content: '';
   position: absolute;
   inset: min(0px, (100% - var(--tap)) / 2) 0;
@@ -400,7 +391,7 @@ a.row__sub::after {
   text-decoration-color: currentColor;
 }
 
-/* 担当者と恒久リンク、ブロックの種類。和文が入るので本文の書体 */
+/* 担当者と恒久リンク。和文が入るので本文の書体 */
 .row__sub {
   color: var(--ink-weak);
   font-size: var(--fs-meta);
@@ -409,10 +400,6 @@ a.row__sub::after {
 .row__col {
   color: var(--ink-weak);
   font-size: var(--fs-meta);
-}
-
-.row__col--num {
-  font-variant-numeric: tabular-nums;
 }
 
 .row__actions {
@@ -437,7 +424,7 @@ a.row__sub::after {
   border: 1px solid var(--line-strong);
   /*
     <button> にも使うので、地と書体を必ず自分で持つ。持たないとブラウザ既定の
-    灰色の地が残り、構成の「非公開にする」が 2.6:1 で読めなくなっていた
+    灰色の地が残り、字が 2.6:1 で読めなくなっていた
   */
   background: var(--bg);
   color: var(--ink-mid);
@@ -480,7 +467,7 @@ a.row__sub::after {
 }
 
 /*
-  サイト設定の足元の入口（ページ構成・画像と容量）。たまにしか開かない画面なので目次に並べず、
+  サイト設定の足元の入口（画像と容量・アカウント）。たまにしか開かない画面なので目次に並べず、
   ここから入る。押す的は --tap
 */
 .more-links {
@@ -499,7 +486,7 @@ a.row__sub::after {
   font-size: var(--fs-sm);
 }
 
-/* --- 画像と容量（src/routes/admin/media.tsx）。容量と、外した音楽の札の片付け --- */
+/* --- 画像と容量（src/routes/admin/media.tsx）。容量と、外した画像の控え --- */
 
 .usage h2 {
   font-size: var(--fs-md);
@@ -1419,7 +1406,7 @@ a.row__sub::after {
   margin-top: var(--sp-2);
 }
 
-/* --- 構成: 置けるもののカタログ --- */
+/* --- 添え書きと、点線の枠（足す・鍵・ログアウト） --- */
 
 .form-note {
   color: var(--ink-mid);
@@ -1440,30 +1427,6 @@ a.row__sub::after {
   align-items: baseline;
   flex-wrap: wrap;
   gap: var(--sp-3);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-
-.catalog__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--sp-3);
-}
-
-.catalog__item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  padding: var(--sp-4);
-  border: 1px solid var(--line);
-}
-
-.catalog__item .btn {
-  align-self: flex-start;
-  margin-top: auto;
-}
-
-.catalog__label {
   font-size: var(--fs-sm);
   font-weight: 600;
 }
@@ -1714,50 +1677,6 @@ html:has(.admin-shell) {
 .row__actions {
   flex-wrap: wrap;
 }
-.block-illustration {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-4);
-  min-height: var(--admin-sample-height);
-  padding: var(--sp-5);
-  border: 1px solid var(--line);
-  background: var(--bg);
-  overflow: hidden;
-}
-/* 決まった中身のブロック（Hero・Team・Contact）の頭の大きな字の塊。中身の構造だけを示す */
-.block-illustration__head {
-  display: block;
-  width: var(--admin-thumb-height);
-  height: var(--admin-thumb-height);
-  background: var(--line);
-}
-.block-illustration i {
-  display: block;
-  height: var(--sp-3);
-  width: var(--admin-thumb-height);
-  background: var(--line);
-}
-.block-illustration span > i {
-  margin-block: var(--sp-3);
-}
-.block-illustration b {
-  font-size: var(--fs-display-sm);
-  font-variant-numeric: tabular-nums;
-}
-.block-illustration strong {
-  font-size: var(--fs-lg);
-}
-.block-illustration[data-block-kind='note'],
-.block-illustration[data-block-kind='links'],
-.block-illustration[data-block-kind='timeline'],
-.block-illustration[data-block-kind='now'] {
-  flex-direction: column;
-  gap: var(--sp-5);
-}
-.catalog__item .block-illustration {
-  width: 100%;
-}
 .editor-preview {
   width: min(var(--admin-preview-width), calc(100% - var(--sp-5)));
   max-width: none;
@@ -1838,33 +1757,6 @@ html:has(.admin-shell) {
   }
 }
 
-.block-fields {
-  border: 0;
-  padding: 0;
-  min-width: 0;
-}
-.block-fields legend {
-  font-size: var(--fs-md);
-  margin-bottom: var(--sp-3);
-}
-.block-fields__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-3);
-  padding-block: var(--sp-5);
-  border-bottom: 1px solid var(--line);
-}
-.block-fields__number {
-  font-size: var(--fs-meta);
-  color: var(--ink-weak);
-  font-variant-numeric: tabular-nums;
-}
-@media (min-width: 600px) {
-  .block-fields__row {
-    grid-template-columns: auto repeat(3, minmax(0, 1fr));
-    align-items: center;
-  }
-}
 /* ============================================================ 900px 以上 */
 
 @media (min-width: 900px) {
@@ -1908,17 +1800,6 @@ html:has(.admin-shell) {
     gap: var(--sp-2);
     border-top: 1px solid var(--line);
     padding-top: var(--sp-4);
-  }
-
-  .row__col--num {
-    display: inline;
-  }
-}
-
-/* 900 未満では並び順の列を隠す。狭い画面では出番が少ない */
-@media (max-width: 899px) {
-  .row__col--num {
-    display: none;
   }
 }
 

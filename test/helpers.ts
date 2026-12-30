@@ -38,7 +38,6 @@ export async function resetDb() {
   await database.delete(schema.members)
   await database.delete(schema.platforms)
   await database.delete(schema.settings)
-  await database.delete(schema.blocks)
   await database.insert(schema.platforms).values([
     { key: 'web', label: 'Web', sortOrder: 10 },
     { key: 'cli', label: 'CLI', sortOrder: 20 },
@@ -147,15 +146,10 @@ export async function signIn(options: { rawForms?: boolean } = {}) {
     ) {
       const body = new FormData()
       for (const [key, value] of init.body) body.append(key, value)
-      const match = path.match(/^\/admin\/(items|members|blocks)(?:\/(\d+))?$/)
+      const match = path.match(/^\/admin\/(items|members)(?:\/(\d+))?$/)
       let version: string | undefined
       if (match) {
-        const table =
-          match[1] === 'items'
-            ? schema.items
-            : match[1] === 'members'
-              ? schema.members
-              : schema.blocks
+        const table = match[1] === 'items' ? schema.items : schema.members
         const id = match[2] ? Number(match[2]) : null
         const key = body.get('formKey')
         const rows = id

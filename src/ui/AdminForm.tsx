@@ -537,7 +537,7 @@ export const AvailabilityFields = (props: {
 }
 
 /*
-  行を足す手（リンク・ブロックの行）。管理画面の補助（admin-behavior.ts）が、いちばん後ろの行を
+  行を足す手（リンク・言葉の組の行）。管理画面の補助（admin-behavior.ts）が、いちばん後ろの行を
   空にして写す。補助が動くまで押せないので、初めは隠しておく（hidden。補助が外す）——
   JavaScript が無ければ、今までどおり保存して開き直すと空いた行が出る（noscript の案内）。
   rows は、同じ親の中で行を選ぶセレクタ
@@ -585,7 +585,7 @@ export const PublishToggle = ({ published }: { published: number }) => (
 )
 
 /*
-  一覧の行のスイッチ（作品・メンバー・ページ構成）。押すとその場で切り替わる——編集フォームも保存も
+  一覧の行のスイッチ（作品・メンバー）。押すとその場で切り替わる——編集フォームも保存も
   通らない。状態の札と「非公開にする」のボタンを並べていたころは、札のほうが押せるように見え、
   札とボタンで高さも違った。1つにまとめ、大きさは隣の押し手（.icon-btn）と同じにする。
 
@@ -660,7 +660,7 @@ export const Confirm = (props: {
   detail: string
   action: string
   cancelHref: string
-  // ボタンの文言。既定は「削除する」。構成から外すときは「外す」
+  // ボタンの文言。既定は「削除する」
   verb?: string
   children?: Child
 }) => (

@@ -31,22 +31,6 @@ describe('絶対 URL の形を保存側で検査する', () => {
     },
   )
 
-  it('リンク集も同じ検査を使い、読めない絶対 URL の行を保存しない', async () => {
-    const signed = await signIn()
-    const response = await signed('/admin/blocks', {
-      method: 'POST',
-      body: form({
-        type: 'links',
-        title: 'Links',
-        body: '通るリンク | /projects\n読めないリンク | https://?q',
-        published: '1',
-      }),
-    })
-    expect(response.status).toBe(400)
-    expect(await response.text()).toContain('2 行目（読めないリンク）の URL')
-    expect(await db().select().from(schema.blocks)).toHaveLength(0)
-  })
-
   it('クエリ付き mailto と相対 URL は保存できる', async () => {
     const signed = await signIn()
     const urls = ['mailto:a@example.test?subject=Hello&body=Hi', '/projects?kind=app#item-appmixer']

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import * as schema from '../src/db/schema'
 import { inline, plainText, prose } from '../src/lib/markdown'
-import { db, okText, resetDb, seedItem, seedMember, touch } from './helpers'
+import { okText, resetDb, seedItem, seedMember, touch } from './helpers'
 
 /*
   長い文章の欄（紹介文・作品の本文・メモ）の小さな Markdown（src/lib/markdown.ts）。
@@ -99,24 +98,12 @@ describe('公開ページでの描き方', () => {
     expect(html).not.toMatch(/<meta name="description" content="[^"]*\*\*/)
   })
 
-  it('作品の本文とメモでも読む。作品の説明（目録の2文）は字のまま', async () => {
+  it('作品の本文でも読む。作品の説明（目録の2文）は字のまま', async () => {
     await seedItem({
       slug: 'rich-item',
       summary: '**太字にしない**説明。',
       storyApproach: '**自動化**しました。\n- 一覧\n- 詳細',
     })
-    await db()
-      .insert(schema.blocks)
-      .values([
-        { type: 'projects', title: '', body: '', published: 1, sortOrder: 10 },
-        {
-          type: 'note',
-          title: 'メモ',
-          body: '[リンク](/projects)と**太字**。',
-          published: 1,
-          sortOrder: 20,
-        },
-      ])
     await touch()
     const page = await okText('/apps/item/rich-item')
     const story = page.slice(page.indexOf('id="story"'))
@@ -124,13 +111,5 @@ describe('公開ページでの描き方', () => {
     expect(story).toContain('<ul><li>一覧</li><li>詳細</li></ul>')
     // 説明は一覧の行と同じ字のまま
     expect(page).toContain('**太字にしない**説明。')
-    const blocks = await db().select().from(schema.blocks)
-    const note = blocks.find((one) => one.type === 'note')
-    // メモのページ（打ち込むブロックは /block-<id>）と全体ページ
-    for (const path of [`/block-${note?.id}`, '/all']) {
-      expect(await okText(path), path).toContain(
-        '<a href="/projects">リンク</a>と<strong>太字</strong>。',
-      )
-    }
   })
 })

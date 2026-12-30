@@ -1,15 +1,13 @@
 import { asc, eq } from 'drizzle-orm'
 import { type Context, Hono } from 'hono'
 import type { Child } from 'hono/jsx'
-import { blockType, itemDocument, publishErrors } from '../../blocks'
+import { BLOCK_KEYS, type BlockKey, itemDocument, publishErrors } from '../../blocks'
 import {
   FEATURED_MAX,
   findAdminItemView,
-  listBlocks,
   listPublishedItems,
   listPublishedMembers,
   loadSiteSettings,
-  publishedBlocks,
   WORKS_MAX,
 } from '../../db/queries'
 import * as schema from '../../db/schema'
@@ -40,7 +38,6 @@ import {
   bandOf,
   kindsOf,
   NO_FILTER,
-  profileOf,
   readFilter,
   showMemberOf,
   soloMember,
@@ -68,13 +65,12 @@ import { readSiteForm } from './site-settings'
 export const previewRoutes = new Hono<AppEnv>()
 
 // このルート群は認証・同一Origin・フォーム読取の後、touchSiteOnWrite の前に登録する。
-// 保存関数・画像アップロード・初期ブロック作成は呼ばない。
+// 保存関数・画像アップロードは呼ばない。
 async function snapshot(c: Context<AppEnv>) {
   const database = db(c)
-  const [members, items, blocks, site] = await Promise.all([
+  const [members, items, site] = await Promise.all([
     listPublishedMembers(database),
     listPublishedItems(database),
-    publishedBlocks(database),
     loadSiteSettings(database),
   ])
   const counts = Object.fromEntries(
@@ -87,65 +83,48 @@ async function snapshot(c: Context<AppEnv>) {
     counts,
     kinds: kindsOf(counts),
     filter: NO_FILTER,
-    showMember: showMemberOf(blocks, members),
-    band: bandOf(blocks, counts),
-    profile: profileOf(blocks, members),
+    showMember: showMemberOf(members),
+    band: bandOf(counts),
+    profile: soloMember(members),
     featured: items.filter((item) => item.imageUrl).slice(0, FEATURED_MAX),
   }
-  return { database, members, items, blocks, site, data }
+  return { database, members, items, site, data }
 }
 
 type Snapshot = Awaited<ReturnType<typeof snapshot>>
-type PreviewScreen = 'hero' | 'projects' | 'team' | 'contact' | 'all'
-const SCREENS: readonly PreviewScreen[] = ['hero', 'projects', 'team', 'contact', 'all']
-const READ_SCREENS = SCREENS
+type PreviewScreen = BlockKey | 'all'
+const SCREENS: readonly PreviewScreen[] = [...BLOCK_KEYS, 'all']
 const PRIVATE_PROJECTS = '/admin/preview/projects'
-const SCREEN_LABELS = {
+const SCREEN_LABELS: Record<PreviewScreen, string> = {
   hero: '入口',
+  team: 'Team',
   projects: 'Projects',
   contact: 'Contact',
-  team: 'Team',
   all: '全体',
 }
 
 function previewNav(saved: Snapshot): NavItem[] {
-  const nav: NavItem[] = []
-  let position = 0
-  for (const block of saved.blocks) {
-    if (block.type === 'team' && saved.data.profile) {
-      nav.push({ href: `/admin/preview/members/${saved.data.profile.id}`, label: 'Profile' })
-      position += 1
-      continue
-    }
-    const rendered = renderBlock(block, saved.data, false)
-    if (!rendered) continue
-    if (!(position === 0 && block.type === 'hero') && rendered.nav) {
-      nav.push({
-        href:
-          block.type === 'projects'
-            ? `${PRIVATE_PROJECTS}${filterQuery(saved.data.filter)}`
-            : block.id
-              ? `/admin/preview/blocks/${block.id}`
-              : `/admin/preview?screen=${block.type}`,
-        label: rendered.nav,
-      })
-    }
-    position += 1
-  }
-  return nav
+  return BLOCK_KEYS.flatMap((key) => {
+    if (key === 'team' && saved.data.profile)
+      return [{ href: `/admin/preview/members/${saved.data.profile.id}`, label: 'Profile' }]
+    const label = renderBlock(key, saved.data, false)?.nav
+    if (!label) return []
+    const href =
+      key === 'projects'
+        ? `${PRIVATE_PROJECTS}${filterQuery(saved.data.filter)}`
+        : `/admin/preview?screen=${key}`
+    return [{ href, label }]
+  })
 }
 
 const footer = (saved: Snapshot) => <SiteSocials site={saved.site} />
 
-function emptyBlock(block?: schema.Block) {
-  const title = block ? block.title || blockType(block.type)?.label || 'プレビュー' : 'プレビュー'
-  return (
-    <Screen id="preview-empty" label={title}>
-      <SectionHead title={title} h1 />
-      <Empty>公開対象の内容がありません。構成や公開中のメンバー・項目を確認してください。</Empty>
-    </Screen>
-  )
-}
+const emptyScreen = (label: string) => (
+  <Screen id="preview-empty" label={label}>
+    <SectionHead title={label} h1 />
+    <Empty>公開対象の内容がありません。公開中のメンバー・項目と連絡先を確認してください。</Empty>
+  </Screen>
+)
 
 // About に並べる作品。公開ページ（queries.ts の listIconItems）と同じ決め方を、引いてある行から
 const worksIn = (saved: Pick<Snapshot, 'items' | 'members'>, member: Pick<PublicMember, 'id'>) =>
@@ -157,24 +136,16 @@ const worksIn = (saved: Pick<Snapshot, 'items' | 'members'>, member: Pick<Public
 const contactIn = (saved: Snapshot) =>
   previewNav(saved).find((item) => item.label === 'Contact')?.href
 
-function blockNode(saved: Snapshot, block: schema.Block): { node: Child; description: string } {
-  // 非公開ブロックも単体だけ確認する。公開フラグを変えるのはメモリ内の複製だけ。
-  const visible = { ...block, published: 1 }
-  const data = {
-    ...saved.data,
-    profile: block.type === 'team' ? soloMember(saved.members) : saved.data.profile,
-  }
-  if (block.type === 'team' && data.profile)
-    return memberPage(
-      data.profile,
-      null,
-      saved.site,
-      soloMember(saved.members)?.id === data.profile.id,
-      worksIn(saved, data.profile),
-      contactIn(saved),
-    )
-  const rendered = renderBlock(visible, data, false, { projectsBase: PRIVATE_PROJECTS })
-  return rendered ?? { node: emptyBlock(block), description: '表示できる内容がありません' }
+function blockNode(saved: Snapshot, key: BlockKey): { node: Child; description: string } {
+  const { profile } = saved.data
+  if (key === 'team' && profile)
+    return memberPage(profile, null, saved.site, true, worksIn(saved, profile), contactIn(saved))
+  return (
+    renderBlock(key, saved.data, false, { projectsBase: PRIVATE_PROJECTS }) ?? {
+      node: emptyScreen(SCREEN_LABELS[key]),
+      description: '表示できる内容がありません',
+    }
+  )
 }
 
 /*
@@ -186,17 +157,17 @@ export const livePreview = (c: Context<AppEnv>) => c.req.query('live') === '1'
 function renderSnapshot(
   c: Context<AppEnv>,
   saved: Snapshot,
-  screen: (typeof READ_SCREENS)[number],
+  screen: PreviewScreen,
   options: Pick<PreviewLayoutProps, 'editHref' | 'unsaved' | 'still'>,
 ) {
   if (screen === 'all') {
     const data = { ...saved.data, band: null }
-    const sections = saved.blocks
-      .map((block) => renderBlock(block, data, true))
-      .filter((section) => section !== null)
-    const nav = sections
-      .filter((section) => section.nav !== null && section.toc)
-      .map((section) => ({ href: `#${section.id}`, label: section.nav ?? '' }))
+    const sections = BLOCK_KEYS.map((key) => renderBlock(key, data, true)).filter(
+      (section) => section !== null,
+    )
+    const nav = sections.flatMap((section) =>
+      section.nav === null ? [] : [{ href: `#${section.id}`, label: section.nav }],
+    )
     return c.html(
       <PreviewLayout
         title={pageTitle('全体')}
@@ -229,13 +200,12 @@ function renderSnapshot(
       },
     }
   }
-  const block = saved.blocks.find((one) => one.type === screen)
-  const rendered = block ? blockNode(saved, block) : null
+  const rendered = blockNode(saved, screen)
   const label = screen === 'team' && saved.data.profile ? 'Profile' : SCREEN_LABELS[screen]
   return c.html(
     <PreviewLayout
       title={pageTitle(label)}
-      description={rendered?.description ?? '表示できる内容がありません'}
+      description={rendered.description}
       label={label}
       // 未保存の値はこの応答だけにある。移動で値が消えることを避け、目次を出さない。
       nav={options.unsaved ? [] : previewNav(saved)}
@@ -244,7 +214,7 @@ function renderSnapshot(
       publicHref={screen === 'hero' ? '/' : `/${screen}`}
       {...options}
     >
-      {rendered?.node ?? emptyBlock(block)}
+      {rendered.node}
     </PreviewLayout>,
   )
 }
@@ -259,7 +229,7 @@ async function postedForm(c: Context<AppEnv>) {
 
 previewRoutes.get('/preview', async (c) => {
   const asked = c.req.query('screen') ?? 'all'
-  const screen = READ_SCREENS.find((one) => one === asked)
+  const screen = SCREENS.find((one) => one === asked)
   if (!screen) return c.notFound()
   return renderSnapshot(c, await snapshot(c), screen, { editHref: '/admin' })
 })
@@ -285,7 +255,7 @@ function memberResponse(
   const memberContext = {
     ...saved,
     members,
-    data: { ...saved.data, members, profile: profileOf(saved.blocks, members) },
+    data: { ...saved.data, members, profile: soloMember(members) },
   }
   const counts = Object.fromEntries(
     ITEM_KIND_KEYS.map((kind) => [
@@ -295,9 +265,7 @@ function memberResponse(
   ) as KindCounts
   const publishedMember = saved.members.find((one) => one.id === member.id)
   const band =
-    !publishedMember || memberContext.data.profile?.id === member.id
-      ? null
-      : bandOf(saved.blocks, counts)
+    !publishedMember || memberContext.data.profile?.id === member.id ? null : bandOf(counts)
   const page = memberPage(
     member,
     band ? (
@@ -644,54 +612,12 @@ previewRoutes.post('/preview/members/:id', (c) => memberPreviewPost(c, c.req.par
 previewRoutes.post('/preview/items', (c) => itemPreviewPost(c))
 previewRoutes.post('/preview/items/:id', (c) => itemPreviewPost(c, c.req.param('id')))
 
-export async function renderBlockPreview(
-  c: Context<AppEnv>,
-  block: schema.Block,
-  options: {
-    editHref: string
-    unsaved?: boolean
-    draft?: boolean
-    warnings?: Record<string, string> | null
-    still?: boolean
-  },
-) {
-  const saved = await snapshot(c)
-  const page = blockNode(saved, block)
-  const title = block.title || blockType(block.type)?.label || 'ブロック'
-  return c.html(
-    <PreviewLayout
-      title={pageTitle(title)}
-      description={page.description}
-      label={title}
-      editHref={options.editHref}
-      unsaved={options.unsaved}
-      warnings={options.warnings}
-      still={options.still}
-      draft={options.draft ?? block.published !== 1}
-      nav={options.unsaved ? [] : previewNav(saved)}
-      footer={footer(saved)}
-      owner={soloMember(saved.members)}
-    >
-      {page.node}
-    </PreviewLayout>,
-  )
-}
-
-previewRoutes.get('/preview/blocks/:id', async (c) => {
-  const id = parseId(c.req.param('id'))
-  if (!id) return c.notFound()
-  const block = (await listBlocks(db(c))).find((one) => one.id === id)
-  if (!block) return c.notFound()
-  return renderBlockPreview(c, block, { editHref: `/admin/blocks/${id}/edit` })
-})
-
 previewRoutes.post('/preview/site', async (c) => {
   const form = await postedForm(c)
   if (!form) return c.text('フォームを読み取れませんでした。編集画面から再送してください。', 400)
   const { site, errors } = readSiteForm(form)
   const screen = SCREENS.find((one) => one === (str(form.get('previewScreen')) || 'hero'))
   const labels: Record<keyof SiteSettings, string> = {
-    tagline: 'サイトの一言',
     heroLead: '入口の紹介文',
     heroRoles: '入口で打ち替える言葉',
     contactLead: 'Contact の案内文',

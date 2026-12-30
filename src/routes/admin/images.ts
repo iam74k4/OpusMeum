@@ -22,9 +22,6 @@ export const SHOT_LIMIT_NOTE = `${IMAGE_LIMIT_NOTE}・動画は位置情報を�
 /*
   画像は KV に置く。R2 が未有効なのと、画像は読むばかりで書き換えが稀なため。
   置くのは2つの置き場——メンバーの顔（avatars/）と作品のスクリーンショット（items/）。
-  もう1つの music/ は外した音楽の札のジャケットで、新しくは置かない（KV に残った画像を
-  「画像と容量」の1回きりの口（src/routes/admin/media.tsx の /media/music）で片付けるまで、読む・控える・
-  数える側だけが名前を持つ）。
   取り込みの経路と検査（種類と大きさ）は1本で、置き場の名前だけが違う。種類を決めたら、
   撮った場所などの付け足しを外してから置く（src/lib/image-metadata.ts の stripMetadata。
   外せない AVIF と動画は、位置があれば断る。並びが途中で読めず付け足しが残るものも断る）。
@@ -45,8 +42,8 @@ export const SHOT_LIMIT_NOTE = `${IMAGE_LIMIT_NOTE}・動画は位置情報を�
   大きすぎる画像を選んだ人に「保存しました」と出てしまう。
 */
 type ImageFolder = 'avatars' | 'items'
-// こちらが上げた画像の URL（片付けで消してよいもの）。置き場を足すときはここにも1語（music は前の置き場）
-const OWN_IMAGE = /^\/images\/(avatars|items|music)\//
+// こちらが上げた画像の URL（片付けで消してよいもの）。置き場を足すときはここにも1語
+const OWN_IMAGE = /^\/images\/(avatars|items)\//
 export type PickedImage = SniffedImage & { bytes: ArrayBuffer }
 type Picked = { image: PickedImage | null; error?: string }
 

@@ -1,12 +1,12 @@
 import { drizzle } from 'drizzle-orm/d1'
 import type { Context } from 'hono'
+import { BLOCK_KEYS, type BlockKey } from '../../blocks'
 import {
   countPublishedByKind,
   listFeaturedItems,
   listPublishedItems,
   listPublishedMembers,
   loadSiteSettings,
-  publishedBlocks,
 } from '../../db/queries'
 import * as schema from '../../db/schema'
 import { ITEM_KIND_KEYS, type KindCounts } from '../../domain'
@@ -14,14 +14,13 @@ import type { AppEnv } from '../../env'
 import { fromInside } from '../../lib/page-cache'
 import { tableOfContents } from '../../lib/sequence'
 import { SITE } from '../../site'
-import { Empty, SiteSocials } from '../../ui/components'
+import { SiteSocials } from '../../ui/components'
 import { Layout, type NavItem } from '../../ui/Layout'
 import { renderBlock } from './blocks'
 import { takesMail } from './contact'
 import {
   kindsOf,
   NO_FILTER,
-  profileOf,
   readFilter,
   readFind,
   showMemberOf,
@@ -29,16 +28,8 @@ import {
   type TopData,
 } from './data'
 import { memberHref } from './member-page'
-import {
-  describe,
-  joinParts,
-  nameWithRole,
-  pageTitle,
-  siteDescription,
-  siteJsonLd,
-  siteTitle,
-} from './meta'
-import { adminHref, blockAdminPath, firstOnly, movedTo, screenPage } from './page'
+import { describe, joinParts, nameWithRole, pageTitle, siteDescription, siteJsonLd } from './meta'
+import { adminHref, blockAdminPath, movedTo, screenPage } from './page'
 import { pageRows, sitePageLinks, sitePages, statusLink } from './site'
 
 /*
@@ -50,10 +41,9 @@ import { pageRows, sitePageLinks, sitePages, statusLink } from './site'
 */
 export async function renderWholePage(c: Context<AppEnv>) {
   const db = drizzle(c.env.DB, { schema })
-  const [members, items, blocks, site] = await Promise.all([
+  const [members, items, site] = await Promise.all([
     listPublishedMembers(db),
     listPublishedItems(db),
-    publishedBlocks(db),
     loadSiteSettings(db),
   ])
 
@@ -65,29 +55,28 @@ export async function renderWholePage(c: Context<AppEnv>) {
   const counts = Object.fromEntries(
     ITEM_KIND_KEYS.map((kind) => [kind, items.filter((item) => item.type === kind).length]),
   ) as KindCounts
+  const solo = soloMember(members)
   const data: TopData = {
     site,
     members,
     kinds: kindsOf(counts),
     filter: NO_FILTER,
-    showMember: showMemberOf(blocks, members),
+    showMember: showMemberOf(members),
     projects: { total: items.length, rows: items },
     counts,
     // このページには一覧そのものがすぐ下に並ぶ。送り出す先が無いので帯は置かない
     band: null,
     // 1人のサイトなら、Team の節の代わりにプロフィールを置く
-    profile: profileOf(blocks, members),
+    profile: solo,
   }
 
-  // 管理の「構成」で置いた順に描く。中身の無い節は落ちる（whole: 1つの文書の節として）
-  const sections = blocks
-    .map((block) => renderBlock(block, data, true))
-    .filter((section) => section !== null)
-  const nav: NavItem[] = sections
-    .filter((section) => section.nav !== null && section.toc)
-    .map((section) => ({ href: `#${section.id}`, label: section.nav ?? '' }))
-
-  const solo = soloMember(members)
+  // 中身の無い節は落ちる（whole: 1つの文書の節として）
+  const sections = BLOCK_KEYS.map((key) => renderBlock(key, data, true)).filter(
+    (section) => section !== null,
+  )
+  const nav: NavItem[] = sections.flatMap((section) =>
+    section.nav === null ? [] : [{ href: `#${section.id}`, label: section.nav }],
+  )
 
   return c.html(
     <Layout
@@ -95,7 +84,7 @@ export async function renderWholePage(c: Context<AppEnv>) {
       title={solo ? pageTitle(nameWithRole(solo), '全体') : pageTitle('全体')}
       /*
         中身が全部ある唯一のページなので、説明文もそれを言う。並べるのは
-        実際に描いた節の名前——固定の一覧を書くと、節を1つ外した日にここだけ
+        実際に描いた節の名前——固定の一覧を書くと、中身が無くて節が消えた日にここだけ
         古い名前を出し続ける
       */
       description={describe(
@@ -121,8 +110,8 @@ export async function renderWholePage(c: Context<AppEnv>) {
         終わりや Ctrl-F で飛んだ先では、足元が誰のサイトかを言う
       */
       footer={<SiteSocials site={site} />}
-      // 全部の節が並ぶページなので、節の並び（構成）へ送る
-      admin={await adminHref(c, '/admin/blocks')}
+      // 全部の節が並ぶページなので、管理画面の入口へ送る
+      admin={await adminHref(c, '/admin')}
     >
       {sections.map((section) => section.node)}
     </Layout>,
@@ -131,97 +120,52 @@ export async function renderWholePage(c: Context<AppEnv>) {
 
 /*
   /profile。目次の「Profile」の行（1人のサイトのプロフィール）を、その名前のとおりの URL でも
-  開けるようにする。行き先は目次の行き先と同じその人のページ（profileOf・memberHref）。
+  開けるようにする。行き先は目次の行き先と同じその人のページ（soloMember・memberHref）。
 
-  プロフィールの無いサイト（2人以上・Team を置いていない）では 404——目次にも Profile の
-  行が無く、送る先が1つに決まらない。行き先がデータで変わる（2人目を公開した日に無くなる）
-  ので、ブラウザに覚えさせない（movedTo。/team の 301 と同じ）。
+  2人以上のサイトでは 404——目次にも Profile の行が無く、送る先が1つに決まらない。行き先が
+  データで変わる（2人目を公開した日に無くなる）ので、ブラウザに覚えさせない（movedTo。
+  /team の 301 と同じ）。
 */
 export async function renderProfileAlias(c: Context<AppEnv>) {
-  const db = drizzle(c.env.DB, { schema })
-  const [members, blocks] = await Promise.all([listPublishedMembers(db), publishedBlocks(db)])
-  const profile = profileOf(blocks, members)
-  return profile ? movedTo(c, memberHref(profile.slug)) : c.notFound()
+  const solo = soloMember(await listPublishedMembers(drizzle(c.env.DB, { schema })))
+  return solo ? movedTo(c, memberHref(solo.slug)) : c.notFound()
 }
 
 /*
   ブロック1つぶんのページの描画。公開ページの本体。
 
-  slug が null ならトップ（並びの先頭）。そうでなければ URL が名指ししたページで、
-  見つからなければ 404。知らないページの名前も、中身が無くて出ていないブロックも
-  「その URL は無い」の一言に落とす。
+  key は URL の1語（/projects）で、/ と /hero はどちらも入口（canonical は sitePageLinks が
+  / を指す）。中身が無くて出ていないブロックは「その URL は無い」（404）。入口だけは
+  いつでも出る——サイトの入口まで 404 にすると、中身を入れる前に手詰まりになる。
 */
-export async function renderScreen(c: Context<AppEnv>, slug: string | null) {
+export async function renderScreen(c: Context<AppEnv>, key: BlockKey) {
   const db = drizzle(c.env.DB, { schema })
-  const [members, byKind, blocks, site] = await Promise.all([
+  const [members, byKind, site] = await Promise.all([
     listPublishedMembers(db),
     countPublishedByKind(db),
-    publishedBlocks(db),
     loadSiteSettings(db),
   ])
 
   const solo = soloMember(members)
   /*
-    1人のサイトで Team を置いているあいだ、Team のページは無い——その位置には
-    その人のプロフィールが並ぶ（profileOf）。貼られた /team は死なせずにその人の
-    ページへ寄せる。
+    1人のサイトに Team のページは無い——その位置にはその人のプロフィールが並ぶ
+    （site.ts の pageList）。貼られた /team は死なせずにその人のページへ寄せる。
 
     2人目を公開した日に /team はまた 200 に戻る。行き先がデータで変わる転送なので、
     ブラウザには覚えさせない（movedTo）——覚えさせていたころは、2人目を公開した
     あとも、一度寄せられた人だけが Team へ着けずにプロフィールへ運ばれ続けた。
   */
-  const profile = profileOf(blocks, members)
-  if (slug === 'team' && profile) {
-    return movedTo(c, memberHref(profile.slug))
-  }
+  if (key === 'team' && solo) return movedTo(c, memberHref(solo.slug))
 
   const { filter, memberId } = readFilter(c, kindsOf(byKind), members)
-  const { pages, counted } = await sitePages(db, blocks, members, filter, byKind, site)
-
-  /*
-    出せるページが1つも無いとき（置いたブロックが全部非公開、など）。
-    トップだけは 200 で「まだ何もありません」を出す。サイトの入口まで 404 に
-    すると、管理画面に入って直す前に手詰まりになる。ほかの URL は素直に 404。
-  */
-  if (!pages.length) {
-    if (slug) return c.notFound()
-    return c.html(
-      <Layout
-        title={siteTitle(solo)}
-        description={siteDescription(solo, site)}
-        canonical={`${SITE.origin}/`}
-        nav={[]}
-        footer={<SiteSocials site={site} />}
-        // 何も出ていないのは、構成に公開中のブロックが無いから。直す場所はそこ
-        admin={await adminHref(c, '/admin/blocks')}
-      >
-        <Empty>まだ何も置いていません</Empty>
-      </Layout>,
-    )
-  }
-
+  const { pages, counted } = await sitePages(db, members, filter, byKind, site)
   const links = sitePageLinks(pages, filter, solo)
   /*
-    並びの先頭がプロフィール（1人のサイトで Hero を外し、Team を先頭に置いた
-    構成）。そのページは /members/<slug> にあり、描くのも個人ページの経路
-    なので、入口はそこへ送る。構成しだいで変わる行き先なので 302。
-  */
-  const [first] = pages
-  const head = links[0]
-  if (!slug && first?.kind === 'profile' && head) return c.redirect(head.href, 302)
-
-  /*
-    入口は / と /<slug>（いまなら /hero）の2つで開ける。並びの中では / に
-    寄せてあるので、/<slug> で来たぶんも同じページに当てる——同じ1枚なので、
-    404 にはしない。canonical は sitePageLinks が / を指している。
     そのページに効かない絞り込みを付けて来た URL（手で打った /contact?kind=work）も
-    同じページに当たる（ページは slug で引く。目次の行き先には pageQuery が付けない）。
+    同じページに当たる（ページは key で引く。目次の行き先には pageQuery が付けない）
   */
-  const index =
-    slug === null ? 0 : pages.findIndex((page) => page.kind === 'block' && page.slug === slug)
-  const current = pages[index]
-  const link = links[index]
-  // プロフィールのページは /members/<slug> にしか無いので、ここでは当たらない
+  const current = pages.find((page) => page.kind === 'block' && page.key === key)
+  const link = links.find((one) => one.key === key)
   if (!link || current?.kind !== 'block') return c.notFound()
 
   // ここで初めて作品の行を引く（一覧と、入口の押し手を出すかどうか）。ほかのページでは1件も取ってこない
@@ -230,14 +174,12 @@ export async function renderScreen(c: Context<AppEnv>, slug: string | null) {
     ...counted,
     projects: { ...counted.projects, ...listed },
     // さがす欄と横の見本は Projects のページだけ（blocks.tsx の projects の live）
-    find: current.block.type === 'projects' ? readFind(c) : undefined,
+    find: key === 'projects' ? readFind(c) : undefined,
     // 入口の作品は、一覧（Projects）への1本を出すときだけ
-    featured: current.block.type === 'hero' && counted.band ? await listFeaturedItems(db) : [],
+    featured: key === 'hero' && counted.band ? await listFeaturedItems(db) : [],
   }
 
-  const rendered = renderBlock(current.block, data, false, {
-    takesMail: takesMail(c.env, site),
-  })
+  const rendered = renderBlock(key, data, false, { takesMail: takesMail(c.env, site) })
   // sitePages が並べたページなので、ここで null は返らない
   if (!rendered) return c.notFound()
 
@@ -248,12 +190,16 @@ export async function renderScreen(c: Context<AppEnv>, slug: string | null) {
     node: rendered.node,
     // 説明文はこのページに出ているものから作る（renderBlock が持っている）
     description: rendered.description,
-    jsonLd: firstOnly(links, link, siteJsonLd(members, site)),
+    /*
+      サイトの名乗り（構造化データ）は入口にだけ載せる。ほかのページで同じ人・同じ器を
+      もう一度名乗らない（CLAUDE.md「1ページ = 1ドキュメント」）
+    */
+    jsonLd: key === 'hero' ? siteJsonLd(members, site) : undefined,
     // Contact では足元に行き先を出さない（本文の連絡先の表に同じ行き先がある。SiteSocials）
-    footer: <SiteSocials site={site} contact={current.block.type === 'contact'} />,
-    adminPath: blockAdminPath(current.block),
+    footer: <SiteSocials site={site} contact={key === 'contact'} />,
+    adminPath: blockAdminPath(key),
     // 幕は外から入口へ来たときだけ（サイトの中から戻るたびには待たせない。page-cache.ts の fromInside）
-    opening: current.block.type === 'hero' && !fromInside((name) => c.req.header(name)),
+    opening: key === 'hero' && !fromInside((name) => c.req.header(name)),
     owner: solo,
     status: statusLink(links, link.key, site),
   })

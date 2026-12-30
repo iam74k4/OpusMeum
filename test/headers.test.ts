@@ -167,7 +167,7 @@ describe('応答のヘッダ', () => {
     for (const path of [
       '/admin/members',
       '/admin/items',
-      '/admin/blocks',
+      '/admin/media',
       '/admin/site',
       '/admin/account',
     ]) {

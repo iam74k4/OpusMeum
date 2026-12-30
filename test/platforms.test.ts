@@ -27,10 +27,8 @@ describe('プラットフォームの選択肢', () => {
     expect(html).toContain('1 件の作品が使用中')
     expect(html).toContain('未使用')
     expect(html).toContain('href="/admin/platforms/cli/delete"')
-    // 足す枠の並び順は、いまの最後のあと
-    expect(html).toMatch(
-      /action="\/admin\/platforms" class="option">[\s\S]*name="sortOrder"[^>]*value="30"/,
-    )
+    // 並びは足した順で、変える欄は持たない（作品のフォームで選ぶときの順にしか使わない）
+    expect(html).not.toContain('name="sortOrder"')
     // 作品の一覧から入れる
     expect(await (await signed('/admin/items')).text()).toContain('href="/admin/platforms"')
   })
@@ -39,7 +37,7 @@ describe('プラットフォームの選択肢', () => {
     const signed = await signIn()
     const added = await signed('/admin/platforms', {
       method: 'POST',
-      body: form({ label: 'VS Code', sortOrder: '30' }),
+      body: form({ label: 'VS Code' }),
     })
     expect(added.status).toBe(303)
     expect(added.headers.get('location')).toBe('/admin/platforms?added=1#platform-vs-code')
@@ -68,27 +66,28 @@ describe('プラットフォームの選択肢', () => {
     expect(made?.sortOrder).toBe(40)
   })
 
-  it('直す。表示名と並び順を変えても key は変わらず、作品はそのまま指す', async () => {
+  it('直す。表示名を変えても key と並びは変わらず、作品はそのまま指す', async () => {
     const item = await seedItem({ platformKey: 'web', slug: 'site' })
     const signed = await signIn()
     const saved = await signed('/admin/platforms/web', {
       method: 'POST',
-      body: form({ label: 'Web アプリ', sortOrder: '５０' }),
+      body: form({ label: 'Web アプリ' }),
     })
     expect(saved.status).toBe(303)
     expect(await platforms()).toEqual([
+      { key: 'web', label: 'Web アプリ', sortOrder: 10 },
       { key: 'cli', label: 'CLI', sortOrder: 20 },
-      { key: 'web', label: 'Web アプリ', sortOrder: 50 },
     ])
     expect(await okText(`/apps/item/${item.slug}`)).toContain('Web アプリ')
-    // ほかの選択肢と同じ名前にはできない。読めない並び順も止める
-    for (const body of [{ label: 'cli' }, { label: 'Web', sortOrder: 'x' }] as Record<
-      string,
-      string
-    >[]) {
-      const refused = await signed('/admin/platforms/web', { method: 'POST', body: form(body) })
-      expect(refused.status).toBe(400)
-    }
+    // ほかの選択肢と同じ名前にはできない。打った字はその行に残す
+    const refused = await signed('/admin/platforms/web', {
+      method: 'POST',
+      body: form({ label: 'cli' }),
+    })
+    expect(refused.status).toBe(400)
+    const stopped = await refused.text()
+    expect(stopped).toContain('同じ名前の選択肢がもうあります')
+    expect(stopped).toMatch(/name="label" value="cli"[^>]*aria-label="Web アプリ の表示名"/)
     expect((await platforms()).find((one) => one.key === 'web')?.label).toBe('Web アプリ')
     expect((await signed('/admin/platforms/nope', { method: 'POST', body: form({}) })).status).toBe(
       404,
@@ -235,7 +234,9 @@ describe('新しい作品の初めの値', () => {
     const html = await (await signed('/admin/items/new?type=app')).text()
     expect(html).toMatch(new RegExp(`name="year"[^>]*value="${yearInJapan()}"`))
     expect(html).toMatch(/name="sortOrder"[^>]*value="80"/)
-    expect(html).toMatch(new RegExp(`<option value="${member.id}" selected="">`))
+    // 選ぶ相手が居ないので、担当の欄は出さずに値だけを送る
+    expect(html).toContain(`<input type="hidden" name="memberId" value="${member.id}"/>`)
+    expect(html).not.toContain('担当')
     // 年とプラットフォームは、畳んだ欄（details）の外
     const open = html.slice(html.indexOf('<h2 class="form-section__title">一覧の札</h2>'))
     const beforeDetails = open.slice(0, open.indexOf('<details'))

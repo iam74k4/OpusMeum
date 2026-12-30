@@ -8,7 +8,6 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
-import { BLOCK_KEYS, FIXED_BLOCK_KEYS } from '../blocks'
 import { ITEM_KIND_KEYS } from '../domain'
 import { PROVIDER_KEYS } from '../lib/oauth'
 
@@ -72,12 +71,11 @@ export const members = sqliteTable(
 )
 
 /*
-  追加のフォームの一度きりの札（form_key）。members・items・blocks の3つが持つ。
+  追加のフォームの一度きりの札（form_key）。members と items が持つ。
 
   管理画面は JavaScript を持たない HTML フォームなので、送信ボタンを押したあとに
   押せなくする手が無い。遅い回線で2度押すと、同じ中身の行が2つできていた
-  （日本語だけの題の作品は slug が毎回乱数で作られるので、slug の unique も効かない。
-  メモには自然なキーそのものが無い）。フォームを描くときに札を1枚作って hidden で
+  （日本語だけの題の作品は slug が毎回乱数で作られるので、slug の unique も効かない）。フォームを描くときに札を1枚作って hidden で
   持ち回し、行と一緒に書く。2度目の送信は同じ札で見つかり、新しい行を作らずに
   その行への保存として扱う（src/routes/admin/request.ts の newFormKey の注記）。
 
@@ -378,43 +376,10 @@ export const memberSlugRedirects = sqliteTable(
 )
 
 /*
-  トップページの並び。1行が1ブロック。
-
-  type の種類と、それぞれが何を出すかは src/blocks.ts が正。決まった中身を
-  持つもの（apps・team …）は title と body を使わず、置く場所だけを持つ。
-  打ち込むもの（ひとこと・数字 …）は title と body に中身が入る。body の
-  読み方は種類ごとに違い、メンバーの skills_text と同じく1行1件で持つ。
-
-  空のときは DEFAULT_BLOCKS の並びで描く（真っ白なトップを出さない）。
-
-  決まった中身の種類は1つずつしか置けない（src/blocks.ts の FIXED_BLOCK_KEYS）。
-  それを DB でも持つのが blocks_fixed_once（その種類の行だけに効く部分一意索引）。
-  「読んでから足す」だけで守っていたころは、二重送信で hero〜contact が2組になり、
-  同じ URL がページの並びに2度並んだ（当時は画面の底の「次」が自分自身を指して
-  入口から先へ進めなくなった）。
+  D1 にはまだ、外したページ構成の表（blocks）がある。サイトの並びは src/blocks.ts の BLOCK_KEYS に
+  決まり、読む・書く側から先に外した。落とすのは principles_text（members の注記）と同じく、
+  この版がどの環境にも出たあとの次のリリース
 */
-export const blocks = sqliteTable(
-  'blocks',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    type: text('type', { enum: BLOCK_KEYS }).notNull(),
-    title: text('title').notNull().default(''),
-    body: text('body').notNull().default(''),
-    published: integer('published').notNull().default(0),
-    sortOrder: integer('sort_order').notNull().default(0),
-    // 追加のフォームの一度きりの札（members の下の form_key の注記）。打ち込むものだけが持つ
-    formKey: text('form_key').unique(),
-    createdAt: text('created_at').notNull().default(now),
-    updatedAt: text('updated_at').notNull().default(now),
-  },
-  (t) => [
-    index('idx_blocks_order').on(t.sortOrder),
-    // 値は DDL に焼き込む（索引の条件に束縛変数は置けない）。一覧は src/blocks.ts が正
-    uniqueIndex('blocks_fixed_once')
-      .on(t.type)
-      .where(sql`${t.type} in (${sql.raw(FIXED_BLOCK_KEYS.map((key) => `'${key}'`).join(', '))})`),
-  ],
-)
 
 /*
   管理画面から変えられる、サイト全体の設定。公開文言・連絡先（site.*）。前の「見た目」
@@ -624,7 +589,6 @@ export type Item = typeof items.$inferSelect
 export type ItemShot = typeof itemShots.$inferSelect
 export type Platform = typeof platforms.$inferSelect
 export type User = typeof users.$inferSelect
-export type Block = typeof blocks.$inferSelect
 
 // 競合した D1 batch を原子的に中止するための1行。内容の履歴ではない。
 export const editGuard = sqliteTable(

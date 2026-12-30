@@ -1,6 +1,5 @@
 import { and, asc, count, eq, ne, sql } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
-import { blockType, DEFAULT_BLOCKS } from '../blocks'
 import {
   type FeaturedItem,
   type IconItem,
@@ -261,15 +260,6 @@ export function listPublishedItemKeys(db: Db) {
 }
 
 /*
-  公開中の項目の数。管理画面の構成が「Projects が公開ページに出るか」を知らせるのに
-  使う（src/routes/admin/blocks.tsx の siteCounts）。行の中身を引かずに数える。
-*/
-export async function countPublishedItems(db: Db, scope: ItemScope = {}) {
-  const [row] = await db.select({ n: count() }).from(schema.items).where(itemsWhere(scope))
-  return row?.n ?? 0
-}
-
-/*
   区分ごとの公開中の件数。区分の絞り込み（両方の区分に項目があるときだけ並べる）と、
   個人ページの帯の「個人開発 5 · 業務 2」に使う。memberId を渡せばその人のぶん。
 
@@ -316,108 +306,4 @@ export async function saveSiteSettings(db: Db, site: SiteSettings, version?: str
   if (version !== undefined)
     await db.batch([guardEdit(db, sql`${settingsSnapshot('site.')} = ${version}`), write])
   else await write
-}
-
-/* ------------------------------------------------------------- 構成 */
-
-// 構成の行（並び順）。公開ページの並び（publishedBlocks）と管理画面の構成の一覧が読む
-export const listBlocks = (db: Db): Promise<schema.Block[]> =>
-  db.query.blocks.findMany({
-    orderBy: [asc(schema.blocks.sortOrder), asc(schema.blocks.id)],
-  })
-
-// 何も置いていないときの並び。id は 0 で、DB には無い
-export function defaultBlocks(): schema.Block[] {
-  return DEFAULT_BLOCKS.map((type, index) => ({
-    id: 0,
-    type,
-    title: '',
-    body: '',
-    published: 1,
-    sortOrder: (index + 1) * 10,
-    formKey: null,
-    createdAt: '',
-    updatedAt: '',
-  }))
-}
-
-/*
-  公開ページが描く並び。
-  1行も無ければ既定の並び。1行でもあれば、公開中のものだけ。
-  「全部非公開」と「まだ何も置いていない」を分けるため、published で絞る前に数える
-
-  決まった中身の種類（hero・projects・team・contact）は、並びの先頭の1行だけを
-  採る。DB の部分一意索引（blocks_fixed_once）ができる前に二重送信で2行になった
-  D1 でも、同じ URL がページの並びに2度並んで目次に同じ行き先が2行出る、を
-  起こさないための読む側の受け（移行 0009 も同じ行を残して片付ける）。
-*/
-export async function publishedBlocks(db: Db): Promise<schema.Block[]> {
-  const rows = await listBlocks(db)
-  if (rows.length === 0) return defaultBlocks()
-  const placed = new Set<string>()
-  return rows.filter((row) => {
-    if (row.published !== 1) return false
-    if (blockType(row.type)?.kind !== 'fixed') return true
-    if (placed.has(row.type)) return false
-    placed.add(row.type)
-    return true
-  })
-}
-
-/*
-  並び順を 10 刻みで振り直す（足したページを Contact の手前に入れるときに呼ぶ）。同じ値が並ばない。
-
-  1行ずつ await せず batch で送る。途中で止まると、振り直しの済んだ行と
-  済んでいない行が混じり、同じ sortOrder が並ぶ——この関数が防ぎたかった状態——
-  で終わってしまうため
-*/
-export async function reorderBlocks(db: Db, ids: number[]) {
-  const updates = ids.map((id, index) =>
-    db
-      .update(schema.blocks)
-      .set({ sortOrder: (index + 1) * 10 })
-      .where(eq(schema.blocks.id, id)),
-  )
-  const [first, ...rest] = updates
-  if (!first) return
-  await db.batch([first, ...rest])
-}
-
-/*
-  何も置いていない DB に、既定の並びを行にする。1行でもあれば何もしない。
-  行を足したかどうかを返す（「この並びから始める」が、何もしていないのに
-  「保存しました」と出さないため）。
-
-  「数えてから足す」を2文で書かない。2本の送信が同時に来ると、どちらも0件と
-  数えて両方が足し、hero〜contact が2組になっていた（同じ URL がページの並びに
-  2度並び、目次に同じ行き先が2行出る）。1文の INSERT … SELECT … WHERE NOT EXISTS は
-  SQLite の中で原子的に動くので、数えると足すの間に割り込めない。それでも
-  重なったときの最後の受けが ON CONFLICT DO NOTHING（blocks_fixed_once）。
-
-  値はコードの定数（DEFAULT_BLOCKS）で、束縛変数として渡している。
-*/
-export async function initBlocks(db: Db): Promise<boolean> {
-  const rows = sql.join(
-    DEFAULT_BLOCKS.map((type, index) => sql`(${type}, ${(index + 1) * 10})`),
-    sql`, `,
-  )
-  const result = await db.run(sql`
-    insert into ${schema.blocks} (type, published, sort_order)
-    select column1, 1, column2 from (values ${rows})
-    where not exists (select 1 from ${schema.blocks})
-    on conflict do nothing
-  `)
-  return (result.meta?.changes ?? 0) > 0
-}
-
-/*
-  何も置いていない DB に最初の1つを足すときは、先に既定の並びを行にする。
-
-  0件のトップは既定の並びで描いているので、見えているものは Hero〜Contact。
-  そこへ1つ足したときに、その1つだけの DB になって5節が消えるのは、
-  足した人から見れば「足したのに減った」になる
-*/
-export async function ensureBlocks(db: Db): Promise<schema.Block[]> {
-  await initBlocks(db)
-  return listBlocks(db)
 }

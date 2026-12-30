@@ -140,7 +140,8 @@ export async function mediaBackup({ mode, directory, local = false, persistTo, s
     ...new Set(
       queries
         .flatMap((result) => result.results)
-        // 前の音楽の札のジャケット（site.musicArt。札は外した。行と画像を管理画面の「画像と容量」の口で片付けるまで控えに含める）は1行に1曲で並ぶ
+        // 外した音楽の札のジャケット（site.musicArt）は1行に1曲で並ぶ。いまの D1 にこの行は無いが、
+        // 札があったころの写しも同じ手で戻せるように、music/ のキーと一緒に読み続ける
         .flatMap((row) => String(row.url).split('\n'))
         .map((url) => url.replace(/^\/images\//, ''))
         .filter((key) => mediaKey.test(key)),

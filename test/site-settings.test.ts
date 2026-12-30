@@ -20,7 +20,6 @@ import {
 beforeEach(resetDb)
 
 const configured: SiteSettings = {
-  tagline: '小さなものを、丁寧につくる。',
   heroLead: '開発したサービスと取り組みを紹介しています。',
   heroRoles: 'System Engineer\niOS Developer',
   contactLead: '開発に関するご相談をお待ちしています。',
@@ -62,7 +61,6 @@ describe('サイト設定', () => {
     await db().delete(schema.settings)
     await touch()
     expect(await loadSiteSettings(db())).toEqual({
-      tagline: SITE.tagline,
       heroLead: SITE.heroLead,
       heroRoles: '',
       contactLead: SITE.contactLead,
@@ -215,7 +213,7 @@ describe('サイト設定', () => {
       method: 'POST',
       body: form({
         ...configured,
-        tagline: 'あ'.repeat(SITE_SETTING_LIMITS.tagline + 1),
+        contactLead: 'あ'.repeat(SITE_SETTING_LIMITS.contactLead + 1),
         email: 'hello@example.test?bcc=other@example.test',
         github: 'javascript:alert(1)',
         instagram: 'instagram.com/opusmeum',
@@ -224,7 +222,7 @@ describe('サイト設定', () => {
     })
     expect(response.status).toBe(400)
     const html = await response.text()
-    expect(html).toContain('80 字まで')
+    expect(html).toContain('120 字までにしてください')
     expect(html).toContain('メールアドレスを1つ')
     // GitHub・Instagram・X の3欄とも、欄ごとに理由を返す
     expect(html.match(/https:\/\/ で始まる URL/g)?.length).toBeGreaterThanOrEqual(3)
@@ -583,8 +581,8 @@ describe('受付状況と相談の流れ', () => {
     expect(page).not.toContain('placement-hint')
     expect(page).not.toContain('公開中のサイトを見る')
     // たまにしか開かない画面は、ナビではなく足元から
-    expect(page).toContain('<a href="/admin/blocks">ページ構成 →</a>')
     expect(page).toContain('<a href="/admin/media">画像と容量 →</a>')
+    expect(page).toContain('<a href="/admin/account">アカウント →</a>')
   })
 
   it('組の説明の欄は2行。打った改行は文の継ぎ目に畳んで1組1行で持つ', async () => {

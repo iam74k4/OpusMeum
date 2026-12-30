@@ -1,9 +1,7 @@
 import type { Child } from 'hono/jsx'
-import { blockLines, blockShown, blockTexts, blockType, itemStory, memberUnits } from '../../blocks'
-import type * as schema from '../../db/schema'
+import { type BlockKey, blockShown, itemStory, memberUnits } from '../../blocks'
 import { KIND_LABEL, KIND_NAME } from '../../domain'
 import { findHit, findWords, parsePairs } from '../../lib/format'
-import { plainText } from '../../lib/markdown'
 import { heroRoleWords, SITE } from '../../site'
 import {
   Contact,
@@ -14,46 +12,29 @@ import {
   Finder,
   Hero,
   HeroRoles,
-  HiddenHeading,
   ItemRow,
   ItemStories,
   itemFindText,
-  LinkList,
   langOf,
   MemberCardCompact,
   MemberCardWide,
-  Note,
-  NowList,
-  Numbers,
-  OwnSocials,
   Peek,
   Phrases,
   ProfileWhole,
   Screen,
   ScreenSection,
   SectionHead,
-  Statement,
-  Timeline,
   TypedWords,
 } from '../../ui/components'
 import { FIND_FROM, siteCountsOf, soloMember, type TopData } from './data'
 import { memberHref } from './member-page'
-import {
-  describe,
-  excerpt,
-  joinParts,
-  lineDigest,
-  metricDigest,
-  nameWithRole,
-  siteDescription,
-} from './meta'
+import { describe, joinParts, metricDigest, nameWithRole, siteDescription } from './meta'
 
 /*
   ブロック1つを描いた結果。
 
-  id は DOM のアンカー（#projects）、slug は URL の1語（/projects）。同じ文字列を
-  わざと2つ持たせてある。全体ページは id で、ページごとの URL は slug で同じ
-  節を指すので、どちらか片方だけを変えたくなったときに変える先が見える。
+  id は節の印（#projects）。ページごとの URL の1語（/projects）と同じ名前で、全体ページの
+  1人のサイトのプロフィールだけが profile になる。
 
   description はこのページの説明文（<head> に載る）。中身を持っているここで
   作る——呼ぶ側はブロックの中を知らないので、ここで作らないと「サイトの説明」
@@ -61,42 +42,18 @@ import {
 */
 export type Rendered = {
   id: string
-  slug: string
-  // 独立ページの目次に出す名前。入口だけはロゴがその役目を持つ
+  // 目次に出す名前。null は入口（ロゴがその役目を持つ）
   nav: string | null
-  /*
-    全体ページの目次に行を持つか。1つの文書では目に見える見出しだけを並べる。
-    独立ページの目次は、見出しの有無に関わらず行き先を持つ
-  */
-  toc: boolean
-  /*
-    <title> のうち、このページの名前の部分（pageTitle に渡す）。名前の無いページの
-    文の頭（excerpt）もここで作る——中身を持っているのはここだけなので。
-    null は入口（サイトの題を使う）
-  */
+  // <title> のうち、このページの名前の部分（pageTitle に渡す）。null は入口（サイトの題を使う）
   title: string | null
   description: string
   node: Child
 }
 
 /*
-  「1行1件」を並べる4つの、列の描き方。ここだけが種類ごとに違う（行の開き方・
-  見出し・説明文・目次の名前は同じなので、renderBlock の分岐は1本にまとめてある）。
-*/
-const ROW_LISTS = {
-  now: NowList,
-  numbers: Numbers,
-  links: LinkList,
-  timeline: Timeline,
-} as const
-
-/*
   ブロック1つを節に描く。中身が無ければ null を返し、節ごと出さない
-  （見出しだけ残さない）。
-
-  決まった中身のもの（projects・team …）は id を type と同じにして、
-  #projects のようなアンカーと /projects という URL の1語を保つ。
-  打ち込むものは block-<id>（この名前の形は routes.ts の PAGE_NAME も知っている）。
+  （見出しだけ残さない）。種類（id）がそのまま #projects のようなアンカーと
+  /projects という URL の1語になる。
 
   whole は「全体ページ（/all）の1節として描くか」。false ならブロック1つが1ページ
   （1ページ = 1ドキュメント）で、節の見出しはここで h1 に上がる。全体ページでは
@@ -110,21 +67,16 @@ const ROW_LISTS = {
   takesMail は Contact に送る欄を出すか（contact.ts の takesMail）。
 */
 export function renderBlock(
-  block: schema.Block,
+  id: BlockKey,
   data: TopData,
   whole: boolean,
   options: { projectsBase?: string; takesMail?: boolean } = {},
 ): Rendered | null {
-  const type = blockType(block.type)
-  if (!type || !blockShown(block, siteCountsOf(data))) return null
+  if (!blockShown(id, siteCountsOf(data))) return null
   const { members, projects, kinds, filter, showMember, band } = data
   const site = data.site ?? SITE
 
-  const id = type.kind === 'fixed' ? type.key : `block-${block.id}`
-  // 見出しが空なら、フォームの初期値と同じ名前（それも無ければ種類の名前）
-  const title = block.title || ('title' in type && type.title) || type.label
-
-  switch (block.type) {
+  switch (id) {
     case 'hero': {
       const solo = soloMember(members)
       const name = solo?.name ?? SITE.name
@@ -137,9 +89,7 @@ export function renderBlock(
       if (whole) {
         return {
           id,
-          slug: id,
           nav: null,
-          toc: false,
           title: null,
           description: describe(siteDescription(solo, site)),
           node: (
@@ -165,7 +115,7 @@ export function renderBlock(
         大見出しは打ち替える言葉（サイト設定の heroRoles。何をする人か）。言葉が2つ以上なら、
         下に職種の一覧を並べ、いま打っている言葉に印を付ける（待たずに全部を読める）。その人の
         一文（members.headline）は入口に出さない（持ち主が外した）。言葉が無ければ、1人のサイトは
-        その人の肩書き（無ければ名前）、2人以上ならサイトの一言を、打たずに置く。名前を真ん中に
+        その人の肩書き（無ければ名前）、2人以上なら既定の一文（SITE.tagline）を、打たずに置く。名前を真ん中に
         据えた前の入口は、持ち主が「ださい。Profile で出る」と外した——名前は大見出しの上の札
         （「名前・所在地」）が受ける。札は採る側が最初に探すもの。
 
@@ -175,7 +125,7 @@ export function renderBlock(
         枠線だけの2本目（Cta の quiet）。
       */
       const typed = heroRoleWords(site)
-      const statement = solo ? solo.role || solo.name : site.tagline
+      const statement = solo ? solo.role || solo.name : SITE.tagline
       // 札に肩書きは出さない（大見出しが職種を言う）。名前が大見出しになるときは名前も外す
       const eyebrow = solo
         ? [typed.length || solo.role ? solo.name : '', solo.location].filter(Boolean)
@@ -183,9 +133,7 @@ export function renderBlock(
       const profile = data.profile
       return {
         id,
-        slug: id,
-        nav: type.label,
-        toc: false,
+        nav: null,
         title: null,
         // 入口はサイトそのもののページ。名乗りと同じ文をそのまま出す
         description: describe(siteDescription(solo, site)),
@@ -248,9 +196,7 @@ export function renderBlock(
       const finder = live && (projects.total >= FIND_FROM || find !== '')
       return {
         id,
-        slug: id,
         nav: 'Projects',
-        toc: true,
         title: 'Projects',
         /*
           件数と区分は、このページに出ている絞り込みそのもの。そのあとに、
@@ -370,26 +316,20 @@ export function renderBlock(
         const person = data.profile
         return {
           id: 'profile',
-          slug: 'profile',
           nav: 'Profile',
-          toc: true,
           title: 'Profile',
           description: describe(`${person.name}のプロフィール`),
           node: (
             <Screen id="profile" label="Profile">
               <SectionHead title="Profile" />
-              <ProfileWhole member={person} {...memberUnits(person)}>
-                <OwnSocials member={person} site={site} />
-              </ProfileWhole>
+              <ProfileWhole member={person} {...memberUnits(person)} />
             </Screen>
           ),
         }
       }
       return {
         id,
-        slug: id,
         nav: 'Team',
-        toc: true,
         title: 'Team',
         // 人数は数えない（「1 member」と数えて告知しない）。名前と職種を並べる
         description: describe(joinParts('メンバー', members.map(nameWithRole).join('、'))),
@@ -422,9 +362,7 @@ export function renderBlock(
     case 'contact':
       return {
         id,
-        slug: id,
         nav: 'Contact',
-        toc: true,
         title: 'Contact',
         description: describe(site.contactLead),
         node: (
@@ -443,93 +381,5 @@ export function renderBlock(
           />
         ),
       }
-
-    // 打ち込むもの。独立ページには必ず目次の行き先を持たせる
-
-    case 'statement':
-      return {
-        id,
-        slug: id,
-        nav: type.label,
-        toc: false,
-        // 名前を持たないページ。題はその一文の頭（入口と同じ題にしない）
-        title: excerpt(block.title),
-        // 大きく出る一文が、このページの全部。説明文もそれと添え書きで足りる
-        description: describe(joinParts(block.title, blockTexts(block.body).join(' '))),
-        node: (
-          // 見出しを持たないページなので region の名前も無い（その一文が見出しそのもの）
-          <Screen id={id}>
-            <Statement text={block.title} notes={blockTexts(block.body)} h1={!whole} />
-          </Screen>
-        ),
-      }
-
-    /*
-      ここから下は body を1行1件（メモだけは段落）で持つもの。行の開き方は
-      src/blocks.ts の blockLines / blockTexts が正——ページに出るか（blockShown）も
-      同じ式を読む。ここで直接 parseLines を書くと、公開側だけ落とす行が
-      できた日に、管理画面の「出る / 出ない」だけが静かに古いままになる。
-
-      行を並べるだけの4つは、違うのが列の描き方（ROW_LISTS）1つだけなので、
-      分岐を1本にしてある。`default` を置かないのは、ブロックの種類を足したときに
-      TS2366 で落ちてほしいから（CLAUDE.md「ブロックの種類を増やす」）。
-    */
-    case 'now':
-    case 'numbers':
-    case 'links':
-    case 'timeline': {
-      const rows = blockLines(type.key, block.body)
-      const List = ROW_LISTS[block.type]
-      return {
-        id,
-        slug: id,
-        nav: title,
-        toc: true,
-        title,
-        description: describe(joinParts(title, lineDigest(type.key, rows))),
-        node: (
-          <Screen id={id} label={title}>
-            <SectionHead title={title} h1={!whole} />
-            <List rows={rows} />
-          </Screen>
-        ),
-      }
-    }
-
-    /*
-      メモ。見出しは空けてよい（段落だけのページ）——管理画面も「空なら『メモ』」と
-      言って保存を通す。
-
-      見出しを空けても、名前は種類の名前（title の控え。「メモ」）で持ち、
-      読み上げの h1（HiddenHeading）と region の名前に使う（ページは h1 を
-      ちょうど1つ持つ）。目に見える見出しは置かない（書いた人が空けた）ので、
-      全体ページの目次には並べない（toc）。<title> は最初の段落の頭（「メモ」だと、見出しの
-      無いメモどうしが同じ題になる）。
-    */
-    case 'note': {
-      const texts = blockTexts(block.body)
-      // 題と説明文は記号（**・[](）・「- 」）を外した字で（src/lib/markdown.ts の plainText）
-      const plain = texts.map(plainText)
-      const headed = block.title !== ''
-      return {
-        id,
-        slug: id,
-        nav: title,
-        toc: headed,
-        title: headed ? title : excerpt(plain[0] ?? title),
-        // 段落そのもの。見出しを持たないメモは本文だけで説明になる
-        description: describe(joinParts(block.title, plain.join(' '))),
-        node: (
-          <Screen id={id} label={title}>
-            {headed ? (
-              <SectionHead title={title} h1={!whole} />
-            ) : (
-              <HiddenHeading text={title} h1={!whole} />
-            )}
-            <Note paragraphs={texts} rich />
-          </Screen>
-        ),
-      }
-    }
   }
 }

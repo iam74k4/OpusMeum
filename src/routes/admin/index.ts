@@ -3,8 +3,6 @@ import type { AppEnv } from '../../env'
 import { touchSiteOnWrite } from '../../lib/page-cache'
 import { accountRoutes } from './account'
 import { authRoutes } from './auth'
-import { blockPreviewRoutes } from './block-preview'
-import { blockRoutes } from './blocks'
 import { itemRoutes } from './items'
 import { mediaRoutes } from './media'
 import { memberRoutes } from './members'
@@ -36,7 +34,6 @@ const walled = new Hono<AppEnv>()
 walled.use('*', requireAuth)
 walled.use('*', readAdminForm)
 walled.route('/', previewRoutes)
-walled.route('/', blockPreviewRoutes)
 walled.use('*', touchSiteOnWrite)
 
 /*
@@ -49,7 +46,6 @@ walled.route('/', memberRoutes)
 walled.route('/', itemRoutes)
 walled.route('/', platformRoutes)
 walled.route('/', mediaRoutes)
-walled.route('/', blockRoutes)
 walled.route('/', siteSettingsRoutes)
 walled.route('/', accountRoutes)
 
