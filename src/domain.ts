@@ -45,7 +45,7 @@ export const KIND_PATH = Object.fromEntries(
   ITEM_KINDS.map((kind) => [kind.key, kind.path]),
 ) as Record<ItemKind, (typeof ITEM_KINDS)[number]['path']>
 
-export const isItemKind = (value: string): value is ItemKind =>
+const isItemKind = (value: string): value is ItemKind =>
   ITEM_KIND_KEYS.some((kind) => kind === value)
 
 // フォームと query の区分の読み方。知らない値・無い値は先頭の区分
@@ -80,7 +80,7 @@ export const ITEM_STATUSES = [
   { key: 'discontinued', label: '終了', name: 'Discontinued' },
 ] as const
 
-export type ItemStatus = (typeof ITEM_STATUSES)[number]['key']
+type ItemStatus = (typeof ITEM_STATUSES)[number]['key']
 
 export const isItemStatus = (value: string): value is ItemStatus =>
   ITEM_STATUSES.some((status) => status.key === value)

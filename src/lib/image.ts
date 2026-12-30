@@ -17,7 +17,7 @@
   content-type が KV に残っていたら、画像として返さずに添付として返す。
 */
 
-export type ImageFormat = {
+type ImageFormat = {
   type: string
   extension: string
   label: string
@@ -44,7 +44,7 @@ export const IMAGE_LABELS = IMAGE_FORMATS.map((format) => format.label).join('�
   しておく（Chrome の canPlayType は video/quicktime を再生できると答えず、配る側の許可リストも
   増やさずに済む）
 */
-export const VIDEO_FORMATS: readonly ImageFormat[] = [
+const VIDEO_FORMATS: readonly ImageFormat[] = [
   { type: 'video/mp4', extension: 'mp4', label: 'MP4' },
 ]
 
@@ -109,7 +109,7 @@ const formatByType = (type: string) => IMAGE_FORMATS.find((format) => format.typ
   寸法は映像の tkhd（表示の幅と高さ。16.16 の固定小数）。行列が 90° / 270° の回転
   （iPhone の縦の動画）なら縦横を入れ替える。読めなければ寸法なしで返す。
 */
-export type VideoProblem = 'hevc' | 'codec'
+type VideoProblem = 'hevc' | 'codec'
 
 export function sniffVideo(
   bytes: Uint8Array,

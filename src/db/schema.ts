@@ -50,12 +50,6 @@ export const members = sqliteTable(
     skillsText: text('skills_text').notNull().default(''),
     // 1行 = 「期間 | 会社・学校 | 役割・学科」（2列目が太い1行目、3列目が小さい2行目）
     careerText: text('career_text').notNull().default(''),
-    /*
-      D1 にはまだ、外した Principles の列（principles_text。既定値つき）がある。expand → contract の
-      1段目として、ここ（読む・書く側）から先に外した——この版がどの環境にも出たあとの次のリリースで、
-      移行が列を落とす（CLAUDE.md「移行」）。同じリリースで落とすと、移行のあとデプロイまでのあいだ、
-      前の版が無い列を SELECT して落ちる
-    */
     // /images/<key>（KV にアップロードしたもの）か /assets/...（同梱）。null なら頭文字
     avatarUrl: text('avatar_url'),
     github: text('github'),
@@ -376,14 +370,7 @@ export const memberSlugRedirects = sqliteTable(
 )
 
 /*
-  D1 にはまだ、外したページ構成の表（blocks）がある。サイトの並びは src/blocks.ts の BLOCK_KEYS に
-  決まり、読む・書く側から先に外した。落とすのは principles_text（members の注記）と同じく、
-  この版がどの環境にも出たあとの次のリリース
-*/
-
-/*
-  管理画面から変えられる、サイト全体の設定。公開文言・連絡先（site.*）。前の「見た目」
-  （theme.*。アクセント色と書体）の行が残っていても読まない——見た目は1つに決めた。
+  管理画面から変えられる、サイト全体の設定。公開文言・連絡先（site.*）。
 
   列を増やさず key-value にしているのは、設定が1つ増えるたびに移行を
   書かずに済ませるため。文言と連絡先の検査は src/site.ts が正で、ここは保存した結果を

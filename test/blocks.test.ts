@@ -1,9 +1,8 @@
-import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BLOCK_KEYS } from '../src/blocks'
 import { SITE } from '../src/site'
 import { SectionHead } from '../src/ui/components'
-import { get, okText, resetDb, seedItem, seedMember, signIn, touch } from './helpers'
+import { get, okText, resetDb, seedItem, seedMember, signIn } from './helpers'
 
 beforeEach(resetDb)
 
@@ -66,36 +65,9 @@ describe('サイトの並び', () => {
   })
 })
 
-/*
-  並びを D1 に持っていたころの表（blocks）は、落とすのを次のリリースに回してある（移行は
-  deploy より先に流れるので、読まなくする版を先に出す。CLAUDE.md の「移行」）。残っている行が
-  サイトを動かさないことと、前の URL が開かないことを、表を落とすまでここで押さえる。
-*/
-describe('D1 に残っている並びの行', () => {
-  const PATHS = ['/', '/projects', '/contact', '/members/okazaki', '/sitemap.xml']
-
-  it('どんな行があっても、公開ページは変わらない', async () => {
-    await seedMember({ skillsText: 'C# | 3年以上', careerText: '2024.03 | 入社 | ある会社' })
-    await seedItem({ slug: 'appmixer', body: '背景です。' })
-    const before = await Promise.all(PATHS.map((path) => okText(path)))
-
-    await env.DB.batch(
-      [
-        "INSERT INTO blocks (id, type, title, body, published, sort_order) VALUES (3, 'note', 'メモ', '残った段落です。', 1, 5)",
-        "INSERT INTO blocks (id, type, title, body, published, sort_order) VALUES (4, 'projects', '', '', 0, 10)",
-        "INSERT INTO blocks (id, type, title, body, published, sort_order) VALUES (5, 'contact', '', '', 1, 1)",
-      ].map((sql) => env.DB.prepare(sql)),
-    )
-    try {
-      await touch()
-      expect(await Promise.all(PATHS.map((path) => okText(path)))).toEqual(before)
-      expect((await get('/block-3')).status).toBe(404)
-    } finally {
-      await env.DB.prepare('DELETE FROM blocks').run()
-    }
-  })
-
-  it('ページ構成の画面は無い', async () => {
+// 並びはコードの1か所（src/blocks.ts の BLOCK_KEYS）で決まり、足す・並べ替える画面は持たない
+describe('ページ構成の画面', () => {
+  it('どの URL も 404', async () => {
     const signed = await signIn()
     for (const path of ['/admin/blocks', '/admin/blocks/new', '/admin/preview/blocks/3']) {
       expect((await signed(path)).status, path).toBe(404)

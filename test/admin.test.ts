@@ -2694,44 +2694,6 @@ describe('メンバーのフォーム', () => {
 })
 
 /*
-  大事にしていること（Principles）は持ち主が外した。列（principles_text）は定義から外し、次の
-  リリースで落とすまで D1 にだけ残る（移行は deploy より先に流れる。expand → contract。
-  src/db/schema.ts の members）——そのあいだ、フォームは欄を出さず、保存も列に触らない
-  （前のコードへ戻したときに、書いた組が消えていないように）
-*/
-describe('前の「大事にしていること」の列', () => {
-  const principlesOf = async (id: number) =>
-    (
-      await env.DB.prepare('SELECT principles_text AS value FROM members WHERE id = ?')
-        .bind(id)
-        .first<{ value: string }>()
-    )?.value
-
-  it('フォームに欄を出さず、保存しても列の値はそのまま', async () => {
-    const member = await seedMember()
-    await env.DB.prepare('UPDATE members SET principles_text = ? WHERE id = ?')
-      .bind('元の組 | 元の説明', member.id)
-      .run()
-    const signed = await signIn()
-    const page = await (await signed(`/admin/members/${member.id}/edit`)).text()
-    expect(page).not.toContain('principleTitle')
-    expect(page).not.toContain('大事にしていること')
-
-    const saved = await signed(`/admin/members/${member.id}`, {
-      method: 'POST',
-      body: form({
-        name: member.name,
-        slug: member.slug,
-        principleTitle: ['送られてきても読まない'],
-        principleText: ['説明'],
-      }),
-    })
-    expect(saved.status).toBe(303)
-    expect(await principlesOf(member.id)).toBe('元の組 | 元の説明')
-  })
-})
-
-/*
   並び順（ADM-11）。欄は type=text なので、日本語入力のまま全角で入る。以前は
   Number('２０') が NaN になり、黙って 0 で保存してその行を一覧の先頭へ動かした。
 */

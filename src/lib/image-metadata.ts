@@ -36,7 +36,7 @@ import {
   同じバイトのまま返す。
 */
 
-export type Cleaned = Uint8Array<ArrayBuffer> | 'location' | 'unreadable'
+type Cleaned = Uint8Array<ArrayBuffer> | 'location' | 'unreadable'
 
 export function stripMetadata(type: string, bytes: Uint8Array<ArrayBuffer>): Cleaned {
   switch (type) {

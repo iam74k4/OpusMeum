@@ -58,7 +58,7 @@ async function open(path: string) {
   return response
 }
 
-// 本番にある形の行（1人・作品3件・構成の決まった4節）。選択肢は移行 0011 より前の D1 にも
+// 本番にある形の行（1人・作品3件）。選択肢は移行 0011 より前の D1 にも
 // 行があるよう、ここでも入れる（INSERT OR IGNORE）
 async function liveRows() {
   await d1().batch([
@@ -70,9 +70,6 @@ async function liveRows() {
     ),
     d1().prepare(
       "INSERT INTO items (id, type, member_id, platform_key, category, title, slug, year, summary, published, sort_order) VALUES (1, 'app', 1, 'web', '', 'AppMixer', 'appmixer', '2026', '音量を混ぜる常駐アプリ。配布している。', 1, 10), (2, 'app', 1, 'cli', '', 'Tool', 'tool', '2025', '道具。作った。', 1, 20), (3, 'work', 1, NULL, '金融', '基幹刷新', 'kikan', '2024 — 現在', '基幹の刷新。担当した。', 1, 30)",
-    ),
-    d1().prepare(
-      "INSERT INTO blocks (id, type, published, sort_order) VALUES (1, 'hero', 1, 10), (2, 'projects', 1, 20), (4, 'team', 1, 40), (5, 'contact', 1, 50)",
     ),
     // Contact は連絡先があるときだけ出る（src/blocks.ts の blockShown）。前の DB にも置いておく
     d1().prepare("INSERT INTO settings (key, value) VALUES ('site.email', 'contact@example.test')"),
@@ -183,19 +180,37 @@ describe('前の DB ＋ 今のコード', () => {
   })
 
   /*
-    外した Principles の列（members.principles_text）とページ構成の表（blocks）は、読む・書く側から
-    先に外した（expand → contract の1段目。src/db/schema.ts）。落とす移行は、この版が
-    どの環境にも出たあとの次のリリースで出す。移行はデプロイより先に流れるので、そのあいだ
-    動いているのはこの版——落とした D1 でも、この版のコードが描けて、メンバーを書けることを
-    ここで確かめておく
+    外したページ構成の表（blocks）と Principles の列（members.principles_text）を落とし（0029）、
+    外した設定の行（サイトの一言・色と書体）を消す（0030）移行。読む・書く側から先に外した版
+    （expand → contract の1段目）が出たあとで出す。中身の入った D1 に当て、前後で同じ画面に
+    なること、いま使っている設定とメンバーの行が残ることを見る
   */
-  it('Principles の列とページ構成の表を落とした D1 でも、今のコードは描けて、メンバーを足して直せる', async () => {
+  it('ページ構成の表・Principles の列・外した設定の行を落とす移行（0029・0030）の前後で同じ画面', async () => {
+    const drops = [migrationNamed('drop_blocks'), migrationNamed('drop_unused_settings')]
     await emptyD1()
-    await migrate(() => true)
+    await migrate((name) => !drops.includes(name))
     await liveRows()
+    await d1().batch([
+      d1().prepare(
+        "INSERT INTO blocks (type, title, body, published, sort_order) VALUES ('hero', '', '', 1, 10), ('note', 'メモ', '残った段落です。', 1, 20)",
+      ),
+      d1().prepare("UPDATE members SET principles_text = '前の組 | 前の説明' WHERE id = 1"),
+      d1().prepare(
+        "INSERT INTO settings (key, value) VALUES ('site.tagline', '前の一言'), ('theme.accent', 'sky'), ('theme.typeface', 'sans')",
+      ),
+    ])
     const before = await snapshot()
-    await d1().prepare('ALTER TABLE `members` DROP COLUMN `principles_text`').run()
-    await d1().prepare('DROP TABLE `blocks`').run()
+    await migrate((name) => drops.includes(name))
+
+    const columns = await d1().prepare('PRAGMA table_info(members)').all<{ name: string }>()
+    expect(columns.results.map((column) => column.name)).not.toContain('principles_text')
+    const tables = await d1()
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'blocks'")
+      .all()
+    expect(tables.results).toEqual([])
+    const settings = await d1().prepare('SELECT key FROM settings').all<{ key: string }>()
+    expect(settings.results.map((row) => row.key)).toEqual(['site.email'])
+
     const after = await snapshot()
     for (const path of PAGES) {
       expect(after[path]?.status, path).toBeLessThan(400)

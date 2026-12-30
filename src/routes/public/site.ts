@@ -30,7 +30,7 @@ import { nameWithLatin, pageTitle, siteTitle } from './meta'
   ブロック1つのページ。独立ページは見出しの有無に関わらず目次に載せる。
   先頭の Hero への行き先はロゴが持つ。
 */
-export type BlockPage = {
+type BlockPage = {
   kind: 'block'
   // ブロックの種類。URL の1語（/projects）でもある
   key: BlockKey
@@ -48,12 +48,12 @@ export type BlockPage = {
   帯（このメンバーのつくったもの）は付けない——入口の「Projects →」と同じ
   行き先・同じ件数になり、同じ手がサイトに2度出る。
 */
-export type ProfilePage = {
+type ProfilePage = {
   kind: 'profile'
   member: PublicMember
 }
 
-export type SitePage = BlockPage | ProfilePage
+type SitePage = BlockPage | ProfilePage
 
 function pageList(data: TopData): SitePage[] {
   const pages: SitePage[] = []

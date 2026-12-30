@@ -37,7 +37,7 @@ import { describe, joinParts, metricDigest, nameWithRole, siteDescription } from
   作る——呼ぶ側はブロックの中を知らないので、ここで作らないと「サイトの説明」
   しか書けない。
 */
-export type Rendered = {
+type Rendered = {
   id: string
   // 目次に出す名前。null は入口（ロゴがその役目を持つ）
   nav: string | null

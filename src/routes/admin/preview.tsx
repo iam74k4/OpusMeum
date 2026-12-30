@@ -149,7 +149,7 @@ function blockNode(saved: Snapshot, key: BlockKey): { node: Child; description: 
   管理画面で書きながら横に出す完成形（AdminLayout の live）からの送信か。admin-behavior.ts が
   プレビューの送り先に ?live=1 を付ける。動きを止めて描く（Layout の still）
 */
-export const livePreview = (c: Context<AppEnv>) => c.req.query('live') === '1'
+const livePreview = (c: Context<AppEnv>) => c.req.query('live') === '1'
 
 function renderSnapshot(
   c: Context<AppEnv>,
@@ -390,7 +390,7 @@ function imageDataUrl(image: PickedImage) {
   出すと、開いた瞬間から叱られる。描けるようになるまで待っている、と言うだけにして 200 で返す
   （失敗ではなく書きかけ。400 だとブラウザのコンソールにも読み込みの失敗が並ぶ）
 */
-export async function validationFailure(
+async function validationFailure(
   c: Context<AppEnv>,
   errors: Record<string, string>,
   editHref: string,

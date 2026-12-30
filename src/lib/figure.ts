@@ -16,7 +16,7 @@ import { parseLines } from './format'
 export type Amount = { label: string; amount: number; unit: string }
 
 // 名前で選べるロゴ。形は src/ui/pictures.tsx の LOGOS（足すときは2か所。型が片方だけを落とす）
-export const LOGO_NAMES = ['C#', '.NET'] as const
+const LOGO_NAMES = ['C#', '.NET'] as const
 export type LogoName = (typeof LOGO_NAMES)[number]
 const isLogoName = (name: string): name is LogoName =>
   (LOGO_NAMES as readonly string[]).includes(name)
@@ -33,10 +33,10 @@ export type Picture =
   // Mac と iPhone の画面。字を持たない
   | { kind: 'apps' }
 
-export type Figure =
+type Figure =
   { kind: 'amounts'; rows: Amount[] } | { kind: 'works' } | { kind: 'picture'; picture: Picture }
 
-export const CELLS_MAX = 40
+const CELLS_MAX = 40
 
 const WORKS = /^\[[^\]\n]+\]\(\/projects\)$/
 // 全角の「｜」は parseLines が切らない。書き損じとして pictureErrors が拾えるよう、ここでは見る
