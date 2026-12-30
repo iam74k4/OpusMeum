@@ -6057,6 +6057,28 @@ body[data-opening] .top > .brand {
     overflow-x: visible;
     mask-image: none;
   }
+
+  /*
+    電話の幅では、目次をロゴの下の段に置く。ロゴの右に残る幅では行き先の途中で折れ、ロゴを
+    挟んだ2段になって、管理画面の入口との間にも空きが出た。1段目はロゴと管理画面の入口、
+    2段目が目次で、行き先の字の左はロゴにそろえる（的の左の余白ぶん外へ出す）。ほかのページの
+    3本線のパネル（.menu）は使わない——行き先がこのページの中なので、押しても開いたまま残る
+  */
+  @media (max-width: 599px) {
+    :where(body[data-site][data-whole]) .top {
+      flex-wrap: wrap;
+      row-gap: 0;
+      padding-block: var(--sp-3);
+    }
+
+    :where(body[data-site][data-whole]) .toc {
+      order: 1;
+      flex-basis: 100%;
+      justify-content: flex-start;
+      margin-inline: calc(var(--sp-4) * -1) 0;
+      padding-inline-end: 0;
+    }
+  }
 }
 
 @media print {

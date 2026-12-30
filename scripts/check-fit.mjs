@@ -623,15 +623,38 @@ const awaitImages = async () => {
 /*
   (12) 全体ページが横に動かない。/all は節を縦に積んだ1本の文書で、帯を貼り付けない
   （app.css の「ページの外枠」の外）ので上の測り方には入れていない。横はどのページも動かない。
+
+  上の帯の組みも見る。横に動くかだけを、ログインしていない姿で見ていたころは、電話の幅で目次が
+  行き先の途中で折れ、ロゴを挟んだ2段になっていても緑だった
 */
-async function wholePass(browser, base, typefaces) {
+const wholeBar = () => {
+  const top = document.querySelector('.top')
+  const at = (el) => {
+    const box = el.getBoundingClientRect()
+    return Math.round(box.top + box.height / 2)
+  }
+  const problems = []
+  const rows = new Set([...top.querySelectorAll('.toc a')].map(at))
+  if (rows.size !== 1) problems.push(`上の帯の目次が ${rows.size} 段（1段のはず）`)
+  const admin = top.querySelector('.top__admin')
+  if (admin && Math.abs(at(admin) - at(top.querySelector('.brand'))) > 1) {
+    problems.push('管理画面の入口がロゴと同じ段に無い')
+  }
+  return { problems, admin: Boolean(admin) }
+}
+
+async function wholePass(browser, base, run, typefaces) {
   const failures = []
   let checked = 0
-  for (const viewport of VIEWPORTS) {
+  const poses = VIEWPORTS.flatMap((viewport) =>
+    (run.token ? [false, true] : [false]).map((signedIn) => ({ viewport, signedIn })),
+  )
+  for (const { viewport, signedIn } of poses) {
     const context = await browser.newContext({
       viewport: { width: viewport.width, height: viewport.height },
       hasTouch: viewport.touch,
     })
+    if (signedIn) await context.addCookies([{ name: SESSION_COOKIE, value: run.token, url: base }])
     const page = await context.newPage()
     const response = await page.goto(`${base}/all`, { waitUntil: 'load' })
     if (response?.status() !== 200) {
@@ -643,6 +666,13 @@ async function wholePass(browser, base, typefaces) {
     for (const url of images)
       failures.push(`${viewport.width}x${viewport.height} /all — 画像を読めない: ${url}`)
     await page.evaluate(() => document.fonts.ready.then(() => true))
+    const bar = await page.evaluate(wholeBar)
+    if (signedIn && !bar.admin) bar.problems.push('ログインしたのに管理画面の入口が無い')
+    for (const problem of bar.problems) {
+      failures.push(
+        `${viewport.width}x${viewport.height}${signedIn ? ' ログイン' : ''} /all — ${problem}`,
+      )
+    }
     for (const typeface of typefaces) {
       const wide = await page.evaluate(() => {
         const root = document.documentElement
@@ -749,7 +779,7 @@ async function measureRun(browser, base, run, typefaces) {
   }
 
   const toc = await tocPass(browser, base, paths)
-  const whole = await wholePass(browser, base, typefaces)
+  const whole = await wholePass(browser, base, run, typefaces)
   failures.push(...toc.failures, ...whole.failures)
 
   return {
@@ -845,7 +875,7 @@ async function main() {
         `いちばん長いページ ${result.longest.tall}px（${result.longest.where}）。` +
         `見出しの錨のずれ 最大 ${result.drift}px。` +
         `目次の印 ${result.toc.checked} ページが帯かメニューの中（うち ${result.toc.scrolled} ページは送って開いた）。` +
-        `/all は ${result.whole.checked} 通りとも横に動かない`,
+        `/all は ${result.whole.checked} 通りとも横に動かず、帯の目次は1段`,
     )
   }
 
