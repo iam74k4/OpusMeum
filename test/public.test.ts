@@ -2643,6 +2643,17 @@ describe('個人ページは1ページ', () => {
     expect(other).toContain('href="mailto:tanaka@example.test"')
   })
 
+  /*
+    1人のサイトの行き先は、サイト設定の1組だけ。その人の行にも同じ値が残っているので、置いて
+    いたころは、サイト設定のアドレスだけを変えると、前のアドレスが名札の下と /all に出た
+  */
+  it('1人のサイトでは、その人の行に残った連絡先をどのページにも出さない', async () => {
+    await seedMember({ github: 'https://github.com/old-name', email: 'old@example.test' })
+    for (const path of ['/', '/members/okazaki', '/all', '/contact']) {
+      expect(await okText(path), path).not.toMatch(/old-name|old@example\.test/)
+    }
+  })
+
   it('その人の GitHub / メールは、読み上げの名前でその人のものだと名乗る', async () => {
     /*
       2人以上のサイトの個人ページには、足元にサイトの GitHub / メール、Hero に

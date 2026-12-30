@@ -2239,25 +2239,22 @@ export const DocumentBody = ({
 
   中身の無い小節は出さない（見出しだけ残さない）。個人ページの About は空でも
   「準備中です」を出すが、あれは名札の下に何も無いページを作らないためで、
-  ほかの節が続く1つの文書の中では要らない。children はその人だけの連絡先
-  （サイトと違う行き先を持つ人のぶん。呼ぶ側が決める）。
+  ほかの節が続く1つの文書の中では要らない。その人だけの連絡先（OwnSocials）も出さない——
+  1人のサイトの行き先は、サイト設定の1組で決まる。
 */
 export const ProfileWhole = ({
   member,
   about,
   skills,
   career,
-  children,
 }: {
   member: PublicMember
   about: StoryPart[]
   skills: SkillGroup[]
   career: CareerGroup[]
-  children?: Child
 }) => (
   <div class="profile">
     <Nameplate member={member} />
-    {children}
     {about.length ? (
       <div>
         <SectionHead title="About" sub={3} />
@@ -2374,8 +2371,8 @@ export const Socials = ({
 }
 
 /*
-  その人だけの連絡先。サイトと違う行き先を持つ人のぶんだけ出す（同じ行き先を
-  2つ置かない）。個人ページの名札の下と、全体ページ（/all）のプロフィールの節で使う。
+  その人だけの連絡先。2人以上のサイトの個人ページで、名札の下に、サイトと違う行き先を
+  持つ人のぶんだけ出す（同じ行き先を2つ置かない）。
 
   札にはその人の名前を添える（読み上げの名前「青木 春香の GitHub」）。2人以上の
   サイトの個人ページには、足元のサイトの GitHub / メールと、この人の GitHub / メールが

@@ -128,9 +128,8 @@ export const siteJsonLd = (members: PublicMember[], site: SiteSettings = SITE) =
   // 足元に出すサイトの Instagram と X も、同じ名乗りの別の口として並べる（通らない URL は名乗らない）
   const elsewhere = [site.instagram, site.x].filter((url) => isHttpsUrl(url))
   if (solo) {
-    // 通らない GitHub（相対 URL・javascript:）は名乗らず、サイトのものに戻す
-    const github = isHttpsUrl(solo.github) ? solo.github : site.github
-    const sameAs = [...(github ? [github] : []), ...elsewhere]
+    // GitHub もサイト設定のもの。1人のサイトでは、その人の行の連絡先はどこにも出さない（OwnSocials）
+    const sameAs = [...(site.github ? [site.github] : []), ...elsewhere]
     return {
       '@context': 'https://schema.org',
       ...personJsonLd(solo, SITE.origin, {

@@ -31,6 +31,9 @@ describe('管理フォームの入力とプレビュー導線', () => {
   })
 
   it('新規の主要入力を先頭に出し、任意の項目は畳んでも送信できる欄として残す', async () => {
+    // 1人のサイトでは出さない欄がある（下の「1人のサイトでは、どこにも出ない欄を…」）
+    await seedMember()
+    await seedMember({ slug: 'second', name: '星野' })
     const signed = await signIn()
     for (const [path, firstField, optionalTitle] of [
       ['/admin/members/new', 'name', 'About'],
@@ -465,6 +468,47 @@ describe('出ない欄は出さない', () => {
     // まだ誰もいないときの追加は、その人が1人目になる
     await db().delete(schema.members)
     expect(await (await signed('/admin/members/new')).text()).not.toContain('ページの見出し')
+  })
+
+  /*
+    個人の連絡先・並び順（プロフィール）と担当（作品）も、1人のサイトではどこにも出ない
+    （行き先はサイト設定のもの、並べる・選ぶ相手が居ない）。値は送り返して残す
+  */
+  it('1人のサイトでは、どこにも出ない欄を出さずに値を残す。2人目が居れば出す', async () => {
+    const contact = { github: 'https://github.com/own', email: 'own@example.test' }
+    const member = await seedMember({ ...contact, sortOrder: 40 })
+    const item = await seedItem({ memberId: member.id })
+    const signed = await signIn()
+    const read = async (path: string) => (await signed(path)).text()
+    const kept = [
+      '<input type="hidden" name="github" value="https://github.com/own"/>',
+      '<input type="hidden" name="email" value="own@example.test"/>',
+      '<input type="hidden" name="sortOrder" value="40"/>',
+    ]
+    const solo = await read(`/admin/members/${member.id}/edit`)
+    for (const input of kept) expect(solo).toContain(input)
+    expect(solo).not.toContain('個人の連絡先')
+    const soloItem = await read(`/admin/items/${item.id}/edit`)
+    expect(soloItem).toContain(`<input type="hidden" name="memberId" value="${member.id}"/>`)
+    expect(soloItem).not.toContain('担当')
+
+    // 受け取れない値で止まった欄だけは、直せるように出す
+    const refused = await signed(`/admin/members/${member.id}`, {
+      method: 'POST',
+      body: form({ name: member.name, slug: member.slug, ...contact, github: 'github.com/own' }),
+    })
+    expect(refused.status).toBe(400)
+    const stopped = await refused.text()
+    expect(stopped).toMatch(/<input class="input input--error" type="text"[^>]*name="github"/)
+    expect(stopped).toContain(kept[1])
+
+    await seedMember({ slug: 'second', name: '星野' })
+    const team = await read(`/admin/members/${member.id}/edit`)
+    expect(team).toContain('個人の連絡先')
+    for (const name of ['github', 'email', 'sortOrder']) {
+      expect(team, name).toMatch(new RegExp(`<input class="input" type="text"[^>]*name="${name}"`))
+    }
+    expect(await read(`/admin/items/${item.id}/edit`)).toMatch(/<select[^>]*name="memberId"/)
   })
 
   /*

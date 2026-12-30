@@ -425,35 +425,45 @@ const MemberForm = (props: {
         <FormPart id="settings">
           <FormDetails
             title="設定"
-            note="個人の連絡先・ページの URL・並び順"
+            note={props.onTop ? 'ページの URL' : '個人の連絡先・ページの URL・並び順'}
             errors={props.errors}
             fields={['github', 'email', 'slug', 'sortOrder']}
           >
             {/*
-              個人ページは足元も Contact もサイトのものを使う。この人の行き先が出るのは、
-              サイトの行き先と違うときの名札の下だけ（同じ行き先を2つ置かない）
-            */}
-            {/*
+              個人ページは足元も Contact もサイトのものを使う。この人の行き先が出るのは、2人以上の
+              サイトで、サイトの行き先と違うときの名札の下だけ（同じ行き先を2つ置かない）。1人の
+              サイトではどこにも出ないので、並び順（並べる相手が居ない）と一緒に欄を出さず、
+              書いてあった値を送り返す（見出しと同じ。2人目を足した日に欄も値も戻る）。検査が
+              止めた値だけは、直せるように欄を出す。
+
               畳んだ欄の type=url/email による内蔵検証は、欄を開かず送信を止める。
               キーボードは inputmode で選び、memberErrors で検査してから開いて返す。
             */}
-            <Field
-              label="GitHub URL"
-              name="github"
-              inputmode="url"
-              value={value('github')}
-              placeholder="https://github.com/…"
-              error={props.errors?.github}
-              hint="サイトの GitHub と違うときだけ、名札の下に出る"
-            />
-            <Field
-              label="メールアドレス"
-              name="email"
-              inputmode="email"
-              value={value('email')}
-              error={props.errors?.email}
-              hint="サイトのメールと違うときだけ、名札の下に出る"
-            />
+            {props.onTop && !props.errors?.github ? (
+              <input type="hidden" name="github" value={value('github')} />
+            ) : (
+              <Field
+                label="GitHub URL"
+                name="github"
+                inputmode="url"
+                value={value('github')}
+                placeholder="https://github.com/…"
+                error={props.errors?.github}
+                hint="サイトの GitHub と違うときだけ、名札の下に出る"
+              />
+            )}
+            {props.onTop && !props.errors?.email ? (
+              <input type="hidden" name="email" value={value('email')} />
+            ) : (
+              <Field
+                label="メールアドレス"
+                name="email"
+                inputmode="email"
+                value={value('email')}
+                error={props.errors?.email}
+                hint="サイトのメールと違うときだけ、名札の下に出る"
+              />
+            )}
             {/*
               変えてよい。前の URL は新しい URL へ 301 で送る（member_slug_redirects）。
               それを書く前に言っておく——言わないと、変えた人は貼った先を全部
@@ -470,13 +480,17 @@ const MemberForm = (props: {
                   : '/members/<slug> になる。空なら氏名から作る'
               }
             />
-            <Field
-              label="並び順"
-              name="sortOrder"
-              value={value('sortOrder', '10')}
-              error={props.errors?.sortOrder}
-              hint="小さいほど先（10刻み）"
-            />
+            {props.onTop && !props.errors?.sortOrder ? (
+              <input type="hidden" name="sortOrder" value={value('sortOrder', '10')} />
+            ) : (
+              <Field
+                label="並び順"
+                name="sortOrder"
+                value={value('sortOrder', '10')}
+                error={props.errors?.sortOrder}
+                hint="小さいほど先（10刻み）"
+              />
+            )}
             <SlugRedirects
               redirects={(props.redirects ?? []).map((slug) => ({
                 slug,

@@ -122,9 +122,11 @@ export function memberPage(
         ) : null}
         {/*
           この人だけの連絡先。個人ページの Contact は持たずサイトの Contact に
-          合流させたので、サイトと違う行き先を持つ人のぶんはここに置く
+          合流させたので、サイトと違う行き先を持つ人のぶんはここに置く。1人のサイトでは
+          置かない——行き先はサイト設定の1組で決まり、置くと、サイト設定のアドレスだけを
+          変えた日に、この人の行に残った前のアドレスが出る
         */}
-        <OwnSocials member={member} site={site} />
+        {titled ? null : <OwnSocials member={member} site={site} />}
         {/* 帯は id も名前も持たない。目次からは指さないので、指すための名前が要らない */}
         {band}
       </Hero>

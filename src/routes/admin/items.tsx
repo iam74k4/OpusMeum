@@ -735,6 +735,12 @@ const ShotFields = ({
 const ItemForm = (props: ItemFormData) => {
   const item = props.item
   const d = itemDraft(item, props.submitted, props.defaults)
+  /*
+    担当を選ぶ欄は、選ぶ相手が居るとき（メンバーが2人以上）だけ出す。1人のサイトでは担当の名前は
+    どこにも出ない（showMemberOf）ので、値だけを送り返す——新しい作品はその1人が担当で始まる
+    （newItemDefaults）ので、2人目を足した日にもそのまま正しい。消えた担当を選び直すときは出す
+  */
+  const picksMember = props.members.length > 1 || Boolean(props.errors?.memberId)
   if (props.publishBlocked) d.published = 1
   /*
     リンクの欄は、持っている行を全部と、空いた行を足して出す（LINK_ROWS まで。
@@ -1212,23 +1218,29 @@ const ItemForm = (props: ItemFormData) => {
         <FormPart id="settings">
           <FormDetails
             title="設定"
-            note={item ? '担当・ページの URL・並び順・区分' : '担当・ページの URL・並び順'}
+            note={[picksMember ? '担当' : '', 'ページの URL', '並び順', item ? '区分' : '']
+              .filter(Boolean)
+              .join('・')}
             errors={props.errors}
             fields={['memberId', 'slug', 'sortOrder']}
           >
-            <Select
-              label="担当メンバー"
-              name="memberId"
-              value={d.memberId}
-              error={props.errors?.memberId}
-              options={[
-                { value: '', label: '（なし）' },
-                ...props.members.map((member) => ({
-                  value: String(member.id),
-                  label: member.name,
-                })),
-              ]}
-            />
+            {picksMember ? (
+              <Select
+                label="担当メンバー"
+                name="memberId"
+                value={d.memberId}
+                error={props.errors?.memberId}
+                options={[
+                  { value: '', label: '（なし）' },
+                  ...props.members.map((member) => ({
+                    value: String(member.id),
+                    label: member.name,
+                  })),
+                ]}
+              />
+            ) : (
+              <input type="hidden" name="memberId" value={d.memberId} />
+            )}
             {/*
               この作品だけを指す URL。変えてよい——前の URL は新しい URL へ 301 で送る
               （item_slug_redirects）。それを書く前に言っておく

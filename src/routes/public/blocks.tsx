@@ -18,7 +18,6 @@ import {
   langOf,
   MemberCardCompact,
   MemberCardWide,
-  OwnSocials,
   Peek,
   Phrases,
   ProfileWhole,
@@ -323,9 +322,7 @@ export function renderBlock(
           node: (
             <Screen id="profile" label="Profile">
               <SectionHead title="Profile" />
-              <ProfileWhole member={person} {...memberUnits(person)}>
-                <OwnSocials member={person} site={site} />
-              </ProfileWhole>
+              <ProfileWhole member={person} {...memberUnits(person)} />
             </Screen>
           ),
         }
