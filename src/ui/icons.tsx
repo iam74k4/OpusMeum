@@ -7,23 +7,41 @@ import { arrowShape } from './letters'
 import { WORDMARK } from './logo'
 
 /*
-  ワードマーク（OPUSMEUM）。形は logo.ts が正で、字の色を継ぐ（currentColor）。大きさは CSS の
-  高さで決める（幅は viewBox の縦横比から）。上の帯・ログイン画面・読み込みの幕が同じ1つを
-  置く（class だけ替える）。読み上げには出さない——名前は置く側が字で持つ
+  ワードマーク（OPUS・MEUM）。形は logo.ts が正で、字の色を継ぐ（currentColor）。大きさは CSS の
+  高さで決める（幅は viewBox の縦横比から）。上の帯・ログイン画面・管理画面・読み込みの幕が同じ
+  1つを置く（class だけ替える）。part は、その部分だけを同じ箱の同じ所に描く——読み込みの幕が、
+  左の語・点・右の語を重ねて置いて別々に動かす。読み上げには出さない——名前は置く側が字で持つ
   （.sr-only の OpusMeum）
 */
-export const Wordmark = ({ class: className }: { class: string }) => (
-  <svg
-    class={className}
-    viewBox={WORDMARK.viewBox}
-    fill="currentColor"
-    aria-hidden="true"
-    focusable="false"
-  >
-    <path d={WORDMARK.fills} />
-    <path d={WORDMARK.strokes} fill="none" stroke="currentColor" stroke-width={WORDMARK.stroke} />
-  </svg>
-)
+export const Wordmark = ({
+  class: className,
+  part,
+}: {
+  class: string
+  part?: keyof typeof WORDMARK.parts
+}) => {
+  const { fills, strokes } = part ? WORDMARK.parts[part] : WORDMARK
+  return (
+    <svg
+      class={className}
+      viewBox={WORDMARK.viewBox}
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {fills ? <path d={fills} /> : null}
+      {strokes ? (
+        <path
+          d={strokes}
+          transform={`scale(1 ${WORDMARK.level})`}
+          fill="none"
+          stroke="currentColor"
+          stroke-width={WORDMARK.stroke}
+        />
+      ) : null}
+    </svg>
+  )
+}
 
 /*
   管理画面の印（鉛筆・ごみ箱・別のタブ）と足元のメールの印。ロゴの字と同じ決まりで描く——

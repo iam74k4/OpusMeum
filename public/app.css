@@ -69,7 +69,7 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('/assets/opusmeum-display-500.9ed13a6c.woff2') format('woff2');
+  src: url('/assets/opusmeum-display-500.f9cbfe51.woff2') format('woff2');
 }
 
 @font-face {
@@ -77,7 +77,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('/assets/opusmeum-display-700.4a12a91f.woff2') format('woff2');
+  src: url('/assets/opusmeum-display-700.df6ea993.woff2') format('woff2');
 }
 
 /*
@@ -91,7 +91,7 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('/assets/opusmeum-display-500.9ed13a6c.woff2') format('woff2');
+  src: url('/assets/opusmeum-display-500.f9cbfe51.woff2') format('woff2');
   unicode-range: U+2190-2199;
 }
 
@@ -100,7 +100,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('/assets/opusmeum-display-700.4a12a91f.woff2') format('woff2');
+  src: url('/assets/opusmeum-display-700.df6ea993.woff2') format('woff2');
   unicode-range: U+2190-2199;
 }
 
@@ -114,7 +114,7 @@
   /* プレビューのダイアログで「スマホ」を選んだときの枠の幅（check:fit の設計サイズの電話と同じ） */
   --admin-phone-width: 390px;
   --admin-crop-width: 360px;
-  --admin-art-size: 96px;
+  --admin-art-size: 112px;
   --admin-thumb-width: 112px;
   --admin-thumb-height: 70px;
   --admin-bar-space: 96px;
@@ -146,7 +146,7 @@
   --font-display: var(--font-latin);
 
   /*
-    英大文字の見出しと札の書体（上の @font-face の OpusMeum Display。ロゴの OPUSMEUM と同じ字で、
+    英大文字の見出しと札の書体（上の @font-face の OpusMeum Display。ロゴの OPUS・MEUM と同じ字で、
     A は横棒の無い Λ）。大文字・数字といくつかの記号だけを持ち、小文字も大文字の形で出す。
     掛けるのは字を大文字にして字間を取る札（節と章の見出し・On repeat・名前のローマ字・
     連絡先と受付の札・技術の英字の小見出し・ADMIN）と、数字だけの札（件数・相談の流れの番号）
@@ -268,12 +268,12 @@
   --top-clear: calc(var(--top-h) + var(--sp-5));
 
   /*
-    上の帯のロゴ（ワードマーク OPUSMEUM）の字の高さ。字の幅は字の高さの --wordmark-ratio 倍
-    （15px で 122px。src/ui/logo.ts の WORDMARK の viewBox の幅 ÷ 高さ。test/theme.test.ts が
+    上の帯のロゴ（ワードマーク OPUS・MEUM）の字の高さ。字の幅は字の高さの --wordmark-ratio 倍
+    （15px で 140px。src/ui/logo.ts の WORDMARK の viewBox の幅 ÷ 高さ。test/theme.test.ts が
     突き合わせる）。ログイン画面のワードマークも同じ規則（.brand__word）
   */
   --brand-h: 15px;
-  --wordmark-ratio: 8.155;
+  --wordmark-ratio: 9.311;
   /*
     帯のロゴの線の太さ（字の高さに対する線の太さ。WORDMARK の stroke ÷ viewBox の高さ。
     test/theme.test.ts が突き合わせる）。ロゴの隣に並ぶ線（600 未満の目次の3本線と ×）を、
@@ -440,13 +440,15 @@
   --beat: 100ms;
   /*
     読み込みの幕（外から入口へ来たときだけ。src/lib/page-cache.ts の fromInside。「動き」の節の
-    .opening）。--opening-load は幕のロゴの下で線が満ちるあいだ（幕は閉じたまま。ページはもう
-    届いていて、待たせているのは見せるための間だけなので、伸ばすなら入口に着くたびの待ちと引き換え）、
-    --opening-open は幕が上下に開く長さ。入口の字は幕が開き始めると同時に現れ始める
-    （--reveal-from。幕の無いページでは 0）。--opening-mark-h は幕のロゴの高さ、--opening-gap は
-    ロゴと線のあいだ、--opening-ground は幕の色（真っ黒。持ち主の指定——字や押し手の墨 --mono
-    ではなく黒。墨の幕は、開く前の一瞬が灰色がかって見えた）、--opening-track は満ちる前の線の色
-    （黒い幕の上の、薄い白）。
+    .opening）。--opening-load は幕が閉じているあいだ（ページはもう届いていて、待たせているのは
+    見せるための間だけなので、伸ばすなら入口に着くたびの待ちと引き換え）。そのあいだに、ロゴの
+    点が現れ（--opening-dot）、左右の語が点から外へ開き（--opening-words）、開き終えると同時に
+    幕が動く。--opening-open は幕が上下に開く長さ。入口の字は幕が開き始めると同時に現れ始める
+    （--reveal-from。幕の無いページでは 0）。--opening-mark-h は幕のロゴの高さ、--opening-ground は
+    幕の色（真っ黒。持ち主の指定——字や押し手の墨 --mono ではなく黒。墨の幕は、開く前の一瞬が
+    灰色がかって見えた）。
+    --opening-word と --opening-gap は、語の箱が点の側をぼかす所（ロゴの幅に対する、語の内側の
+    縁と点の縁。src/ui/logo.ts の WORDMARK の parts と test/theme.test.ts が突き合わせる）。
     --opening-edge は幕が画面の下の縁から空け、開き始めに上の縁からも外す幅（理由は「動き」の
     節の .opening）。
     --ease-curtain は幕の開きの曲線。
@@ -457,14 +459,16 @@
     長く残った）。幕は 0.36 秒で開き、ロゴはそこから 0.64 秒で帯に収まる
   */
   --opening-load: 700ms;
+  --opening-dot: 260ms;
+  --opening-words: 480ms;
   --opening-open: 360ms;
   --opening-land: 640ms;
-  --opening-land-scale: 0.75;
-  --opening-mark-h: 20px;
-  --opening-gap: 22px;
+  --opening-land-scale: 0.5769;
+  --opening-mark-h: 26px;
+  --opening-word: 43.4%;
+  --opening-gap: 48.2%;
   --opening-edge: 8px;
   --opening-ground: #000000;
-  --opening-track: rgba(255, 255, 255, 0.24);
   --ease-curtain: cubic-bezier(0.7, 0, 0.2, 1);
   --reveal-from: 0ms;
   /*
@@ -822,7 +826,7 @@ body[data-site] > .frame {
 }
 
 /*
-  ワードマーク（OPUSMEUM。src/ui/icons.tsx の Wordmark）。上の帯とログイン画面。高さで
+  ワードマーク（OPUS・MEUM。src/ui/icons.tsx の Wordmark）。上の帯とログイン画面。高さで
   大きさを決め、幅は縦横比から。字の色を継ぐ（currentColor）
 */
 .brand__word {
@@ -4996,8 +5000,8 @@ button.cta[aria-disabled] {
   サイトの動き。どれも CSS だけで（補助の script は個人ページの図を始める合図だけ）、動きを減らす設定では
   上の @media (prefers-reduced-motion: reduce) が全部止め、止まった姿は動きの終わりの姿と
   同じになる。持ち主が動画で見て選んだ組:
-    - 読み込みの幕（外から入口へ来たときだけ）: 真っ黒の幕の真ん中のロゴの下で、線が読み込みの
-      ように満ちてから、幕が上下に開く
+    - 読み込みの幕（外から入口へ来たときだけ）: 真っ黒の幕の真ん中にロゴの点が現れ、左右の語が
+      点から外へ開いてから、幕が上下に開く
     - 終わらない動きは、入口の打ち替える言葉（と、それに合わせて移る職種の一覧の印）だけ
     - 入口の幕開け: 札・大見出し・線・職種の一覧・リード文・押し手が順に1回だけ現れる
     - 入口の打ち替える言葉: 大見出しで言葉を1字ずつ打っては消し、次の言葉へ（Cavani の入口）。
@@ -5266,14 +5270,14 @@ button.cta[aria-disabled] {
 
 /*
   読み込みの幕（入口だけ。src/ui/Layout.tsx の Opening。外から入口へ来たときだけ、body に
-  data-opening が立ち、幕の要素 .opening が出る）。真っ黒の幕の真ん中にロゴを置き、下の線が
-  読み込みのように満ちる——一定の速さではなく、進んでは少し止まる。満ちきると幕が上下に開き、
-  幕のロゴは墨に変わりながら縮んで、上の帯のロゴの位置へ移って重なる（持ち主の「幕の動きを
-  ローディングみたいに」。Cavani の読み込みの幕を下敷きにした形。ロゴを消さずに帯へ収めるのは、
-  幕の間を「待たされた」ではなく「サイトに入った」に見せるため）。
+  data-opening が立ち、幕の要素 .opening が出る）。真っ黒の幕の真ん中にロゴの点が現れ、そこから
+  左へ OPUS、右へ MEUM が開く。そろうと幕が上下に開き、幕のロゴは墨に変わりながら縮んで、上の
+  帯のロゴの位置へ移って重なる（ロゴを消さずに帯へ収めるのは、幕の間を「待たされた」ではなく
+  「サイトに入った」に見せるため）。前はロゴの下で線が満ちたが、本物の進みではない線が、
+  待たされている印になっていた。
 
-  ページはもう届いているので、線が見せているのは本物の進みではなく、見せるための間
-  （--opening-load）。入口の字は幕が開き始めると同時に現れ始める（--reveal-from）。
+  ページはもう届いているので、幕が閉じているのは見せるための間（--opening-load）だけ。入口の
+  字は幕が開き始めると同時に現れ始める（--reveal-from）。
 
   軽さのために: JavaScript は使わない。幕は .opening の2つの疑似要素で、毎コマ動かすのは
   位置（translate）・倍率（scale）・透明度だけ——描き直しの要らない合成だけで
@@ -5347,72 +5351,68 @@ body[data-opening] {
   transform-origin: bottom;
 }
 
-/* ロゴと線。幕より手前に置く。線の幅はロゴの幅 */
-.opening__load {
+/*
+  ロゴ。幕より手前に、3つの部分（左の語・点・右の語）を同じ箱の同じ所に重ねる——どれも
+  ロゴの全体の箱で描くので、画素の丸めが同じだけ掛かり、部分どうしがずれない。
+  幕が開き始めると墨に変わり（真ん中から幕が割れるので、すぐ白い地の上に出る）、縮みながら
+  上の帯のロゴの位置へ移る（opening-land）。移り終えると幕ごと隠れ、同じ形の帯のロゴが
+  そこに残る
+*/
+.opening__mark {
   position: relative;
   z-index: 1;
   display: grid;
-  gap: var(--opening-gap);
-}
-
-/*
-  幕が開き始めると、ロゴは墨に変わり（真ん中から幕が割れるので、すぐ白い地の上に出る）、
-  縮みながら上の帯のロゴの位置へ移る（opening-land）。移り終えると幕ごと隠れ、同じ形の
-  帯のロゴがそこに残る
-*/
-.opening__mark {
-  display: block;
-  width: auto;
-  height: var(--opening-mark-h);
   animation:
     opening-land var(--opening-land) var(--ease-curtain) var(--opening-load) forwards,
     opening-ink calc(var(--opening-open) / 2) var(--ease) var(--opening-load) forwards;
 }
 
-/* 線は幕が開き始めると同時に消える */
-.opening__bar {
-  animation: opening-out calc(var(--opening-open) / 2) var(--ease) var(--opening-load) forwards;
+.opening__mark > * {
+  grid-area: 1 / 1;
 }
 
-.opening__bar {
-  position: relative;
+.opening__part {
   display: block;
-  height: 1px;
-  background: var(--opening-track);
+  width: auto;
+  height: var(--opening-mark-h);
 }
 
-.opening__bar::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: currentColor;
-  transform-origin: left;
-  animation: opening-fill var(--opening-load) ease-in-out both;
+/* 点はロゴのちょうど真ん中にあるので、全体の箱を真ん中から大きくすれば、その場で現れる */
+.opening__dot {
+  animation: opening-dot var(--opening-dot) var(--ease) var(--stagger) backwards;
 }
 
-/* 読み込みの間合い——進んで、少し止まり、また進む */
-@keyframes opening-fill {
-  0% {
-    scale: 0 1;
-  }
-  24% {
-    scale: 0.33 1;
-  }
-  38% {
-    scale: 0.37 1;
-  }
-  64% {
-    scale: 0.76 1;
-  }
-  78% {
-    scale: 0.81 1;
+/*
+  語の箱は、点の側を語の縁から点の縁まででぼかす。中の語は点の側へ箱の半分ずれた所（箱の
+  外で見えない）から、外へ開いて止まる。幕が開き始める瞬間に開き終える
+*/
+.opening__word--opus {
+  --opening-from: 50%;
+  mask-image: linear-gradient(to right, #000 var(--opening-word), transparent var(--opening-gap));
+}
+
+.opening__word--meum {
+  --opening-from: -50%;
+  mask-image: linear-gradient(to left, #000 var(--opening-word), transparent var(--opening-gap));
+}
+
+/* ぼかしを知らないブラウザでは、語は動かさない（隠れないので、2語が点の上を横切ってしまう） */
+@supports (mask-image: linear-gradient(#000, transparent)) {
+  .opening__word > .opening__part {
+    animation: opening-word var(--opening-words) var(--ease)
+      calc(var(--opening-load) - var(--opening-words)) backwards;
   }
 }
 
-@keyframes opening-out {
-  to {
-    opacity: 0;
-    visibility: hidden;
+@keyframes opening-dot {
+  from {
+    scale: 0;
+  }
+}
+
+@keyframes opening-word {
+  from {
+    translate: var(--opening-from) 0;
   }
 }
 
@@ -5420,8 +5420,7 @@ body[data-opening] {
   幕のロゴから帯のロゴへの道のり。始まりは幕の真ん中（開き始めに箱の上が --opening-edge だけ
   下がる——opening-lift——ので、その半分を戻して同じ所から動き出す）。終わりは帯のロゴの
   真ん中: 横は本文の枠の左（「骨格」の --frame-x と同じ式を、この箱の幅 100cqw で）とロゴの幅の
-  半分、縦は帯の高さの半分（下の罫線 1px を除く）。ロゴの真ん中は線とのあいだのぶん
-  （--opening-gap と線の 1px の半分）上にある
+  半分、縦は帯の高さの半分（下の罫線 1px を除く）
 */
 @keyframes opening-land {
   from {
@@ -5435,7 +5434,7 @@ body[data-opening] {
         2 -
         50cqw
       )
-      calc((var(--top-h) - 1px) / 2 - var(--opening-edge) - 50cqh + (var(--opening-gap) + 1px) / 2);
+      calc((var(--top-h) - 1px) / 2 - var(--opening-edge) - 50cqh);
     scale: var(--opening-land-scale);
   }
 }
@@ -5446,9 +5445,13 @@ body[data-opening] {
   }
 }
 
-/* 帯のロゴは、幕のロゴが移り終えるまで隠しておく（移る途中に同じロゴが2つ見えない） */
+/*
+  帯のロゴは、幕のロゴが移り終えるまで隠しておく（移る途中に同じロゴが2つ見えない）。幕が
+  隠れる 1ms 前に出す——あとに出すと、どちらのロゴも無いコマができうる
+*/
 body[data-opening] .top > .brand {
-  animation: opening-brand 1ms linear calc(var(--opening-load) + var(--opening-land)) backwards;
+  animation: opening-brand 1ms linear calc(var(--opening-load) + var(--opening-land) - 1ms)
+    backwards;
 }
 
 @keyframes opening-brand {
@@ -5466,8 +5469,13 @@ body[data-opening] .top > .brand {
   }
 }
 
-/* 開き始めの1度だけ、箱の上を縁から外す（上の帯が幕の黒から戻る。描き直しは1回） */
+/*
+  開き始めの1度だけ、箱の上を縁から外す（上の帯が幕の黒から戻る。描き直しは1回）。始まりから
+  終わりの値にする——少しずつ動かすと、ロゴの動き出し（opening-land の from）と 1ms だけずれ、
+  そこに当たったコマでロゴが跳ねる
+*/
 @keyframes opening-lift {
+  from,
   to {
     top: var(--opening-edge);
   }
