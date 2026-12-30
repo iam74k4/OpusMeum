@@ -194,14 +194,14 @@ export const Stylesheets = ({
     />
     <link
       rel="preload"
-      href="/assets/opusmeum-display-500.9ed13a6c.woff2"
+      href="/assets/opusmeum-display-500.f9cbfe51.woff2"
       as="font"
       type="font/woff2"
       crossorigin="anonymous"
     />
     <link
       rel="preload"
-      href="/assets/opusmeum-display-700.4a12a91f.woff2"
+      href="/assets/opusmeum-display-700.df6ea993.woff2"
       as="font"
       type="font/woff2"
       crossorigin="anonymous"
@@ -254,7 +254,7 @@ export const FaviconLinks = () => (
 )
 
 /*
-  上の帯の左端のロゴ（ワードマーク OPUSMEUM）。押すと入口へ。大きさは1つだけ
+  上の帯の左端のロゴ（ワードマーク OPUS・MEUM）。押すと入口へ。大きさは1つだけ
   （app.css の --brand-h）。
 
   絵は aria-hidden で、リンクの名前は .sr-only の字（サイトの名前）が持つ（WCAG 4.1.2。

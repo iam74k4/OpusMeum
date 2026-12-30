@@ -22,7 +22,7 @@ import { join } from 'node:path'
 import { ROOT } from '../lib/dev-server.mjs'
 import { importTs } from '../lib/ts-import.mjs'
 
-const { GLYPHS, SPACE } = await importTs('src/ui/letters.ts')
+const { GLYPHS, LEVEL, SPACE } = await importTs('src/ui/letters.ts')
 
 const FAMILY = 'OpusMeum Display'
 // 書体の単位（1em = 1000）で、字の高さ 20 の格子の 1 がいくつか（字の高さ 700。Poppins は 705）
@@ -77,6 +77,7 @@ try {
         style,
         weight,
         stroke,
+        level: LEVEL,
         scale: SCALE,
         space: SPACE,
         copyright: 'OpusMeum. Drawn from src/ui/letters.ts',

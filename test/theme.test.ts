@@ -1587,7 +1587,7 @@ describe('文字の段', () => {
     /*
       前は英字の札（技術の小見出し・見出しの件数・404 の番号・ADMIN）が等幅で、節の見出し
       と英字の書体が1ページに2つ並んだ。いまは字を大文字にする札と数字だけの札を、ロゴの
-      OPUSMEUM と同じ字（OpusMeum Display）1つで組む。和文が入りうる札には :lang(en) でだけ掛ける
+      OPUS・MEUM と同じ字（OpusMeum Display）1つで組む。和文が入りうる札には :lang(en) でだけ掛ける
     */
     expect(sheets).not.toContain('--font-mono')
     expect(bodyOf(sheet, ':root {')).toContain(
@@ -2058,7 +2058,7 @@ describe('動き', () => {
     expect(curtain).toContain('position: fixed')
     expect(curtain).toContain('pointer-events: none')
     // 毎コマ動かすのは位置・倍率・透明度だけ（幅や高さを動かすと毎コマ描き直しになる）
-    for (const name of ['opening-part', 'opening-fill', 'opening-out', 'opening-land']) {
+    for (const name of ['opening-part', 'opening-dot', 'opening-word', 'opening-land']) {
       expect(keyframesOf(name), name).not.toMatch(
         /\b(width|height|top|left|bottom|right|inset)\s*:/,
       )
@@ -2115,6 +2115,8 @@ describe('動き', () => {
     // 開き始め（地が白に戻るのと同じ時）に、箱の上も縁から外す
     expect(curtain).toContain('opening-lift 1ms linear var(--opening-load) forwards')
     expect(keyframesOf('opening-lift')).toContain('top: var(--opening-edge)')
+    // 始まりから終わりの値にする（少しずつ動かすと、ロゴの動き出しと 1ms ずれてロゴが跳ねる）
+    expect(keyframesOf('opening-lift')).toMatch(/from,\s*to \{/)
   })
 
   it('幕のロゴは消さずに、上の帯のロゴの位置へ縮んで移り、帯のロゴと入れ替わる', () => {
@@ -2138,9 +2140,12 @@ describe('動き', () => {
     expect(land).toContain('50cqh')
     expect(land).not.toMatch(/\d(?:vw|vh|svh|dvh|lvh)\b/)
     expect(land).toContain('scale: var(--opening-land-scale)')
-    // 移る途中に同じロゴが2つ見えない。帯のロゴは移り終えるまで隠し、止める設定では隠さない
-    expect(bodyOf(sheet, 'body[data-opening] .top > .brand {')).toContain(
-      'animation: opening-brand 1ms linear calc(var(--opening-load) + var(--opening-land)) backwards',
+    /*
+      移る途中に同じロゴが2つ見えない。帯のロゴは移り終えるまで隠し、止める設定では隠さない。
+      出すのは幕が隠れる 1ms 前（あとに出すと、どちらのロゴも無いコマができうる）
+    */
+    expect(bodyOf(sheet, 'body[data-opening] .top > .brand {').replace(/\s+/g, ' ')).toContain(
+      'opening-brand 1ms linear calc(var(--opening-load) + var(--opening-land) - 1ms) backwards',
     )
     expect(bodyOf(sheet, '.opening {')).toContain(
       'opening-done 1ms linear calc(var(--opening-load) + var(--opening-land)) forwards',
@@ -2152,20 +2157,48 @@ describe('動き', () => {
     expect(bodyOf(off, 'body[data-opening] .top > .brand {')).toContain('animation: none')
   })
 
-  it('読み込みの線は一定の速さで満ちない。進んでは少し止まる（読み込みの間合い）', () => {
-    const steps = [...keyframesOf('opening-fill').matchAll(/(\d+)% \{\s*scale: ([\d.]+) 1/g)].map(
-      ([, at, to]) => [Number(at), Number(to)],
+  it('幕のロゴは点が先に現れ、左右の語が点から外へ開く。幕が開き始めるときには開き終えている', () => {
+    const root = bodyOf(sheet, ':root {')
+    const value = (name: string) => Number(root.match(new RegExp(`${name}: ([\\d.]+)`))?.[1])
+    // 点 → 語の順。語は幕が開き始める時刻（--opening-load）にちょうど開き終える
+    expect(bodyOf(sheet, '.opening__dot {')).toContain(
+      'animation: opening-dot var(--opening-dot) var(--ease) var(--stagger) backwards',
     )
-    expect(steps.length).toBeGreaterThanOrEqual(5)
-    // 進みは戻らない
-    for (let i = 1; i < steps.length; i += 1) {
-      expect(steps[i]?.[1], String(steps[i]?.[0])).toBeGreaterThan(steps[i - 1]?.[1] ?? 0)
+    // 語を動かすのは、ぼかしを知っているブラウザだけ（知らないと、2語が点の上を横切る）
+    const masked = blockAt(sheet, '@supports (mask-image: linear-gradient(#000, transparent))')
+    expect(bodyOf(masked, '.opening__word > .opening__part {').replace(/\s+/g, ' ')).toContain(
+      'opening-word var(--opening-words) var(--ease) calc(var(--opening-load) - var(--opening-words)) backwards',
+    )
+    expect(sheet.match(/animation: opening-word/g)).toHaveLength(1)
+    expect(value('--stagger')).toBeLessThan(value('--opening-load') - value('--opening-words'))
+    expect(keyframesOf('opening-dot')).toContain('scale: 0')
+    /*
+      語は点の側から出る。語の箱は点の側をぼかし、語の内側の縁（ここまでは欠けない）から
+      点の縁（ここで消える）まで。どちらもロゴの幅に対する比で、形は logo.ts が正
+    */
+    const { opus, dot, meum } = WORDMARK.parts
+    const width = Number(WORDMARK.viewBox.split(' ')[2])
+    const inner = (opus.right / width) * 100
+    expect(value('--opening-word')).toBeLessThanOrEqual(inner)
+    expect(value('--opening-word')).toBeCloseTo(inner, 0)
+    expect(value('--opening-gap')).toBeCloseTo((dot.left / width) * 100, 1)
+    expect(width - meum.left).toBeCloseTo(opus.right, 3)
+    for (const [word, side, from] of [
+      ['opus', 'right', '50%'],
+      ['meum', 'left', '-50%'],
+    ]) {
+      const box = bodyOf(sheet, `.opening__word--${word} {`)
+      expect(box, word).toContain(
+        `linear-gradient(to ${side}, #000 var(--opening-word), transparent var(--opening-gap))`,
+      )
+      // 始まりは、消える所より向こう（点の上に語が見えない）
+      expect(box, word).toContain(`--opening-from: ${from};`)
     }
-    // 速い区間と、ほとんど止まる区間の両方がある
-    const speeds = steps
-      .slice(1)
-      .map(([at = 0, to = 0], i) => (to - (steps[i]?.[1] ?? 0)) / (at - (steps[i]?.[0] ?? 0)))
-    expect(Math.max(...speeds) / Math.min(...speeds)).toBeGreaterThan(3)
+    expect(value('--opening-gap')).toBeLessThan(50)
+    // 3つの部分は同じ箱の同じ所に重ねる（部分ごとに箱を分けると、画素の丸めでずれる）
+    expect(bodyOf(sheet, '.opening__mark > * {')).toContain('grid-area: 1 / 1')
+    // 前の、ロゴの下で満ちる線は残さない
+    expect(sheets).not.toMatch(/opening__bar|opening__load|opening-fill|--opening-track/)
   })
 
   it('目次の印は移った先で左から満ちる。横に滑らせる名前を付けない', () => {

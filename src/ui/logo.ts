@@ -3,17 +3,17 @@
   SVG を描く。素材のファイル（public/assets の opusmeum-wordmark.svg・favicon.svg と、
   favicon・iPhone のホーム画面・共有カードの PNG）は scripts/logo/export.mjs がここから書き出す。
 
-  ロゴは「字で組む OPUSMEUM」。線の太さをそろえた幾何の大文字で、M は Λ を2つ並べた形
-  （前の名前 OpusHall の横棒の無い A と同じ Λ）。絵も飾りも持たない——O はただの輪で、
-  字はどれも同じ太さの線と、M の塗りだけ。上の帯・ログイン・読み込みの幕・共有カード・素材の
+  ロゴは「字で組む OPUS・MEUM」。Opus と Meum の2語のあいだに、正円の点を1つ置く。左右の語は
+  同じ幅で、点はロゴのちょうど真ん中に来る。字を記号に替えない（O を ◎ にすると、小さく出した
+  ときに選ぶボタンと「PUSMEUM」に見えた）。上の帯・ログイン・読み込みの幕・共有カード・素材の
   どれもこの1つの形で、大きさで形を変えない。
 
-  字の形（線の太さ・弧・Λ の頂・丸い字のはみ出し）は src/ui/letters.ts が正で、英字の
-  見出しの書体 OpusMeum Display と同じ字を描く。ここが決めるのは並べ方（字間）と、印・
+  字の形（線の太さ・曲がり・丸い字のはみ出し）は src/ui/letters.ts が正で、英字の
+  見出しの書体 OpusMeum Display と同じ字を描く。ここが決めるのは並べ方（字間と点）と、印・
   共有カード・素材の色。JSX を持たない（scripts から読むため）。
 */
 
-import { LETTERS } from './letters'
+import { LETTERS, LEVEL, tall } from './letters'
 
 const round = (value: number) => Math.round(value * 1000) / 1000
 
@@ -21,35 +21,65 @@ const round = (value: number) => Math.round(value * 1000) / 1000
 const STROKE = 2.6
 
 /*
-  字の置き場（字の外形の左端の x）。字の形は letters.ts が正で、ここが決めるのは並べ方
-  ——字間は字の高さの 0.3 前後を土台に、組み合わせごとに目で詰める。脚の開いた M の両脇と、
-  右の空いた E のあとはいちばん詰める（足の所で測ると、上が広く空いて見える）
+  字の置き場（字の外形の左端の x）と、点（正円）。字の形は letters.ts が正で、ここが決めるのは
+  並べ方——字間は組み合わせごとに目でそろえる（丸い O・S の脇は詰め、縦の線どうしは広く取る）。
+  点の大きさは P の穴の高さと同じで、語と点のあいだは左右とも 9
 */
-const X = { o: 0, p: 26.2, u: 44.55, s: 63.35, m1: 81.15, e: 109.25, u2: 126.65, m2: 144.05 }
+type Placed = readonly (readonly [keyof typeof LETTERS, number])[]
+const OPUS: Placed = [
+  ['O', 0],
+  ['P', 27.4],
+  ['U', 47.6],
+  ['S', 69.2],
+]
+const DOT = { x: 96, y: -10, radius: 3.5 }
+const MEUM: Placed = [
+  ['M', 108.5],
+  ['E', 133.5],
+  ['U', 152],
+  ['M', 174.8],
+]
 
-// 字の箱（上の帯・ログイン画面のワードマークは、この箱の高さで置く）。右端は2つめの M の足の端
-const BOX = {
-  top: -20.31,
-  bottom: 0.31,
-  width: round(X.m2 + LETTERS.M.width(STROKE)),
+// 字の箱（上の帯・ログイン画面のワードマークは、この箱の高さで置く）。点が真ん中なので幅はその2倍
+const BOX = { top: -20.31, bottom: 0.31, width: DOT.x * 2 }
+
+// 語の外形の左右の端
+const edges = (word: Placed) => {
+  const spans = word.map(([letter, x]) => [x, x + LETTERS[letter].width(STROKE)] as const)
+  return {
+    left: round(Math.min(...spans.map(([left]) => left))),
+    right: round(Math.max(...spans.map(([, right]) => right))),
+  }
 }
 
-const drawn = (letter: keyof typeof LETTERS, x: number) => LETTERS[letter].draw(STROKE, x)
+// 1語。M は塗りの形、ほかの字は線（縦に伸ばした格子で引き、縦だけ縮めて描く。letters.ts の LEVEL）
+const word = (placed: Placed) => {
+  const drawn = placed.map(([letter, x]) => LETTERS[letter].draw(STROKE, x))
+  return {
+    fills: drawn.map((letter) => letter.fills).join(''),
+    strokes: tall(drawn.map((letter) => letter.strokes).join('')),
+  }
+}
+const disc = ({ x, y, radius: r }: typeof DOT) =>
+  `M${x - r} ${y}A${r} ${r} 0 1 0 ${x + r} ${y}A${r} ${r} 0 1 0 ${x - r} ${y}Z`
+
+/*
+  ロゴの3つの部分。読み込みの幕では、点が先に現れ、左右の語が点から外へ開く（src/ui/Layout.tsx の
+  Opening）ので、分けて描けるように持つ
+*/
+const PARTS = {
+  opus: { ...word(OPUS), ...edges(OPUS) },
+  dot: { fills: disc(DOT), strokes: '', left: DOT.x - DOT.radius, right: DOT.x + DOT.radius },
+  meum: { ...word(MEUM), ...edges(MEUM) },
+}
 
 export const WORDMARK = {
   viewBox: `0 ${BOX.top} ${BOX.width} ${round(BOX.bottom - BOX.top)}`,
-  // M は塗りの形（Λ を2つ）
-  fills: [drawn('M', X.m1).fills, drawn('M', X.m2).fills].join(''),
-  // ほかの字は同じ太さの線
-  strokes: [
-    drawn('O', X.o).strokes,
-    drawn('P', X.p).strokes,
-    drawn('U', X.u).strokes,
-    drawn('S', X.s).strokes,
-    drawn('E', X.e).strokes,
-    drawn('U', X.u2).strokes,
-  ].join(''),
+  parts: PARTS,
+  fills: PARTS.opus.fills + PARTS.dot.fills + PARTS.meum.fills,
+  strokes: PARTS.opus.strokes + PARTS.meum.strokes,
   stroke: STROKE,
+  level: LEVEL,
 } as const
 
 /*
@@ -93,7 +123,7 @@ const svg = (viewBox: string, body: string) =>
 
 const wordmarkPaths = (ink: string) =>
   `<path d="${WORDMARK.fills}" fill="${ink}"/>` +
-  `<path d="${WORDMARK.strokes}" fill="none" stroke="${ink}" stroke-width="${WORDMARK.stroke}"/>`
+  `<path d="${WORDMARK.strokes}" transform="scale(1 ${WORDMARK.level})" fill="none" stroke="${ink}" stroke-width="${WORDMARK.stroke}"/>`
 
 // ワードマークのファイル。暗い地に貼る素材
 export const wordmarkSvg = () => svg(WORDMARK.viewBox, wordmarkPaths(LOGO_COLORS.ink))
