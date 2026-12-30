@@ -55,9 +55,9 @@ export const excerpt = (text: string) => {
 export const siteTitle = (solo?: PublicMember) =>
   solo ? pageTitle(nameWithRole(solo)) : `${SITE.name} — Projects`
 
-// リード文は書かなくてよい欄。空なら、1人は名乗りだけ、2人以上はサイトの一言で説明する
+// リード文は書かなくてよい欄。空なら、1人は名乗りだけ、2人以上は既定の一文（SITE.tagline）で説明する
 export const siteDescription = (solo?: PublicMember, site: SiteSettings = SITE) =>
-  solo ? `${nameWithRole(solo)}のポートフォリオ。${site.heroLead}` : site.heroLead || site.tagline
+  solo ? `${nameWithRole(solo)}のポートフォリオ。${site.heroLead}` : site.heroLead || SITE.tagline
 
 /*
   ページごとの説明文（<meta name="description"> と og:description）。

@@ -242,7 +242,6 @@ describe('スタイルシートの分け方', () => {
       [
         '@media (forced-colors: active)',
         '@media (hover: hover)',
-        '@media (max-width: 899px)',
         '@media (min-width: 600px)',
         '@media (min-width: 900px)',
         '@media (pointer: coarse)',

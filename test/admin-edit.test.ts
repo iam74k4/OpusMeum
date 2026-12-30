@@ -123,11 +123,11 @@ describe('古い編集を上書きしない', () => {
     const version = await settingsVersion(db(), 'site.')
     const save = (values: Record<string, string>) =>
       signed('/admin/site', { method: 'POST', body: form({ ...values, _version: version }) })
-    expect((await save({ ...TEST_SITE, tagline: '最新の紹介' })).status).toBe(303)
-    const response = await save({ ...TEST_SITE, tagline: '未保存の紹介' })
+    expect((await save({ ...TEST_SITE, heroLead: '最新の紹介' })).status).toBe(303)
+    const response = await save({ ...TEST_SITE, heroLead: '未保存の紹介' })
     expect(response.status).toBe(409)
     expect(await response.text()).toContain('入力内容は残しています')
-    expect((await loadSiteSettings(db())).tagline).toBe('最新の紹介')
+    expect((await loadSiteSettings(db())).heroLead).toBe('最新の紹介')
   })
 })
 

@@ -416,7 +416,7 @@ describe('保存前プレビューから編集を続ける案内', () => {
     const unsaved = await previewText(
       await fetch('/admin/preview/site', {
         method: 'POST',
-        body: form({ ...TEST_SITE, tagline: '保存前だけの紹介' }),
+        body: form({ ...TEST_SITE, heroLead: '保存前だけの紹介' }),
       }),
     )
     expect(unsaved).toContain('編集を続けるにはプレビューを閉じてください')
@@ -442,8 +442,8 @@ describe('保存前プレビューから編集を続ける案内', () => {
     const cases = [
       {
         path: '/admin/preview/site',
-        body: form({ ...TEST_SITE, tagline: '' }),
-        messages: ['サイトの一言: 文を入れてください'],
+        body: form({ ...TEST_SITE, contactLead: '' }),
+        messages: ['Contact の案内文: 文を入れてください'],
       },
       {
         path: '/admin/preview/site',

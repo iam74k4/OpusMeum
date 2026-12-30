@@ -1653,24 +1653,6 @@ body[data-site] > .frame {
 }
 
 /*
-  全体ページ（/all）の Profile の節の大見出し（components.tsx の ProfileWhole）。個人ページの
-  頭の大見出し（.hero h1.hero__headline）と同じ段・同じ太さ——前は「ひとこと」の細い字で、
-  同じ一文が2つのページで別の太さに見えた。句読点の塊ごとに行を改める（.hero h1 と同じ）
-*/
-.profile__headline {
-  font-family: var(--font-display);
-  font-size: var(--fs-display);
-  font-weight: 800;
-  font-feature-settings: 'palt';
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-
-.profile__headline .phrase {
-  display: block;
-}
-
-/*
   節の見出し（Cavani の型）。字間の広い大文字の見出しと添え（件数・区分名）を左の軸に
   置き、残りの幅に1本の罫線を右へ伸ばす（::after）。見出しは節の名札で、ページの主役は
   その下の中身——見出しを大きくすると、短い中身のページで名札だけが目立った。

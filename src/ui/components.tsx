@@ -541,8 +541,7 @@ export const Phrases = ({ text }: { text: string }) => (
   改行が無ければ今までどおり句読点で切る（splitPhrases）。英字の大見出し（「Harder, Better,
   Faster, Stronger.」）は句読点の規則では1つの塊のままで、行を決められるのは改行だけ。
 
-  塊を1行ずつに積むのは CSS（.hero h1 .phrase と .profile__headline .phrase の
-  display: block）。行が窓より長いときは、塊の中を文節で折る（.phrase のすぐ下の規則）。
+  塊を1行ずつに積むのは CSS（.hero h1 .phrase の display: block）。行が窓より長いときは、塊の中を文節で折る（.phrase のすぐ下の規則）。
   1行に畳んだ文が要る場所（説明文・読み上げの名前・Team のカード）は src/lib/format.ts の
   headlineText を読む。
 
@@ -560,7 +559,7 @@ export const headlinePhrases = (text: string): { part: string; joint: string }[]
   }))
 }
 
-// 大見出しを塊の span に並べる（個人ページの h1 と、/all の Profile の大見出し）
+// 大見出しを塊の span に並べる（個人ページの h1）
 export const HeadlinePhrases = ({ text }: { text: string }) => (
   <>
     {headlinePhrases(text).map(({ part, joint }, p) => (
@@ -2325,9 +2324,8 @@ export const DocumentBody = ({
   Hero の h1 → Profile の h2（節の SectionHead）→ About / Skills / Career の h3
   （SectionHead の sub）→ 紹介と技術の小見出しの h4（StoryParts / SkillGroups の level）。
 
-  新しい見た目はほとんど持たない——名札（Nameplate）、大見出し（個人ページの h1 と
-  同じ太さと大きさの1文。.profile__headline。節の中なので見出しの要素にはしない）、
-  紹介（StoryParts）、技術（SkillGroups）、経歴（Timeline）。どれも個人ページと同じ部品。
+  新しい見た目はほとんど持たない——名札（Nameplate。1人のサイトの個人ページと同じく、その人の
+  一文 headline は出さない）、紹介（StoryParts）、技術（SkillGroups）、経歴（Timeline）。どれも個人ページと同じ部品。
   足したのは小節を縦に並べる .profile の間隔と、h3 の段だけ。
 
   中身の無い小節は出さない（見出しだけ残さない）。個人ページの About は空でも
@@ -2350,11 +2348,6 @@ export const ProfileWhole = ({
 }) => (
   <div class="profile">
     <Nameplate member={member} />
-    {member.headline ? (
-      <p class="profile__headline" lang={langOf(headlineText(member.headline))}>
-        <HeadlinePhrases text={member.headline} />
-      </p>
-    ) : null}
     {children}
     {about.length ? (
       <div>

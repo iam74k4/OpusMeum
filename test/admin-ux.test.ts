@@ -1,7 +1,10 @@
+import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { MAX_CHARS } from '../src/blocks'
 import * as schema from '../src/db/schema'
+import { SITE } from '../src/site'
 import { ADMIN_BEHAVIOR } from '../src/ui/admin-behavior'
-import { db, form, get, resetDb, seedItem, seedMember, signIn } from './helpers'
+import { db, form, get, okText, resetDb, seedItem, seedMember, signIn, touch } from './helpers'
 
 beforeEach(resetDb)
 
@@ -427,29 +430,74 @@ describe('プレビューのダイアログ', () => {
   })
 })
 
-describe('見出しの欄は、どこに出るかで名前を変える', () => {
+describe('出ない欄は出さない', () => {
   /*
-    1人のサイトでは、見出しは入口にも個人ページにも出ず、全体ページ（/all）の Profile にだけ出る
-    （入口の大見出しは職種。持ち主が一文を外した）。欄の名前で言わないと、直しても横の完成形に
-    何も出ず、直せていないように見える
+    1人のサイトでは、その人の一文（見出し）はどのページにも出ない（入口の大見出しは職種、個人
+    ページの題は名前。持ち主が一文を外した）。欄だけが残っていたころは、直しても何も変わらない
+    欄を埋めさせていた。書いてあった字は保存で消さない——2人目を足した日に戻る
   */
-  it('1人のサイトでは「全体ページの見出し」、2人以上では「ページの見出し」', async () => {
-    const member = await seedMember()
+  it('1人のサイトでは見出しの欄を出さず、書いてあった字は保存しても残す', async () => {
+    const member = await seedMember({ headline: '一文の1行目\n2行目' })
     const signed = await signIn()
     const solo = await (await signed(`/admin/members/${member.id}/edit`)).text()
-    expect(solo).toContain('全体ページの見出し')
-    expect(solo).toContain('全体ページ（/all）の Profile にだけ出る')
+    expect(solo).not.toContain('ページの見出し')
+    const hidden = solo.match(/<input type="hidden" name="headline" value="([^"]*)"/)?.[1]
+    expect(hidden).toBe('一文の1行目\n2行目')
     // 肩書きは、打ち替える言葉が空なら入口の大見出しになる
     expect(solo).toContain('「入口で打ち替える言葉」が空なら、入口の大見出しになる')
+
+    const send = (values: Record<string, string>) =>
+      signed(`/admin/members/${member.id}`, {
+        method: 'POST',
+        body: form({ name: member.name, slug: member.slug, headline: hidden ?? '', ...values }),
+      })
+    // ほかの欄のエラーで描き直しても、欄は出ないまま
+    const refused = await send({ github: 'javascript:alert(1)' })
+    expect(refused.status).toBe(400)
+    const again = await refused.text()
+    expect(again).not.toContain('ページの見出し')
+    expect(again).toContain('<input type="hidden" name="headline"')
+    expect((await send({})).status).toBe(303)
+    const [saved] = await db().select().from(schema.members)
+    expect(saved?.headline).toBe('一文の1行目\n2行目')
+
+    // 公開の関門が長さで止めたときだけは、直せるように欄を出す
+    const long = await send({ headline: 'あ'.repeat(MAX_CHARS.memberHeadline + 1), published: '1' })
+    expect(long.status).toBe(400)
+    expect(await long.text()).toMatch(/<textarea [^>]*name="headline"/)
+  })
+
+  it('2人以上のサイトでは「ページの見出し」の欄を出す', async () => {
+    const member = await seedMember()
+    await seedMember({ slug: 'second', name: '星野' })
+    const signed = await signIn()
+    const team = await (await signed(`/admin/members/${member.id}/edit`)).text()
+    expect(team).toContain('ページの見出し')
+    expect(team).toMatch(/<textarea [^>]*name="headline"/)
+    expect(team).not.toContain('入口の大見出し')
     // まだ誰もいないときの追加は、その人が1人目になる
     await db().delete(schema.members)
-    expect(await (await signed('/admin/members/new')).text()).toContain('全体ページの見出し')
-    const again = await seedMember()
+    expect(await (await signed('/admin/members/new')).text()).not.toContain('ページの見出し')
+  })
+
+  /*
+    「サイトの一言」は、公開中が2人以上で打ち替える言葉が空のときにだけ出る文なのに、必須の欄
+    として残っていた。設定ごと外し、前に保存した行があっても読まない
+  */
+  it('サイト設定に「サイトの一言」を出さず、前に保存した行も読まない', async () => {
+    const signed = await signIn()
+    const page = await (await signed('/admin/site')).text()
+    expect(page).not.toContain('サイトの一言')
+    expect(page).not.toContain('name="tagline"')
+    await seedMember()
     await seedMember({ slug: 'second', name: '星野' })
-    const team = await (await signed(`/admin/members/${again.id}/edit`)).text()
-    expect(team).toContain('ページの見出し')
-    expect(team).not.toContain('全体ページの見出し')
-    expect(team).not.toContain('入口の大見出し')
+    await env.DB.prepare(
+      "INSERT INTO settings (key, value) VALUES ('site.tagline', '前に保存した一言')",
+    ).run()
+    await touch()
+    const top = await okText('/')
+    expect(top).not.toContain('前に保存した一言')
+    expect(top).toContain(SITE.tagline.slice(0, 6))
   })
 
   /*

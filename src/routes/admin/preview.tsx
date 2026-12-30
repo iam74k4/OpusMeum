@@ -691,7 +691,6 @@ previewRoutes.post('/preview/site', async (c) => {
   const { site, errors } = readSiteForm(form)
   const screen = SCREENS.find((one) => one === (str(form.get('previewScreen')) || 'hero'))
   const labels: Record<keyof SiteSettings, string> = {
-    tagline: 'サイトの一言',
     heroLead: '入口の紹介文',
     heroRoles: '入口で打ち替える言葉',
     contactLead: 'Contact の案内文',

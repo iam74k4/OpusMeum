@@ -166,7 +166,7 @@ const MemberForm = (props: {
   solo?: boolean
   /*
     この人がサイトの持ち主として名乗る（1人のサイト。保存すれば1人になる新しい人も）。肩書きが
-    入口の大見出しの代わりになり、見出しは入口にも個人ページにも出ない
+    入口の大見出しの代わりになり、見出しはどのページにも出ない（欄ごと出さない）
   */
   onTop?: boolean
   // 追加のフォームの一度きりの札（newFormKey）。編集では持たない
@@ -300,26 +300,27 @@ const MemberForm = (props: {
             />
             <Field label="所在地" name="location" value={value('location')} />
             {/*
-              1人のサイトでは、この見出しを入口にも個人ページにも出さず、全体ページ（/all）の
-              Profile にだけ出す（入口の大見出しは職種。持ち主が一文を外した）。どこに出るかを
-              欄で言わないと、直しても横の完成形（個人ページ）に何も出ず、直せていないように見える。
+              1人のサイトでは、この見出しはどのページにも出ない（入口の大見出しは職種、個人ページの
+              題は名前。持ち主が一文を外した）ので、欄を出さない。書いてあった字は消さずに送り返す
+              ——2人目を足した日に、個人ページの頭と Team のカードに戻る。公開の関門が長さで
+              止めたときだけは、直せるように欄を出す。
 
               欄は複数行（Enter で改行）。打った改行がそのまま見出しの行の変わり目になる
               （src/ui/components.tsx の headlinePhrases）。改行が無ければ今までどおり句読点の
               後で行を改める
             */}
-            <Area
-              label={props.onTop ? '全体ページの見出し' : 'ページの見出し'}
-              name="headline"
-              value={value('headline')}
-              rows={2}
-              error={props.errors?.headline}
-              hint={`${
-                props.onTop
-                  ? '全体ページ（/all）の Profile にだけ出る一文'
-                  : '個人ページの一番上に出る一文'
-              } · ${MAX_CHARS.memberHeadline} 字まで · ${HEADLINE_BREAK_HINT}`}
-            />
+            {props.onTop && !props.errors?.headline ? (
+              <input type="hidden" name="headline" value={value('headline')} />
+            ) : (
+              <Area
+                label="ページの見出し"
+                name="headline"
+                value={value('headline')}
+                rows={2}
+                error={props.errors?.headline}
+                hint={`個人ページの一番上に出る一文 · ${MAX_CHARS.memberHeadline} 字まで · ${HEADLINE_BREAK_HINT}`}
+              />
+            )}
             <label class="field">
               <span class="field__label">アバター画像</span>
               <input
@@ -508,9 +509,15 @@ const MemberForm = (props: {
   )
 }
 
+// 登録してある人の数（非公開も）。1人のサイトの編集画面かどうかを決める
+async function memberTotal(database: ReturnType<typeof db>) {
+  const [row] = await database.select({ total: count() }).from(schema.members)
+  return row?.total ?? 0
+}
+
 memberRoutes.get('/members/new', async (c) => {
   // まだ誰もいなければ、この人が1人目（肩書きが入口の大見出しの代わりになる）
-  const [{ total } = { total: 0 }] = await db(c).select({ total: count() }).from(schema.members)
+  const total = await memberTotal(db(c))
   return c.html(
     <MemberForm account={c.get('account')} formKey={newFormKey()} onTop={total === 0} />,
   )
@@ -523,7 +530,7 @@ memberRoutes.get('/members/:id/edit', async (c) => {
     where: eq(schema.members.id, id),
   })
   if (!member) return c.notFound()
-  const [{ total } = { total: 0 }] = await db(c).select({ total: count() }).from(schema.members)
+  const total = await memberTotal(db(c))
   // 一覧のスイッチを関門が止めて来た。理由がもう無ければ、ふつうの編集画面
   const blocked =
     c.req.query('publish') === 'blocked'
@@ -736,11 +743,12 @@ memberRoutes.post('/members', async (c) => {
       303,
     )
   }
-  const back = (errors: Record<string, string>) =>
+  const back = async (errors: Record<string, string>) =>
     c.html(
       <MemberForm
         account={account}
         formKey={sent}
+        onTop={(await memberTotal(database)) === 0}
         errors={imageNotKept(form, 'avatar', errors)}
         values={{ ...asValues(values), ...typed }}
       />,
@@ -804,11 +812,12 @@ async function saveMember(
   const { values, errors: unreadable, typed } = readMemberForm(form, member)
   const account = c.get('account')
   const redirects = await memberRedirects(database, id)
-  const back = (errors: Record<string, string>, status: 400 | 409 = 400) =>
+  const back = async (errors: Record<string, string>, status: 400 | 409 = 400) =>
     c.html(
       <MemberForm
         account={account}
         member={member}
+        onTop={(await memberTotal(database)) === 1}
         version={String(form.get('_version') ?? '')}
         errors={imageNotKept(form, 'avatar', errors)}
         values={{

@@ -629,7 +629,7 @@ describe('入口の画面', () => {
     expect(whole).toContain('<p class="eyebrow"><span lang="en">System Engineer</span></p>')
   })
 
-  it('公開中が2人以上なら、大見出しはサイトの一言。札は添えない', async () => {
+  it('公開中が2人以上なら、大見出しは既定の一文。札は添えない', async () => {
     await seedMember()
     await seedMember({ slug: 'tanaka', name: '田中 未来', sortOrder: 20 })
 
@@ -984,9 +984,9 @@ describe('ページごとの見出し', () => {
     expect(html).toContain('<h1 class="nameplate__name">岡崎 昂功</h1>')
     expect(mainOf(html)).not.toContain('つくる工程そのものを')
     expect(h1s(html)).toHaveLength(1)
-    // 入口の大見出しは職種（持ち主が一文を外した）。一文が残るのは全体ページの Profile だけ
+    // 入口の大見出しは職種（持ち主が一文を外した）。全体ページの Profile にも出さない
     expect(heroOf(await okText('/'))).not.toContain('つくる工程そのものを')
-    expect(await okText('/all')).toContain('class="profile__headline"')
+    expect(await okText('/all')).not.toContain('つくる工程そのものを')
   })
 
   it('2人以上のサイトの個人ページの h1 は大見出し。無ければ名札の名前', async () => {
@@ -3010,11 +3010,9 @@ describe('1人のサイトのプロフィール', () => {
       '<h3>Career',
     ])
     expect(html.match(/<h1[^>]*>/g) ?? []).toHaveLength(1)
-    // 名札の名前は添え（見出しは節の h2）。大見出しは個人ページの h1 と同じ太さの1文
+    // 名札の名前は添え（見出しは節の h2）。その人の一文は、個人ページと同じく出さない
     expect(profile).toContain('<strong class="nameplate__name">岡崎 昂功</strong>')
-    expect(profile).toContain(
-      '<p class="profile__headline"><span class="phrase">つくる工程そのものを、</span><span class="phrase">速くする。</span></p>',
-    )
+    expect(profile).not.toContain('つくる工程そのものを')
     expect(profile).toContain('紹介の段落。')
     expect(profile).toContain('入社')
 
@@ -3024,14 +3022,6 @@ describe('1人のサイトのプロフィール', () => {
     expect(two).toContain('<div class="head"><h2>Team</h2>')
     expect(two).not.toContain('<section id="profile"')
     expect(two.match(/<h1[^>]*>/g) ?? []).toHaveLength(1)
-  })
-
-  it('/all の Profile の大見出しも、打った改行の行ごとに積む', async () => {
-    await seedMember({ headline: 'つくる工程そのものを、速くする。\nそれが仕事です。' })
-    const html = await okText('/all')
-    expect(html).toContain(
-      '<p class="profile__headline"><span class="phrase">つくる工程そのものを、速くする。</span><span class="phrase">それが仕事です。</span></p>',
-    )
   })
 
   it('sitemap にはプロフィールを1度だけ載せ、/team と前の続きの URL は載せない', async () => {

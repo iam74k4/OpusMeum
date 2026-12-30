@@ -165,7 +165,7 @@ export function renderBlock(
         大見出しは打ち替える言葉（サイト設定の heroRoles。何をする人か）。言葉が2つ以上なら、
         下に職種の一覧を並べ、いま打っている言葉に印を付ける（待たずに全部を読める）。その人の
         一文（members.headline）は入口に出さない（持ち主が外した）。言葉が無ければ、1人のサイトは
-        その人の肩書き（無ければ名前）、2人以上ならサイトの一言を、打たずに置く。名前を真ん中に
+        その人の肩書き（無ければ名前）、2人以上なら既定の一文（SITE.tagline）を、打たずに置く。名前を真ん中に
         据えた前の入口は、持ち主が「ださい。Profile で出る」と外した——名前は大見出しの上の札
         （「名前・所在地」）が受ける。札は採る側が最初に探すもの。
 
@@ -175,7 +175,7 @@ export function renderBlock(
         枠線だけの2本目（Cta の quiet）。
       */
       const typed = heroRoleWords(site)
-      const statement = solo ? solo.role || solo.name : site.tagline
+      const statement = solo ? solo.role || solo.name : SITE.tagline
       // 札に肩書きは出さない（大見出しが職種を言う）。名前が大見出しになるときは名前も外す
       const eyebrow = solo
         ? [typed.length || solo.role ? solo.name : '', solo.location].filter(Boolean)

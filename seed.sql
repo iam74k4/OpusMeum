@@ -278,7 +278,6 @@ INSERT INTO item_slug_redirects (old_slug, item_id) VALUES
 -- ローカル見本のサイト設定 ------------------------------------------------
 -- 公開文言・宛先の編集は管理画面で行う。宛先は example.com（見本）
 INSERT OR REPLACE INTO settings (key, value) VALUES
-  ('site.tagline', 'つくったものを、ひとつずつ記録する。'),
   ('site.heroLead', 'つくったアプリと、仕事で取り組んだ自動化をまとめています。'),
   ('site.heroRoles', 'Software Engineer' || char(10) || 'iOS / macOS Developer' || char(10) || 'Automation Engineer'),
   ('site.contactLead', '業務の自動化や個人開発について、話しませんか。お仕事のご相談も歓迎します。'),

@@ -2566,7 +2566,8 @@ describe('大見出し・ブロックの見出しの上限（公開の関門）'
     const [saved] = await db().select().from(schema.members)
     expect(saved?.headline).toBe(`${half}\n${half}`)
 
-    // 編集の欄は複数行の textarea で、打った行のまま返す
+    // 編集の欄（2人以上のサイトだけに出る）は複数行の textarea で、打った行のまま返す
+    await seedMember({ slug: 'second', name: '星野' })
     const edit = await (await signed(`/admin/members/${saved?.id}/edit`)).text()
     expect(edit).toMatch(
       new RegExp(

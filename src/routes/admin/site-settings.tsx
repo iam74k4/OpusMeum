@@ -119,17 +119,6 @@ const SiteSettingsPage = (props: {
             count
             error={props.errors?.heroLead}
           />
-          <Field
-            label="サイトの一言"
-            name="tagline"
-            value={props.site.tagline}
-            hint="公開中のメンバーが2人以上で、打ち替える言葉が空のときの入口の大見出し"
-            required
-            maxlength={SITE_SETTING_LIMITS.tagline}
-            count
-            wide
-            error={props.errors?.tagline}
-          />
         </FormSection>
       </FormPart>
       <FormPart id="contact">
@@ -235,11 +224,13 @@ const SiteSettingsPage = (props: {
       <FormActions previewAction="/admin/preview/site" />
     </form>
     {/*
-      たまにしか開かない2つの画面への入口。目次には並べない（目次は毎回使う3つだけ）
+      たまにしか開かない画面への入口。目次には並べない（目次は毎回使う3つだけ）。アカウントは
+      左ナビの足元にもあるが、畳んだ中の、さらに自分の名前の先で、鍵を作りに来た人が見つけられなかった
     */}
     <nav class="more-links" aria-label="そのほかの設定">
       <a href="/admin/blocks">ページ構成 →</a>
       <a href="/admin/media">画像と容量 →</a>
+      <a href="/admin/account">アカウント →</a>
     </nav>
   </AdminLayout>
 )

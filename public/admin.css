@@ -411,10 +411,6 @@ a.row__sub::after {
   font-size: var(--fs-meta);
 }
 
-.row__col--num {
-  font-variant-numeric: tabular-nums;
-}
-
 .row__actions {
   display: flex;
   gap: var(--sp-3);
@@ -480,7 +476,7 @@ a.row__sub::after {
 }
 
 /*
-  サイト設定の足元の入口（ページ構成・画像と容量）。たまにしか開かない画面なので目次に並べず、
+  サイト設定の足元の入口（ページ構成・画像と容量・アカウント）。たまにしか開かない画面なので目次に並べず、
   ここから入る。押す的は --tap
 */
 .more-links {
@@ -1908,17 +1904,6 @@ html:has(.admin-shell) {
     gap: var(--sp-2);
     border-top: 1px solid var(--line);
     padding-top: var(--sp-4);
-  }
-
-  .row__col--num {
-    display: inline;
-  }
-}
-
-/* 900 未満では並び順の列を隠す。狭い画面では出番が少ない */
-@media (max-width: 899px) {
-  .row__col--num {
-    display: none;
   }
 }
 

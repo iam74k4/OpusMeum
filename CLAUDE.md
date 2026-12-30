@@ -46,7 +46,7 @@
 一覧の行の題（`--fs-display-xs`）より2段以上大きい。行の説明は `--fs-base`、段落（`.bio p`）は
 `--fs-md` で、1行は約40字（`--measure: 40em`）。小節の見出し（`SectionHead` の `sub`。作品の
 Story の `h2`、`/all` の Profile の `h3`）は `--fs-lg` で線を引かない。個人ページの頭の大見出し
-（`h1`）は `--fs-display`（`/all` の Profile の大見出し `.profile__headline` も同じ段・同じ太さ）。
+（`h1`）は `--fs-display`。
 
 **折り返しは文節で。** 見出し・行の説明・段落・締めの1文に `word-break: auto-phrase` と
 `text-wrap: pretty`（app.css の `.phrase` のすぐ下の1本。知らないブラウザは捨てる）。
@@ -239,8 +239,8 @@ Contact の手前。動かす手は無い）。
 **技術の補足は行に1度**（`src/lib/format.ts` の `skillRows`、描くのは `SkillGroups`）。補足と
 項目は `<dl>` の `dt` / `dd` で結ぶ。
 
-**管理画面の目次は3つ**（作品・プロフィール・サイト設定）。`/admin` は作品の一覧へ送り、ページ構成と
-「画像と容量」はサイト設定の足元から。概要・区分のタブ・一覧の ↑↓ と「編集」「削除」の印は
+**管理画面の目次は3つ**（作品・プロフィール・サイト設定）。`/admin` は作品の一覧へ送り、ページ構成・
+「画像と容量」・アカウントはサイト設定の足元から。概要・区分のタブ・一覧の ↑↓ と「編集」「削除」の印は
 持たない（順は編集画面の数、編集は名前、削除は編集画面の「設定」の足元。
 `test/admin-lists.test.ts`）。
 
@@ -320,7 +320,7 @@ Instagram・X・Discord は空なら出さない（Discord は URL が無けれ�
 
 **個人ページは1ページで、サイトの並びの一部。** `/members/<slug>` に 名札 → 大見出し → About →
 Skills → Career を縦に並べる。**1人のサイトのその人のページは大見出しを置かず、名札の名前を
-大きな h1 にする**（`Nameplate` の `title`。一文が残るのは `/all` の Profile だけ）（`src/routes/public/member-page.tsx` の `memberPage`。小節は
+大きな h1 にする**（`Nameplate` の `title`。一文は `/all` にも出さず、管理画面の欄も出さない）（`src/routes/public/member-page.tsx` の `memberPage`。小節は
 `#about` などの id、書いていない Skills / Career は出さない）。上の帯も足元もサイトのままで、専用の
 ものに入れ替えない（別のサイトへ飛んだように見える）。組み方は
 `src/routes/public/member.tsx` の `renderMemberScreen`。
@@ -331,7 +331,7 @@ Skills → Career を縦に並べる。**1人のサイトのその人のペー�
 - Team を置いていないサイト: 並びの外（目次に印は無い。一覧の行の担当者名から入る）
 - 個人ページだけの Contact は持たない（`/members/<slug>/contact` はサイトの Contact へ 301）
 
-**このサイトは1人として名乗る。** 文言は管理画面の「サイト設定」の `tagline` と `heroLead`、それ以外は
+**このサイトは1人として名乗る。** 文言は管理画面の「サイト設定」の `heroLead`、それ以外は
 「公開中のメンバーがちょうど1人か」（`src/routes/public/data.ts` の `soloMember`）で決まる。
 1人のあいだは Team の代わりにプロフィール、`/all` でも Profile の節。「ページ構成」の
 Team の行も「プロフィールに置き換わる」と言う。2人目を公開すると自動で器（Organization）と
@@ -359,7 +359,7 @@ Team に戻る。人数は数えて告知しない。
 ### 入口と Contact
 
 **入口は字が主役。** 札（1人のサイトなら「名前・所在地」。`Eyebrow`。職種は大見出しが言うので
-札に重ねない）→ 大見出し（打ち替える言葉 `TypedWords`。無ければ1人なら肩書き、2人以上ならサイトの一言）→
+札に重ねない）→ 大見出し（打ち替える言葉 `TypedWords`。無ければ1人なら肩書き、2人以上なら `SITE.tagline`）→
 職種の一覧（`HeroRoles`。言葉が2つ以上のとき）→ リード文（`heroLead`。任意）→
 押し手（`Cta`）を左の軸に縦に積む。
 件数の帯は置かない。本文の縦の真ん中に置き、大見出しの下に短い太い線を引く（Cavani の入口）。絵は、本文が広いとき（`@container page`）だけ右下に出す作品（`Featured`。並びの先頭から画像のある5件まで。番号で替える。自動では替えない）だけ。どの幅でも1画面に収める。
