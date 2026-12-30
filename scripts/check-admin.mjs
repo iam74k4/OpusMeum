@@ -523,7 +523,7 @@ try {
   await native.close()
   assert.deepEqual(errors, [])
   console.log(
-    `✓ 管理画面 ${screens} 画面: 3寸法・入力位置・保存バー・部品の切り替え・字数・さがす欄・公開のスイッチ・画像・キーボード・プレビュー・競合・エラー・項目別入力・JS無しを確認`,
+    `✓ 管理画面 ${screens} 画面: 3寸法・入力位置・保存バー・部品の切り替え・字数・さがす欄・公開のスイッチ・画像・キーボード・プレビュー・競合・エラー・JS無しを確認`,
   )
 } finally {
   await browser?.close()

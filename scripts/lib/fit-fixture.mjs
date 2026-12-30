@@ -111,9 +111,18 @@ PRACTICE:
 Git / GitHub Actions
 Playwright`
 
-// 経歴は10行。1画面に収めていたころの上限（1画面 5行・250 字）の倍を超える
+const YEAR = '2024.03 — 現在' // 12字。経歴の年月でいちばん長い書き方
+
+// 経歴は「年月 | 何を | 補足」を10行、合わせて 700 字。1画面に収めていたころの上限（1画面 5行・
+// 250 字）の倍を超える。最小の行は年月（12字）+ 4字
 function career(shape) {
-  return rowsOf('timeline', 700, 10, shape).join('\n')
+  return split(700, 10, shape, len(YEAR) + 4)
+    .map((n, i) => {
+      const rest = n - len(YEAR)
+      const what = words(Math.min(rest - 2, 24), i)
+      return `${YEAR} | ${what} | ${words(rest - len(what), i + 2)}`
+    })
+    .join('\n')
 }
 
 // 段落の列。total 字を parts 段落に（寄せた形の小さな段落は 12 字）
