@@ -81,7 +81,6 @@ const SiteSettingsPage = (props: {
           { value: 'projects', label: 'Projects' },
           { value: 'team', label: 'Profile / Team' },
           { value: 'contact', label: 'Contact' },
-          { value: 'all', label: '全体' },
         ]}
       />
       {/*

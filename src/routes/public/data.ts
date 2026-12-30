@@ -54,8 +54,8 @@ export const bandOf = (counts: KindCounts, query = ''): BandData | null =>
   一覧1つぶん。ページを組むのに要る数と、いま描くページの行を持つ。
 
   total は絞り込みを外したときの件数で、節を出すかどうかを決める
-  （src/blocks.ts の blockShown）。行は絞り込んだあとの全件（Projects のページと
-  全体ページ）。ほかのページを描くときは空——作品の行は、それを描くページでだけ引く
+  （src/blocks.ts の blockShown）。行は絞り込んだあとの全件（Projects の
+  ページ）。ほかのページを描くときは空——作品の行は、それを描くページでだけ引く
   （site.ts の pageRows）。
 */
 export type ItemListData = {
@@ -76,13 +76,12 @@ export type TopData = {
   // 一覧の行に担当者を出すか（showMemberOf）
   showMember: boolean
   /*
-    一覧をさがす欄の語（?q=。readFind）。Projects のページを描くときだけ渡す——ほかのページと
-    全体ページにはさがす欄が無い
+    一覧をさがす欄の語（?q=。readFind）。Projects のページを描くときだけ渡す——ほかのページには
+    さがす欄が無い
   */
   find?: string
   /*
-    入口（Hero のページ）に置く一覧への1本（「Projects →」）のもと。
-    全体ページ（/all）では null——全部が同じ文書に並ぶので、送り出す先が無い。
+    入口（Hero のページ）に置く一覧への1本（「Projects →」）のもと。作品が無ければ null（bandOf）
   */
   band: BandData | null
   // 入口に置く作品（queries.ts の listFeaturedItems）。入口のページを描くときだけ渡す
@@ -90,9 +89,8 @@ export type TopData = {
   /*
     1人のサイトの、その人（soloMember）。Team のブロックはページを作らず、その位置に
     この人のページ（/members/<slug>。名札・About・Skills・Career）が並ぶ（site.ts の
-    pageList）。目次には「Profile」の1行で載り、/team はそのページへ 301。全体ページでは
-    Team のカードの代わりに、この人のプロフィールを1つの節として置く。2人目を公開した日に
-    Team のページへ戻る。
+    pageList）。目次には「Profile」の1行で載り、/team はそのページへ 301。2人目を
+    公開した日に Team のページへ戻る。
   */
   profile?: PublicMember
 }

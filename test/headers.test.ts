@@ -79,14 +79,13 @@ function expectPageHeaders(
 }
 
 describe('応答のヘッダ', () => {
-  it('公開ページ・全体ページ・404・robots・sitemap・リダイレクトのどれにも付く', async () => {
+  it('公開ページ・404・robots・sitemap・リダイレクトのどれにも付く', async () => {
     await seedMember()
     await seedItem({ slug: 'appmixer' })
     for (const [path, status] of [
       ['/', 200],
       ['/projects', 200],
       ['/apps/item/appmixer', 200],
-      ['/all', 200],
       ['/contact', 200],
       ['/robots.txt', 200],
       ['/sitemap.xml', 200],
@@ -126,7 +125,7 @@ describe('応答のヘッダ', () => {
     */
     await seedMember()
     await seedItem({ slug: 'appmixer' })
-    for (const path of ['/', '/projects', '/apps/item/appmixer', '/all', '/members/okazaki']) {
+    for (const path of ['/', '/projects', '/apps/item/appmixer', '/members/okazaki']) {
       const html = await okText(path)
       const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
       const executable = scripts.filter((script) => script[1] !== ' type="application/ld+json"')

@@ -39,13 +39,13 @@
 その `:lang(en)` にだけ掛ける。年と期間は和文を含むので `tabular-nums`。`test/theme.test.ts` の
 「文字の段」がセレクタを名指しで数えている——足すのは和文が入らないと確かめてから。
 
-**見出しと本文の段。** 節の見出し（`SectionHead` の `h1`、`/all` の `h2`）と個人ページの章
+**見出しと本文の段。** 節の見出し（`SectionHead` の `h1`）と個人ページの章
 （About / Skills / Career。`chapter`）は Cavani の名札——`--fs-md` の大文字を字間を広く取り
 （`--track-label`。和文は `.head--ja` で狭める）、右へ1本の罫線を伸ばす。ページの主役はその下の中身。入口の大見出しと
 作品のページの作品名（`SectionHead` の `item`。`.head--item`）は最上段の `--fs-display-xl` で、
 一覧の行の題（`--fs-display-xs`）より2段以上大きい。行の説明は `--fs-base`、段落（`.bio p`）は
 `--fs-md` で、1行は約40字（`--measure: 40em`）。小節の見出し（`SectionHead` の `sub`。作品の
-Story の `h2`、`/all` の Profile の `h3`）は `--fs-lg` で線を引かない。個人ページの頭の大見出し
+Story の `h2`）は `--fs-lg` で線を引かない。個人ページの頭の大見出し
 （`h1`）は `--fs-display`。
 
 **折り返しは文節で。** 見出し・行の説明・段落・締めの1文に `word-break: auto-phrase` と
@@ -65,7 +65,7 @@ Story の `h2`、`/all` の Profile の `h3`）は `--fs-lg` で線を引かな�
 
 **目次は（600 以上）1行のまま横に送り、いまの行き先が見える所で開く**（印に
 `scroll-initial-target: nearest`）。右端のぼかし（`--fade-right`）ぶん余白へはみ出す
-（`--fade-w`）。`/all` は送らず、600 未満はロゴの下の段に置く。**600 未満は3本線で開くパネル**（`SiteMenu`）。
+（`--fade-w`）。**600 未満は3本線で開くパネル**（`SiteMenu`）。
 開閉は `popover` だけ（知らなければ帯）。
 
 ### 部品と層
@@ -104,7 +104,7 @@ JSON-LD はデータ。プレビューは実行script無し。動かない手は
 
 **プレビューは認証内で保存せず描く。** `/admin/preview` は公開部品を共用し、POSTは200。通常は同じ画面のダイアログ、JS無効時は別タブ。
 枠が広ければ横に完成形（`AdminLayout` の `live`）を置き、入力が止まるたび `?live=1` で動きなしに描き直す。
-`no-store`・`noindex`・script無し、`touchSiteOnWrite` の前に登録する。全体は公開中だけ。
+`no-store`・`noindex`・script無し、`touchSiteOnWrite` の前に登録する。
 選んだ画像は検査後に応答内へ閉じ込め、KVに置かない。
 
 **押せるように見えるものは、面ごと押せるようにする。** 一覧の行は題のリンク（`.entry__link`）の
@@ -126,11 +126,10 @@ JSON-LD はデータ。プレビューは実行script無し。動かない手は
 管理内も親から切り替える。JS無効・単独プレビュー・印刷は全画像。自動送り無し。
 画像は説明・番号・原寸リンク付き。アイコン（`icon_url`）は題の左。その下に「Story」（`ItemStory`。`id="story"`・`h2`）。
 **本文は個人開発も業務も同じテンプレート**（`STORY_SECTIONS`）。開く式は `src/blocks.ts` の
-`itemStory` 1本（ページ・全体ページ・転送が読む）。本文の無い作品は小節を出さない。
+`itemStory` 1本（ページと転送が読む）。本文の無い作品は小節を出さない。
 - 作品同士をめくる手は置かない
 - 「← Projects」（`BackLink`）は一覧のその作品の行（`/projects#item-<slug>`。行の id は
   `src/ui/components.tsx` の `itemCardId`）へ。Projects を置いていなければ出さない
-- `/all` では Projects の節の行の下に小節で並べる（`ItemStories`）。行の中に入れない
 
 **画像の枠は絵に合わせない。** 枠の形は CSS が先に決める（絵に合わせると、読み込んだ瞬間に
 下の字が押し下げられ、縦長の絵1枚でページの頭が埋まる）。作品のページは高さ `--shot-h`（900 以上は文の列の
@@ -254,7 +253,7 @@ JS なしでは部品が順に並ぶ）。保存の帯は1段で、キャンセ�
 （`.frame`）は左の柱と本文（`main`）。**左の柱（`Pillar`。900 以上）**は名札（1人のサイトの持ち主。
 `owner`）・目次・サイトの行き先・著作権表示を縦に積み、帯の下に貼り付く。目次から下は帯・足元と同じ中身の2組目で、見えるのは片方だけ: 柱のあるページ（`body[data-pillar]`）の 900 以上でだけ、帯の目次・足元ごと・入口の札・
 個人ページの頭の名札を畳む（名札の h1 は読み上げに残す）。**畳むのは、同じ中身が柱に立っているものだけ**（`test/theme.test.ts` の「部品の作法」、`test/public.test.ts` の
-「左の柱」）。`/all` と 404 / 500 には立てない。900 未満は本文だけ（左右は `--frame-x`）。上の帯はロゴと目次（と
+「左の柱」）。404 / 500 には立てない。900 未満は本文だけ（左右は `--frame-x`）。上の帯はロゴと目次（と
 ログイン中の管理画面の入口。柱のある 900 以上だけ受付状況 `statusLink`）だけで、**帯の段の数を中身で変えない**（目次は1行で残りの幅を取り、
 溢れたら横に送る）。本文も白なので、帯の下に1本の罫線を引く。見出しと本文は左の軸にそろえる。**どのページも横には動かない**（`check:fit` が測る）。
 
@@ -269,6 +268,9 @@ Projects・Profile・Contact がそれぞれ1ページ。入口へはロゴで�
   小節が無くなっていればページの頭へ）。sitemap には転送元を載せない。前の名前のドメイン
   （`opushall.dev`・`astlog.dev`。`src/site.ts` の `LEGACY_HOSTS`）も同じ Worker で受け、同じパスと query のまま
   公開先へ素の 301（`src/index.tsx`。写しより外側。`wrangler.toml` の routes と組で足す・外す）
+- **全部の節を1枚に積んだページを作らない。** 前の全体ページ（`/all`）は、画面ごとに分かれている
+  はずのものが1枚にまとまって見えるので、持ち主がやめた（`/all` は入口へ 301）。管理画面の
+  プレビューも画面ごとに開く
 - **件数や字数でページを割らない。** 1画面に収めるための数は外した。残した数は名前と目録の文の
   長さ（`MAX_CHARS`。下の「よくある変更」）だけ
 
@@ -277,7 +279,7 @@ Projects・Profile・Contact がそれぞれ1ページ。入口へはロゴで�
   本文の枠（`.frame`）が残りを受ける。`height` にしない——決め打つと長い中身がページの外で切られる。節に
   1画面ぶんの高さを持たせない（短い入口の下に何も無い1画面ができる）
 - **上の帯を貼り付ける。** `position: sticky; top: 0` と地（`--bg`）と `z-index: 2`（中身の
-  `z-index: 1` より上）。`/all` は外枠の外（帯の貼り付けを持たない。目次は折り返す）
+  `z-index: 1` より上）
 - **送った先を帯の下に止める。** html の `scroll-padding-top` に `:root` の `--top-clear`
   （帯の高さ `--top-h` + 間）。帯の高さを変えたらこの段も
 - `html` と `body` に `overflow: clip` / `hidden` や高さの決め打ちを書かない。節に `overflow` を
@@ -292,10 +294,8 @@ Projects・Profile・Contact がそれぞれ1ページ。入口へはロゴで�
 ### 見出しと文書
 
 **1ページ = 1ドキュメント。** ページごとの URL はどれも `h1` を**ちょうど1つ**持ち、ページの
-中の小節は `h2`（個人ページの About / Skills / Career、作品の Story）。`/all` だけが Hero の `h1` に
-節が `h2` でぶら下がる（1人のサイトの Profile の節は `h3` / `h4` まで。`SectionHead` の `sub` と
-`StoryParts` / `SkillGroups` の `level`）。出し分けは `renderBlock` の `whole`（全体ページの節として描くか）1つが
-決める（`test/public.test.ts` の「サイトの全ページ」が `h1` を数える）。`<title>`・`description`・canonical・構造化データも
+中の小節は `h2`（個人ページの About / Skills / Career、作品の Story）
+（`test/public.test.ts` の「サイトの全ページ」が `h1` を数える）。`<title>`・`description`・canonical・構造化データも
 ページごとに変える。題は `src/routes/public/meta.ts` の `pageTitle` 1本、名前と肩書きは
 `nameWithRole` 1本（肩書きが空なら名前だけ）。sitemap の全 URL の題が重ならないことをテストが
 見ている。
@@ -311,7 +311,7 @@ Projects・Profile・Contact がそれぞれ1ページ。入口へはロゴで�
 
 **足元は著作権表示とサイトの行き先だけ**（「© 年 OpusMeum」と、GitHub → Instagram → X → Discord → Mail の
 順の行き先。アイコンだけで、名前は読み上げに渡す。`src/ui/components.tsx` の `SiteSocials`）。
-名前・職種・一言と `/all` への1本は置かない（`/all` は sitemap と全体プレビューから）。
+名前・職種・一言は置かない。
 Instagram・X・Discord は空なら出さない（Discord は URL が無ければ Contact へ）。誰のサイトかは入口の札と Profile が言う。入口の大見出しは職種。
 顔は名札（個人ページの頭と、左の柱。`Nameplate`）にだけ。
 **行き先の違う同じ名前の札を並べない**——2人以上のサイトの個人ページでは、その人の札（`OwnSocials`）が読み上げの名前でその人を名乗る（`aria-label="青木 春香の GitHub"`。見た目の字を
@@ -319,7 +319,7 @@ Instagram・X・Discord は空なら出さない（Discord は URL が無けれ�
 
 **個人ページは1ページで、サイトの並びの一部。** `/members/<slug>` に 名札 → 大見出し → About →
 Skills → Career を縦に並べる。**1人のサイトのその人のページは大見出しを置かず、名札の名前を
-大きな h1 にする**（`Nameplate` の `title`。一文は `/all` にも出さず、管理画面の欄も出さない）（`src/routes/public/member-page.tsx` の `memberPage`。小節は
+大きな h1 にする**（`Nameplate` の `title`。管理画面の一文の欄も出さない）（`src/routes/public/member-page.tsx` の `memberPage`。小節は
 `#about` などの id、書いていない Skills / Career は出さない）。上の帯も足元もサイトのままで、専用の
 ものに入れ替えない（別のサイトへ飛んだように見える）。組み方は
 `src/routes/public/member.tsx` の `renderMemberScreen`。
@@ -331,7 +331,7 @@ Skills → Career を縦に並べる。**1人のサイトのその人のペー�
 
 **このサイトは1人として名乗る。** 文言は管理画面の「サイト設定」の `heroLead`、それ以外は
 「公開中のメンバーがちょうど1人か」（`src/routes/public/data.ts` の `soloMember`）で決まる。
-1人のあいだは Team の代わりにプロフィール、`/all` でも Profile の節。2人目を公開すると自動で器（Organization）と
+1人のあいだは Team の代わりにプロフィール。2人目を公開すると自動で器（Organization）と
 Team に戻る。人数は数えて告知しない。
 
 ### 作品の並びと選択肢
@@ -362,7 +362,7 @@ Team に戻る。人数は数えて告知しない。
 件数の帯は置かない。本文の縦の真ん中に置き、大見出しの下に短い太い線を引く（Cavani の入口）。絵は、本文が広いとき（`@container page`）だけ右下に出す作品（`Featured`。並びの先頭から画像のある5件まで。番号で替える。自動では替えない）だけ。どの幅でも1画面に収める。
 押し手は「Projects →」（Projects のページがあって作品があるとき。`bandOf`）が主で、
 「Profile →」（1人のサイトのとき）は枠線だけの2本目
-（`Cta` の `quiet`。同じ強さを2本並べない）。`/all` の頭は名前を目に見える `h1` で置く。
+（`Cta` の `quiet`。同じ強さを2本並べない）。
 
 **Contact は連絡先があるときだけ出す。** メール・GitHub・Discord のどれかが設定にあれば
 （`src/site.ts` の `hasContact`）、`blockShown` が数える。無ければページも目次の行も作らない。
@@ -394,7 +394,7 @@ Team に戻る。人数は数えて告知しない。
   区分の札（All / Personal / Work。`KIND_NAME`）。英字だけなら `lang="en"`（`langOf`）。お知らせの
   文と本文、管理画面は日本語
 - **見出しに訳語だけの添えを置かない。** 添え（`SectionHead` の `note`）は見出しに無い情報のとき
-  だけ（業界 / プラットフォーム · 年 · 状態、`/all` の作品の本文の Story、区分の絞り込みが並ばない Projects の区分名）
+  だけ（業界 / プラットフォーム · 年 · 状態、区分の絞り込みが並ばない Projects の区分名）
 - **札の中で同じ語を2度言わない**（個人ページの帯は「このメンバーのつくったもの」で、右端が「Projects →」）
 - 英数字と日本語のあいだに半角スペースを1つ
 - 状態は「公開 / 非公開」で固定。Yes/No や色だけで区別しない
@@ -411,7 +411,7 @@ Team に戻る。人数は数えて告知しない。
 **ページの種類を増やす** → **4か所**。`src/blocks.ts` の `BLOCK_KEYS` に1語 → 同じファイルの
 `blockShown` に1分岐 → 描く部品を components.tsx → `src/routes/public/blocks.tsx` の
 `renderBlock` に1分岐。2つの `switch` に `default` を置かない（足し忘れを TS2366 で落とす）。
-中身が無ければ `null`。見出し部品に `h1={!whole}` を渡す（型は黙っている）。
+中身が無ければ `null`。見出し部品に `h1` を渡す（型は黙っている）。
 
 **公開の関門は1か所、「published が 1 になるとき」**（`publishErrors`）。一覧のスイッチ・
 作品とメンバーの保存が、どれもこの1本を通る。長さを見るのは**名前と目録の文だけ**（`MAX_CHARS`: 作品名 32・

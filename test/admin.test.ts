@@ -16,11 +16,6 @@ import { avif, file, gif, heic, jpeg, padded, png, svg, webp } from './images'
 
 beforeEach(resetDb)
 
-/*
-  管理から書いたものが公開側に出たか（消えたか）は `/all` で見る。
-  公開中のものが全部1ページに出る URL なので、書いた種類ごとに宛先を選ばずに済む。
-*/
-
 describe('認証', () => {
   it('ログインしていなければ管理画面に入れない', async () => {
     const response = await get('/admin/members')
@@ -361,7 +356,7 @@ describe('Members', () => {
       body: form({ name: '岡崎 昂功', slug: 'okazaki', role: 'System Engineer', published: '1' }),
     })
     expect(response.status).toBe(303)
-    expect(await okText('/all')).toContain('岡崎 昂功')
+    expect(await okText('/members/okazaki')).toContain('岡崎 昂功')
   })
 
   it('slug が重なったら弾き、打った内容は残す', async () => {
@@ -396,7 +391,7 @@ describe('Members', () => {
     const signed = await signIn()
     await signed(`/admin/members/${member.id}/delete`, { method: 'POST' })
 
-    expect(await okText('/all')).toContain('残るアプリ')
+    expect(await okText('/projects')).toContain('残るアプリ')
     expect((await get('/members/okazaki')).status).toBe(404)
   })
 })
@@ -419,7 +414,7 @@ describe('Items', () => {
         linkUrl: ['https://example.com/repo', ''],
       }),
     })
-    const html = await okText('/all')
+    const html = await okText('/projects')
     expect(html).toContain('テスト用アプリ')
     expect(html).toContain('SwiftUI')
     expect(html).toContain('https://example.com/repo')
@@ -434,7 +429,8 @@ describe('Items', () => {
       method: 'POST',
       body: form({ type: 'app', title: 'テスト用アプリ' }),
     })
-    expect(await okText('/all')).not.toContain('テスト用アプリ')
+    // 公開中の作品が無くなったので、一覧のページごと無くなる
+    expect((await get('/projects')).status).toBe(404)
 
     await signed(`/admin/items/${id}/delete`, { method: 'POST' })
     expect(await (await signed('/admin/items?type=app')).text()).not.toContain('テスト用アプリ')
@@ -507,7 +503,7 @@ describe('Items', () => {
       }),
     })
 
-    const html = await okText('/all')
+    const html = await okText('/projects')
     expect(html).toContain('新しいタグ')
     expect(html).not.toContain('古いタグ')
   })

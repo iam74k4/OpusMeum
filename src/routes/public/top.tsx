@@ -1,122 +1,24 @@
 import { drizzle } from 'drizzle-orm/d1'
 import type { Context } from 'hono'
-import { BLOCK_KEYS, type BlockKey } from '../../blocks'
+import type { BlockKey } from '../../blocks'
 import {
   countPublishedByKind,
   listFeaturedItems,
-  listPublishedItems,
   listPublishedMembers,
   loadSiteSettings,
 } from '../../db/queries'
 import * as schema from '../../db/schema'
-import { ITEM_KIND_KEYS, type KindCounts } from '../../domain'
 import type { AppEnv } from '../../env'
 import { fromInside } from '../../lib/page-cache'
 import { tableOfContents } from '../../lib/sequence'
-import { SITE } from '../../site'
 import { SiteSocials } from '../../ui/components'
-import { Layout, type NavItem } from '../../ui/Layout'
 import { renderBlock } from './blocks'
 import { takesMail } from './contact'
-import {
-  kindsOf,
-  NO_FILTER,
-  readFilter,
-  readFind,
-  showMemberOf,
-  soloMember,
-  type TopData,
-} from './data'
+import { kindsOf, readFilter, readFind, soloMember, type TopData } from './data'
 import { memberHref } from './member-page'
-import { describe, joinParts, nameWithRole, pageTitle, siteDescription, siteJsonLd } from './meta'
-import { adminHref, blockAdminPath, movedTo, screenPage } from './page'
+import { siteJsonLd } from './meta'
+import { blockAdminPath, movedTo, screenPage } from './page'
 import { pageRows, sitePageLinks, sitePages, statusLink } from './site'
-
-/*
-  公開ブロックを1つのドキュメントに縦に積んだ「全体ページ」（/all）の描画。
-
-  印刷・Ctrl-F・ブラウザ翻訳の宛先、オーナーが全体を通しで点検する手段、
-  そしてページごとの組み立てが効かない環境での退避先を、これ1本でまかなう。
-  節を縦に積んだ1本の文書で、表紙の高さも貼り付く帯も持たない（body[data-whole]）。
-*/
-export async function renderWholePage(c: Context<AppEnv>) {
-  const db = drizzle(c.env.DB, { schema })
-  const [members, items, site] = await Promise.all([
-    listPublishedMembers(db),
-    listPublishedItems(db),
-    loadSiteSettings(db),
-  ])
-
-  /*
-    このページだけは絞り込まない。全部を1ページに載せるのが役目なので、
-    ?kind= も ?member= も読まない（絞り込みの手はページごとの URL へのリンクとして
-    残る）。
-  */
-  const counts = Object.fromEntries(
-    ITEM_KIND_KEYS.map((kind) => [kind, items.filter((item) => item.type === kind).length]),
-  ) as KindCounts
-  const solo = soloMember(members)
-  const data: TopData = {
-    site,
-    members,
-    kinds: kindsOf(counts),
-    filter: NO_FILTER,
-    showMember: showMemberOf(members),
-    projects: { total: items.length, rows: items },
-    counts,
-    // このページには一覧そのものがすぐ下に並ぶ。送り出す先が無いので帯は置かない
-    band: null,
-    // 1人のサイトなら、Team の節の代わりにプロフィールを置く
-    profile: solo,
-  }
-
-  // 中身の無い節は落ちる（whole: 1つの文書の節として）
-  const sections = BLOCK_KEYS.map((key) => renderBlock(key, data, true)).filter(
-    (section) => section !== null,
-  )
-  const nav: NavItem[] = sections.flatMap((section) =>
-    section.nav === null ? [] : [{ href: `#${section.id}`, label: section.nav }],
-  )
-
-  return c.html(
-    <Layout
-      // 入口と同じ題にしない（履歴と検索結果で、全体版を選び直せるように）
-      title={solo ? pageTitle(nameWithRole(solo), '全体') : pageTitle('全体')}
-      /*
-        中身が全部ある唯一のページなので、説明文もそれを言う。並べるのは
-        実際に描いた節の名前——固定の一覧を書くと、中身が無くて節が消えた日にここだけ
-        古い名前を出し続ける
-      */
-      description={describe(
-        joinParts(
-          nav.length
-            ? `${nav.map((item) => item.label).join(' · ')} を1ページにまとめた全体版です`
-            : '',
-          siteDescription(solo, site),
-        ),
-      )}
-      /*
-        正はこのページ自身。ページごとの URL がそれぞれ自分を正と名乗っているので、
-        中身が全部ある唯一のページも自分を名乗る（/ を正にすると、完全版を
-        「作品を1件も含まないトップの複製」と申告することになる）。
-      */
-      canonical={`${SITE.origin}/all`}
-      jsonLd={siteJsonLd(members, site)}
-      nav={nav}
-      // 節を縦に積んだ1本の文書。app.css の「ページの外枠」を外す印
-      whole
-      /*
-        足元で名乗る。Hero の h1 は同じページにあるが、印刷した紙の
-        終わりや Ctrl-F で飛んだ先では、足元が誰のサイトかを言う
-      */
-      footer={<SiteSocials site={site} />}
-      // 全部の節が並ぶページなので、管理画面の入口へ送る
-      admin={await adminHref(c, '/admin')}
-    >
-      {sections.map((section) => section.node)}
-    </Layout>,
-  )
-}
 
 /*
   /profile。目次の「Profile」の行（1人のサイトのプロフィール）を、その名前のとおりの URL でも
@@ -179,7 +81,7 @@ export async function renderScreen(c: Context<AppEnv>, key: BlockKey) {
     featured: key === 'hero' && counted.band ? await listFeaturedItems(db) : [],
   }
 
-  const rendered = renderBlock(key, data, false, { takesMail: takesMail(c.env, site) })
+  const rendered = renderBlock(key, data, { takesMail: takesMail(c.env, site) })
   // sitePages が並べたページなので、ここで null は返らない
   if (!rendered) return c.notFound()
 

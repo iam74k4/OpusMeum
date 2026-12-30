@@ -85,7 +85,7 @@ export function memberPage(
   works: IconItem[] = [],
   contact?: string,
 ) {
-  // 開き方は src/blocks.ts の memberUnits が正（全体ページの Profile の節も同じ式を読む）
+  // 開き方は src/blocks.ts の memberUnits が正
   const { about, skills, career } = memberUnits(member)
 
   /*
@@ -138,7 +138,7 @@ export function memberPage(
           紹介文が無ければ「準備中です」
         */}
         {about.length ? (
-          <AboutParts parts={about} level={3} works={works} />
+          <AboutParts parts={about} works={works} />
         ) : (
           <Note paragraphs={[]}>
             <Empty>準備中です</Empty>
@@ -149,14 +149,14 @@ export function memberPage(
         <Screen id="skills" label="Skills">
           <SectionHead title="Skills" chapter />
           {/* 小節の見出しが h2 なので、塊の小見出しは h3 */}
-          <SkillGroups groups={skills} level={3} />
+          <SkillGroups groups={skills} />
         </Screen>
       ) : null}
       {career.length ? (
         <Screen id="career" label="Career">
           <SectionHead title="Career" chapter />
           {/* 小節の見出しが h2 なので、塊の小見出しは h3 */}
-          <CareerGroups groups={career} level={3} />
+          <CareerGroups groups={career} />
         </Screen>
       ) : null}
       {contact ? (

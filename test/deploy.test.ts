@@ -90,7 +90,6 @@ const PAGES = [
   '/apps/item/appmixer',
   '/works/item/kikan',
   '/contact',
-  '/all',
   '/sitemap.xml',
   '/members/okazaki',
 ]

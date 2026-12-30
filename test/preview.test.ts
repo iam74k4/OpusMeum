@@ -94,19 +94,25 @@ describe('管理プレビューの認証と非公開', () => {
 })
 
 describe('保存済みの公開画面と非公開', () => {
-  it('全体の本文は公開/allと一致し、非公開は混ざらず内容の版も変えない', async () => {
+  it('入口の本文は公開と一致し、どの画面にも非公開は混ざらず、内容の版も変えない', async () => {
     await seedMember({ bio: '公開プロフィール' })
     await seedItem({ slug: 'public-item', summary: '公開の作品' })
     await seedItem({ slug: 'private-item', title: '秘密の作品', published: 0 })
     await seedMember({ slug: 'private-person', name: '秘密の人', published: 0 })
-    const publicHtml = await okText('/all')
+    const publicHtml = await okText('/')
     const fetch = await signIn()
     const version = await env.MEDIA.get(SITE_VERSION_KEY)
+    // 画面を選んでいなければ入口から始まる
     const html = await previewText(await fetch('/admin/preview'))
     expect(mainOf(html)).toBe(mainOf(publicHtml))
     expect(mainOf(html)).toBeTruthy()
-    expect(html).not.toContain('秘密の作品')
-    expect(html).not.toContain('秘密の人')
+    for (const screen of ['hero', 'team', 'projects', 'contact']) {
+      const one = await previewText(await fetch(`/admin/preview?screen=${screen}`))
+      expect(one, screen).not.toContain('秘密の作品')
+      expect(one, screen).not.toContain('秘密の人')
+    }
+    // 全部を1枚に積んだ画面は無い（公開側の全体ページと一緒にやめた）
+    expect((await fetch('/admin/preview?screen=all')).status).toBe(404)
     expect(await env.MEDIA.get(SITE_VERSION_KEY)).toBe(version)
   })
 
@@ -199,12 +205,11 @@ describe('保存前のサイト設定・見た目', () => {
     const html = await previewText(response)
     expect(html).toContain('保存前のリード文です。')
     expect(html).toContain('class="hero hero--cover"')
-    expect(html).not.toContain('data-whole=')
     expect(await loadSiteSettings(db())).toEqual(before)
     expect(await env.MEDIA.get(SITE_VERSION_KEY)).toBe(version)
   })
 
-  it.each(['hero', 'projects', 'team', 'contact', 'all'])(
+  it.each(['hero', 'projects', 'team', 'contact'])(
     '保存前プレビューの%s表示を選択できる',
     async (screen) => {
       await seedItem({ slug: 'app' })
@@ -216,7 +221,6 @@ describe('保存前のサイト設定・見た目', () => {
         }),
       )
       expect(html).toContain('class="preview-notice"')
-      expect(html.includes('data-whole=""')).toBe(screen === 'all')
       expect((await fetch(`/admin/preview?screen=${screen}`)).status).toBe(200)
     },
   )
@@ -366,15 +370,10 @@ describe('保存前プレビューから編集を続ける案内', () => {
     expect(unsaved).not.toContain('href="/admin/site"')
     expect(unsaved).toContain('保存前だけの紹介')
     expect(unsaved).toContain('ほかの画面へ移動すると保存済みの内容を表示します')
-    // 足元は著作権表示と行き先だけ。全体への1本は置かない（全体はロゴから開く）
-    expect(unsaved).not.toContain('保存済みの全体プレビュー')
     const saved = await previewText(await fetch('/admin/preview'))
     expect(saved).toContain('編集画面を開く ↗')
     expect(saved).toContain('href="/admin"')
     expect(saved).not.toContain('保存前だけの紹介')
-    const savedScreen = await previewText(await fetch('/admin/preview?screen=hero'))
-    expect(savedScreen).not.toContain('全体を1ページで見る')
-    expect(savedScreen).toContain('class="brand" href="/admin/preview"')
   })
 
   it('設定の入力エラーは欄ごとの理由と元のタブへの案内を示し、設定を変えない', async () => {
@@ -433,10 +432,6 @@ describe('プロフィールのプレビューと公開予定の文脈', () => {
     expect(work).toContain('本人の業務')
     expect(work).not.toContain('本人の個人開発')
     expect(work).toContain('href="/admin/preview/projects?kind=work&amp;member=okazaki"')
-    const whole = await previewText(await fetch(`/admin/preview?member=${member.slug}&kind=work`))
-    expect(whole).toContain('本人の個人開発')
-    expect(whole).toContain('別担当の作品')
-    expect(whole).not.toContain('未公開の作品')
   })
 
   it('未保存メンバーの名前・肩書きで描き、足元には名前を出さない。他のGETは保存内容だけを表示する', async () => {
