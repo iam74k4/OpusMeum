@@ -64,7 +64,7 @@ export const AdminLayout = (props: {
           {/*
             行き先は3つ——作品・プロフィール・サイト設定。入ってすぐの画面は作品の一覧で、概要の
             画面は持たない（中身がほかの画面の写しで、目次と同じ行き先のカードを並べていた）。
-            ページ構成・画像の容量・アカウントは、たまにしか開かないのでサイト設定の足元から入る
+            画像の容量・アカウントは、たまにしか開かないのでサイト設定の足元から入る
           */}
           <nav class="admin-nav__links">
             <a href="/admin/items" aria-current={props.active === 'items' ? 'page' : undefined}>

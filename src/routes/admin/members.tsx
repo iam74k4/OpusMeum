@@ -183,8 +183,8 @@ const MemberForm = (props: {
   const value = (key: keyof schema.Member, fallback = '') =>
     props.values?.[key] ?? (member ? String(member[key] ?? '') : fallback)
   /*
-    入力エラーで描き直すときは、送られた「公開する」をそのまま返す（項目・
-    ブロックのフォームと同じ）。DB の値に戻していたころは、公開を外して保存し、
+    入力エラーで描き直すときは、送られた「公開する」をそのまま返す（作品の
+    フォームと同じ）。DB の値に戻していたころは、公開を外して保存し、
     slug の重なりで弾かれて直すと、描き直しで付いた「公開する」がそのまま
     送られて、引っ込めたはずのページが公開のまま残った
   */

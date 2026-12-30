@@ -106,14 +106,6 @@ describe('管理フォームの入力とプレビュー導線', () => {
         expect(formHtml.includes('公開ページを見る ↗')).toBe(live)
       }
     }
-    // ブロックの編集画面も同じ（保存前プレビューの1つ）
-    const [block] = await db()
-      .insert(schema.blocks)
-      .values({ type: 'note', title: 'メモ', body: '本文', published: 1 })
-      .returning()
-    const blockForm = await (await signed(`/admin/blocks/${block?.id}/edit`)).text()
-    expect(blockForm).toContain(`formaction="/admin/preview/blocks/${block?.id}"`)
-    expect(blockForm).not.toContain('data-saved-preview=""')
   })
 
   /*
@@ -243,16 +235,11 @@ describe('書きながら横に完成形を置く', () => {
     const member = await seedMember()
     await seedMember({ slug: 'second', name: '星野' })
     const item = await seedItem()
-    const [block] = await db()
-      .insert(schema.blocks)
-      .values({ type: 'note', title: 'メモ', body: '本文', published: 1 })
-      .returning()
     const signed = await signIn()
     for (const path of [
       `/admin/members/${member.id}/edit`,
       '/admin/members/new',
       `/admin/items/${item.id}/edit`,
-      `/admin/blocks/${block?.id}/edit`,
       '/admin/site',
     ]) {
       const html = await (await signed(path)).text()
@@ -261,7 +248,7 @@ describe('書きながら横に完成形を置く', () => {
       // 送り先はフォームの「保存前にプレビュー」（その画面のプレビューの口）
       expect(html, path).toMatch(/formaction="\/admin\/preview\//)
     }
-    for (const path of ['/admin', '/admin/members', '/admin/items', '/admin/blocks']) {
+    for (const path of ['/admin', '/admin/members', '/admin/items', '/admin/media']) {
       expect(await (await signed(path)).text(), path).not.toContain('<iframe name="live-preview"')
     }
   })

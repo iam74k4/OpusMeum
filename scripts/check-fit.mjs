@@ -57,18 +57,14 @@
 
   ## 何の中身で測るか
 
-  4つの中身を、それぞれ使い捨ての D1 に入れて測る（手元の D1 には触らない）。
+  3つの中身を、それぞれ使い捨ての D1 に入れて測る（手元の D1 には触らない）。
 
-    seed               seed.sql。本人のサイトと同じ形の見本（1人・打ち込むブロック無し）
+    seed               seed.sql。本人のサイトと同じ形の見本（1人）
     fixture（複数人）  scripts/lib/fit-fixture.mjs が作る、重い中身の複数人のサイト
-                       （打ち込むブロック6種 × 2形の長い中身・6人の Team・長い肩書き・
-                       上限の大見出し・長い紹介文と経歴・いちばん重い一覧の行・
-                       長い本文）
+                       （6人の Team・長い肩書き・上限の大見出し・長い紹介文と経歴・
+                       いちばん重い一覧の行・長い本文）
     fixture（1人）     同じ中身で公開中のメンバーを1人にしたもの。Team の位置に
                        プロフィールが入り、足元が名前と長い職種で名乗る姿
-    seed＋ブロック3本  seed.sql に、打ち込むブロックを既定の見出しのまま3本
-                       （fit-fixture.mjs の seedBlocks）。本人がブロックを数本
-                       足しただけで目次の帯が溢れる姿（(11) の相手）
 
   どの中身も、訪問者の姿とログインした姿（上の帯に「管理画面」の入口が出る）の
   両方で測る。ログインした姿は、セッションを使い捨ての D1 に直接作り、クッキーを
@@ -83,7 +79,7 @@
 
   ## 手元の dev を測る・絞る
 
-  FIT_ONLY=seed,blocks,many,solo で測る中身を絞れる（CI は絞らない）。
+  FIT_ONLY=seed,many,solo で測る中身を絞れる（CI は絞らない）。
 
   FIT_BASE を渡すと、そこに立っている dev サーバをそのまま測る（中身はその D1 の
   まま・訪問者の姿だけ。セッションを作れないので）。FIT_PORT は自分で立てるときの
@@ -95,7 +91,7 @@ import { readFile } from 'node:fs/promises'
 import process from 'node:process'
 import { chromium } from 'playwright'
 import { devServer, ROOT, scratchState } from './lib/dev-server.mjs'
-import { fixture, seedBlocks } from './lib/fit-fixture.mjs'
+import { fixture } from './lib/fit-fixture.mjs'
 import { DESIGN_SIZES } from './lib/viewports.mjs'
 
 // 設計サイズ（390 と 768 は指で測る）。一覧と理由は scripts/lib/viewports.mjs
@@ -140,7 +136,7 @@ function session() {
   **少なすぎたら止める。** ここが無いと、この検査は黙って空振りする——D1 が空なら
   ページがほとんど生えず、それでも1本ずつは 200 で返るので「✓」で終わる。
   seed は 13 本（1人のサイトでは /team がプロフィールへの 301 で sitemap から
-  外れる。見本の作品の文書のページ2本を含む）、seed＋ブロック3本は 16 本、fixture は作った中身から必ず生える URL
+  外れる。見本の作品の文書のページ2本を含む）、fixture は作った中身から必ず生える URL
   （fit-fixture.mjs の expect）を1本ずつ突き合わせる。本当にページを減らしたなら、
   この数も一緒に下げること——その変更が diff に出ることに意味がある。
 */
@@ -775,7 +771,6 @@ async function main() {
 
   const many = fixture()
   const solo = fixture({ solo: true })
-  const blocks = seedBlocks()
   const runs = process.env.FIT_BASE
     ? [{ label: '指定の先', base: process.env.FIT_BASE, least: 5 }]
     : [
@@ -784,13 +779,6 @@ async function main() {
           label: 'seed（1人のサイト）',
           sql: [await readFile(`${ROOT}seed.sql`, 'utf8')],
           least: 13,
-        },
-        {
-          key: 'blocks',
-          label: 'seed＋ブロック3本（1人のサイト・目次が帯から溢れる）',
-          sql: [await readFile(`${ROOT}seed.sql`, 'utf8'), blocks.sql],
-          least: 16,
-          expect: blocks.expect,
         },
         {
           key: 'many',
@@ -812,9 +800,7 @@ async function main() {
   const only = process.env.FIT_ONLY?.split(',')
   const chosen = only ? runs.filter((run) => only.includes(run.key)) : runs
   if (chosen.length === 0)
-    throw new Error(
-      `FIT_ONLY=${process.env.FIT_ONLY} に当たる中身が無い（seed / blocks / many / solo）`,
-    )
+    throw new Error(`FIT_ONLY=${process.env.FIT_ONLY} に当たる中身が無い（seed / many / solo）`)
 
   const browser = await chromium.launch()
   const results = []

@@ -228,7 +228,6 @@ const SiteSettingsPage = (props: {
       左ナビの足元にもあるが、畳んだ中の、さらに自分の名前の先で、鍵を作りに来た人が見つけられなかった
     */}
     <nav class="more-links" aria-label="そのほかの設定">
-      <a href="/admin/blocks">ページ構成 →</a>
       <a href="/admin/media">画像と容量 →</a>
       <a href="/admin/account">アカウント →</a>
     </nav>

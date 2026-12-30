@@ -1,4 +1,3 @@
-import { type BlockKey, blockVisibleParts } from '../../blocks'
 import type * as schema from '../../db/schema'
 import type { ItemView, PublicMember } from '../../domain'
 import { isHttpsUrl } from '../../lib/format'
@@ -29,23 +28,11 @@ export const nameWithLatin = (member: Pick<schema.Member, 'name' | 'nameLatin'>)
   <title> の組み方。ページの名前を「 · 」でつなぎ、最後にサイトの名前を置く。
 
   ページごとに違う題にする（CLAUDE.md「1ページ = 1ドキュメント」。履歴・タブ・
-  検索結果から選び直せるように）。
-    - 名前の無いページ（ひとこと・見出しの無いメモ）は、そのページに出ている文の
-      頭を抜き出す（excerpt。入口と同じ題にしない）
-    - 個人ページは人の名前（「岡崎 昂功 — OpusMeum」）、作品のページは作品名
+  検索結果から選び直せるように）。個人ページは人の名前（「岡崎 昂功 — OpusMeum」）、
+  作品のページは作品名。
 */
 export const pageTitle = (...parts: string[]) =>
   `${parts.filter((part) => part !== '').join(' · ')} — ${SITE.name}`
-
-// 題に使う文の頭。説明文（describe）と同じく1行に畳んで、字で数えて切る
-const TITLE_EXCERPT = 30
-
-export const excerpt = (text: string) => {
-  const letters = [...text.replace(/\s+/g, ' ').trim()]
-  return letters.length > TITLE_EXCERPT
-    ? `${letters.slice(0, TITLE_EXCERPT - 1).join('')}…`
-    : letters.join('')
-}
 
 /*
   入口の題と説明。1人なら名前と職種を載せる——共有リンクのカードにも検索の
@@ -91,13 +78,6 @@ export const describe = (text: string) => {
     ? `${letters.slice(0, DESCRIPTION_MAX - 1).join('')}…`
     : one
 }
-
-/*
-  1行1件のものを説明文に畳む。リンク集の URL（2列目）は落とす——href で
-  あって本文には出ない（どの列が本文かは src/blocks.ts の blockVisibleParts）。
-*/
-export const lineDigest = (key: BlockKey, rows: string[][]) =>
-  rows.map((parts) => blockVisibleParts(key, parts).join(' ')).join('、')
 
 /*
   一覧の行の実績値（.metric）を説明文に畳む。値・単位・添えの順は、行に

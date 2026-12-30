@@ -37,7 +37,7 @@
 付けているのは `src/index.tsx` のミドルウェアと、Worker を通らない `public/` の
 ファイルには `public/_headers`（決まりは `CLAUDE.md` の「応答のヘッダ」）。
 
-公開ページは節ごとに1ページ（入口・Projects・Profile・Contact と打ち込むブロック）で、
+公開ページは節ごとに1ページ（入口・Profile・Projects・Contact）で、
 骨格は1つ——上の帯（ロゴと目次）・本文・足元（著作権表示と GitHub・Instagram・X・Discord・Mail）。普通に縦にスクロールし、
 上の帯はページの上に貼り付いてどこまで読んでも見えている。ページを移るときは CSS の
 view transitions で短く切り替わる（一覧の行の題が作品のページの見出しへつながる）。行き来は目次とページの中のリンクだけで、画面の底の「← 前 / 次 →」は無い。
@@ -120,14 +120,13 @@ npm run check:media-restore # 削除画像の控えから戻せるか
 **目次の印**（いまのページの行き先）が帯の見えている幅の中にあるか——帯の最初の位置は
 読み込んだときに決まるので、ここだけはページごとに開き直して測る。
 
-中身は4つで、どれも使い捨ての D1 に入れて測る（手元の D1 には触らない。migrate や
+中身は3つで、どれも使い捨ての D1 に入れて測る（手元の D1 には触らない。migrate や
 seed を先に流さなくてよい）。
 
 | 中身 | 何か | URL |
 |---|---|---|
 | seed | `seed.sql`。本人のサイトと同じ形の見本（1人・作品の文書のページ2本を含む。中身は作り話） | 13 |
-| seed＋ブロック3本 | seed に既定の見出しのブロックを3本（いま・数字・リンク集。`fit-fixture.mjs` の `seedBlocks`）。目次の帯が溢れる、ふつうの姿 | 16 |
-| fixture（複数人） | `scripts/lib/fit-fixture.mjs` が作る、重い中身のサイト。打ち込むブロック6種（長い段落・行の多い一覧・上限の見出し）・6人の Team・長い肩書き・上限の大見出し・長い紹介文と経歴・いちばん重い一覧の行（説明 100 字・実績値・タグとリンク5つずつ・担当者名・画像・アイコン・横長と正方形と寸法の分からない画像を混ぜたほかの画像。いちばん重い作品は上限の 8 枚）・長い本文・上限の作品名（一覧の行と作品のページの題） | 29 |
+| fixture（複数人） | `scripts/lib/fit-fixture.mjs` が作る、重い中身のサイト。6人の Team・長い肩書き・上限の大見出し・長い紹介文と経歴・いちばん重い一覧の行（説明 100 字・実績値・タグとリンク5つずつ・担当者名・画像・アイコン・横長と正方形と寸法の分からない画像を混ぜたほかの画像。いちばん重い作品は上限の 8 枚）・長い本文・上限の作品名（一覧の行と作品のページの題） | 29 |
 | fixture（1人） | 同じ中身で公開中のメンバーを1人にしたもの（Team の位置にプロフィール・入口の札が名前と所在地で名乗る） | 23 |
 
 入口の打ち替える言葉は、seed が3つ、fixture が上限の4つ（1つ目が上限の長さ）。終わらない動きは
@@ -155,7 +154,7 @@ seed を先に流さなくてよい）。
 
 ```bash
 npx playwright install chromium   # 一度だけ
-FIT_ONLY=many,solo npm run check:fit                     # 中身を絞って測る（seed / blocks / many / solo）
+FIT_ONLY=many,solo npm run check:fit                     # 中身を絞って測る（seed / many / solo）
 FIT_BASE=http://localhost:8787 npm run check:fit        # 立てっぱなしの dev に向けて測る（その D1 のまま・訪問者の姿だけ）
 ```
 
@@ -185,13 +184,13 @@ src/
   site.ts            ブランド・公開先と、サイト設定の初期値・検査
   domain.ts          作品の区分（ITEM_KINDS: データの値・URL の語・呼び名の対応）と、
                      UI と DB が共有する作品の型（ItemView・ItemFilter）
-  blocks.ts          置けるブロックの種類。ここが正。
-                     公開ページに出るか（blockShown。公開ページと管理画面の「出る / 出ない」が読む）、
+  blocks.ts          サイトのページの種類と並び（BLOCK_KEYS）。ここが正。
+                     公開ページに出るか（blockShown）、
                      個人ページの中身の開き方（memberUnits）、名前の長さの上限と公開の関門も
   env.ts             バインディングの型
   db/
     schema.ts        テーブル定義。ここが正
-    queries.ts       公開ページが読む問い合わせと、構成・サイト設定の読み書き
+    queries.ts       公開ページが読む問い合わせと、サイト設定の読み書き
   lib/
     auth.ts          セッションと Claude の鍵（D1 にはハッシュで置く）、通してよいアカウントの判定
     oauth.ts         GitHub / Google との約束（認可 URL・トークンの交換・id_token の検査）
@@ -207,7 +206,7 @@ src/
       routes.ts      URL の登録だけ（登録順の決まり。catch-all は最後）
       data.ts        サイトの今の姿（1人か・一覧への1本・絞り込みの読み方と効くページ）
       meta.ts        題・説明文・構造化データの組み方
-      site.ts        サイトのページの並び（構成をブロック1つ＝1ページにし、目次の行に写す）
+      site.ts        サイトのページの並び（ブロック1つ＝1ページにし、目次の行に写す）
       blocks.tsx     ブロック1つを節に描く（renderBlock）
       page.tsx       サイトの1ページを描く（screenPage）・転送（movedTo）・管理画面への入口
       top.tsx        トップのページ（/ と /:screen）と全体ページ（/all）
@@ -222,13 +221,11 @@ src/
       request.ts     要求の読み方（id・並び順・slug・札）と保存の知らせ
       auth.tsx       ログインの往復（/admin/login・/admin/auth/*・ログアウト）
       preview.tsx    管理者専用の保存済み/保存前プレビュー（保存しない）
-      block-preview.tsx ページ構成の入力中の内容を検査して表示（保存しない）
       images.ts      画像の取り込み（pickImage / putImage）と KV・D1 の順序
       members.tsx    プロフィール（メンバー）
       items.tsx      作品（個人開発・業務）
       platforms.tsx  プラットフォームの選択肢（足す・直す・消す）
       media.tsx      画像と容量（使っている容量・外した画像の控え・外した音楽の札の片付け）
-      blocks.tsx     ページ構成（置く・外す・公開の切り替え）
       site-settings.tsx 公開する文言と連絡先
       account.tsx    アカウント
   ui/
@@ -236,8 +233,6 @@ src/
     AdminLayout.tsx  管理画面の外枠
     PreviewLayout.tsx プレビューの案内と公開ページの外枠
     AdminForm.tsx    管理画面のフォームの部品（欄・部品の切り替え・公開のトグル・さがす欄・確認）
-    AdminVisuals.tsx ブロックの見本
-    AdminBlockFields.tsx ブロックの項目別入力
     admin-behavior.ts 保存前プレビューとエラー導線の最小補助・CSPの固定ハッシュ
     site-behavior.ts 公開ページの補助（さがす欄・横の見本・ショーケース・入口の作品・Contact の手）・CSPの固定ハッシュ
     viewer-behavior.ts 画像を画面いっぱいで見る枠（site-behavior.ts の1本に入る）

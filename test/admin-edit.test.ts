@@ -99,25 +99,6 @@ describe('古い編集を上書きしない', () => {
     })
   })
 
-  it('ブロックの本文と公開状態も古い版から上書きしない', async () => {
-    const [block] = await db()
-      .insert(schema.blocks)
-      .values({ type: 'note', title: '元の題', body: '元の本文', published: 0 })
-      .returning()
-    if (!block) throw new Error('fixture')
-    const signed = await signIn({ rawForms: true })
-    const save = (body: string) =>
-      signed(`/admin/blocks/${block.id}`, {
-        method: 'POST',
-        body: form({ type: 'note', title: '題', body, _version: block.updatedAt }),
-      })
-    expect((await save('新しい本文')).status).toBe(303)
-    const conflict = await save('残す入力')
-    expect(conflict.status).toBe(409)
-    expect(await conflict.text()).toContain('残す入力')
-    expect((await db().select().from(schema.blocks))[0]?.body).toBe('新しい本文')
-  })
-
   it('サイト設定は全体を1つの版として保存する', async () => {
     const signed = await signIn({ rawForms: true })
     const version = await settingsVersion(db(), 'site.')

@@ -99,9 +99,8 @@ import { PictureFrame } from './pictures'
 
   標準モードへ移した日に測った差（Chromium）——
     - 公開ページ: 19 URL × 3骨格 × 5寸法のどの要素も 1px も動かなかった
-    - 管理画面: form の余白 14px ぶん詰まった。構成の行では、隣の form の
-      余白に引き伸ばされて 50px になっていた編集・外すのアイコンボタンが
-      36px に戻った（= 構成 @1440x900）
+    - 管理画面: form の余白 14px ぶん詰まった。一覧の行では、隣の form の
+      余白に引き伸ばされて 50px になっていたアイコンボタンが 36px に戻った
 
   hono/jsx には <!DOCTYPE> を出す構文が無いので、hono/html の raw で1行だけ
   前置きする（jsx-renderer の docType と同じやり方。あちらはミドルウェア1つの
@@ -416,8 +415,8 @@ export const SectionHead = ({
     </>
   )
   /*
-    節の名札（字間の広い大文字）は英字の組み方。和文の見出し（打ち込むブロックの見出し・
-    お知らせの画面）にそのまま掛けると「デ ー タ ベ ー ス」と1字ずつ離れるので、英字だけで
+    節の名札（字間の広い大文字）は英字の組み方。和文の見出し
+    （お知らせの画面）にそのまま掛けると「デ ー タ ベ ー ス」と1字ずつ離れるので、英字だけで
     ない見出しには印を付け、和文の字間に下げる（app.css の .head--ja）。英字の見出しの
     HTML は今までと同じ
   */
@@ -441,19 +440,11 @@ export const SectionHead = ({
 }
 
 /*
-  読み上げのためだけに置く見出し（.sr-only）。目に見える見出しを持たないページが
-  使う——見出しを空けたメモ（段落がページの全部）。Contact の単独ページは
-  目に見える h1 を持つ。
-
-  ページは h1 をちょうど1つ持つ決まり（CLAUDE.md「1ページ = 1ドキュメント」、
-  WCAG 1.3.1）。見出しの無いページは、見出しで移動する人にとって「何も無い」
-  ページになる。全体ページ（/all）では節の見出しの段（h2）。
-
-  目に見える見出しを置かない理由は呼ぶ側にある（メモの注記）。ここは
-  見出しの段と見えなさだけを持つ。
+  読み上げのためだけに置く見出し（.sr-only）。作品の文書の、言語の節の見出しが使う
+  （DocumentBody の quiet）——目には言語の切り替えが同じ字を出しているが、消すと見出しの段が
+  飛ぶ（WCAG 1.3.1）。
 */
-export const HiddenHeading = ({ text, h1 }: { text: string; h1?: boolean }) =>
-  h1 ? <h1 class="sr-only">{text}</h1> : <h2 class="sr-only">{text}</h2>
+const HiddenHeading = ({ text }: { text: string }) => <h2 class="sr-only">{text}</h2>
 
 /*
   節1つぶんの箱。main の直接の子になるものは、ここか Hero が作る。
@@ -464,7 +455,7 @@ export const HiddenHeading = ({ text, h1 }: { text: string; h1?: boolean }) =>
   「Skip to content」の行き先は main（Layout.tsx の tabindex="-1"）。
 
   label を渡すと、その名前の付いた region として読み上げに出る。名前の無い
-  region は読み上げに現れないので、見出しを持たない箱（ひとこと・帯）には
+  region は読み上げに現れないので、見出しを持たない箱（帯）には
   付けない。渡す文字列は見出しと同じ変数から取ること。
 */
 export const Screen = ({
@@ -989,8 +980,6 @@ export const ItemRow = ({
 
 /*
   実績値（値・単位・添え）を1行に。一覧の行と作品のページで同じものを描く。
-  トップの「数字」ブロック（Numbers）の箱とは別物——あちらは数字そのものが
-  主役の節で、こちらは作品の中の1行。
 
   並びは値・単位・添えのまま。書いた人の数字の意味を並べ替えで変えない
   （src/routes/public/meta.ts の metricDigest と同じ決まり）。添えは値のあとに続けて読まれる
@@ -1017,8 +1006,8 @@ export const Metric = ({
 
   矢印は CSS が付ける——外へ出る行き先は ↗、サイトの中（/ で始まる URL。
   作品のページの「担当」）は →（app.css の .links a）。別タブで開くか（target）
-  と rel も同じ1つの条件で決める（LinkList と同じ決まり。↗ は「外へ出る・
-  別タブで開く」の印で、同じタブで開くサイトの中の続きには付けない）。
+  と rel も同じ1つの条件で決める（↗ は「外へ出る・別タブで開く」の
+  印で、同じタブで開くサイトの中の続きには付けない）。
 
   URL の形はこの部品が自分で見る（isSafeUrl）。通らない行は描かない。保存でも
   弾いている（src/routes/admin/items.tsx の readLinks）が、その検査より前に入った行を呼ぶ側の
@@ -1134,8 +1123,7 @@ const Clip = ({
   Tags・LinkRow）。足すのは絵（画像の Shot）だけで、本文はこの下の小節（ItemStory）。
 
   行と同じ部品にしたのは、行から開いた先で同じ形に着く続き方のため。
-  以前は実績値をトップの「数字」の箱（Numbers）で、行き先をリンク集の行
-  （LinkList）で出していて、説明 100 字・実績値・行き先3本の作品では、それだけで
+  以前は実績値を箱で、行き先を1行に1本ずつ出していて、説明 100 字・実績値・行き先3本の作品では、それだけで
   画像の上に画面1枚ぶんの高さを取っていた。
 
   並びは 画像 → 文の列（説明・実績値・タグ・行き先）。900 未満では縦に、900 以上
@@ -1800,7 +1788,7 @@ export const Band = ({
   <a class="band" href={href}>
     <span class="band__body">
       <strong>{label}</strong>
-      {/* 0件の区分は数えない。呼ぶ側は、一覧を置いていないサイトでは帯ごと出さない */}
+      {/* 0件の区分は数えない。どちらも0件なら、呼ぶ側が帯ごと出さない */}
       <span class="band__meta">
         {ITEM_KIND_KEYS.filter((kind) => counts[kind] > 0)
           .map((kind) => `${KIND_NAME[kind]} ${counts[kind]}`)
@@ -1999,94 +1987,15 @@ export const BackLink = ({ href, label }: { href: string; label: string }) => (
   </a>
 )
 
-/* ------------------------------------------------ トップに置くブロックの中身 */
+/* ------------------------------------------------ 経歴と長い文章 */
 
-/*
-  ブロック（src/blocks.ts）の「打ち込むもの」を描く部品。
-  どれも1行1件の body を parseLines で開いた列を受け取る。列が足りない行は
-  足りないまま出す（空欄で落とさない）。書いた人が一覧で気づけるように。
-*/
-
-// 一文だけのページ。その一文がそのページの見出しなので、ページごとの URL では h1
-export const Statement = ({ text, notes, h1 }: { text: string; notes: string[]; h1?: boolean }) => (
-  <div class="statement">
-    {h1 ? <h1 class="statement__text">{text}</h1> : <p class="statement__text">{text}</p>}
-    {notes.map((note) => (
-      <p class="statement__note" key={note}>
-        {note}
-      </p>
-    ))}
-  </div>
-)
-
-export const NowList = ({ rows }: { rows: string[][] }) => (
-  <ul class="now">
-    {rows.map(([what, note]) => (
-      <li key={what}>
-        <span>{what}</span>
-        {note ? <span class="exp">{note}</span> : null}
-      </li>
-    ))}
-  </ul>
-)
-
-export const Numbers = ({ rows }: { rows: string[][] }) => (
-  <ul class="numbers">
-    {rows.map(([value, unit, note]) => (
-      <li class="numbers__item" key={`${value}${unit}`}>
-        <span class="metric">
-          <span class="metric__value">{value}</span>
-          {unit ? <span class="metric__unit">{unit}</span> : null}
-        </span>
-        {note ? <span class="numbers__note">{note}</span> : null}
-      </li>
-    ))}
-  </ul>
-)
-
-/*
-  行き先を並べる列。トップのリンク集で使う。URL の形はこの部品でも見る
-  （isSafeUrl。通らない行は描かない）。呼ぶ側（blockLines）も同じ検査で
-  落としていて、ページに出るかはそちらの行数で決まる——ここで落とすのは、呼ぶ側が
-  掛け忘れたときの最後の受け。作品1件のページの行き先は、一覧の行と同じ1行の
-  LinkRow（ItemDetail を見ること）。
-
-  矢印は行き先で変える。↗ はこのサイトでは「外へ出る・別タブで開く」の印
-  （一覧の行の .links、管理画面の「サイトを見る ↗」）で、サイトの中の続き——
-  / で始まる URL——には → を付ける（Team のカードの「Profile →」、入口の
-  「Projects →」、LinkRow の「担当」と同じ）。
-  中の行き先にも ↗ を付けていたころは、同じタブで開くのに「外へ出る」と
-  言っていた。別タブで開くか（target）と rel も同じ1つの条件で決める。
-*/
-export const LinkList = ({ rows }: { rows: string[][] }) => (
-  <ul class="linklist">
-    {rows.map(([label, url, note]) => {
-      if (!isSafeUrl(url)) return null
-      const inside = url.startsWith('/')
-      return (
-        <li key={url}>
-          <a
-            href={url}
-            rel={inside ? undefined : 'noreferrer'}
-            target={inside ? undefined : '_blank'}
-          >
-            <span class="linklist__label">{label}</span>
-            {note ? <span class="linklist__note">{note}</span> : null}
-            <span class="linklist__go">{inside ? '→' : '↗'}</span>
-          </a>
-        </li>
-      )
-    })}
-  </ul>
-)
-
-// 年月・何を・補足。個人ページの経歴もこれで描く
+// 経歴の行（年月・何を・補足）
 export const Timeline = ({
   rows,
   details = [],
 }: {
   rows: string[][]
-  // 行ごとの中身（経歴の案件の相手とプロジェクト。parseCareer）。「できごと」には無い
+  // 行ごとの中身（経歴の案件の相手とプロジェクト。parseCareer）
   details?: CareerDetail[][]
 }) => (
   <ul class="career">
@@ -2212,7 +2121,7 @@ const ProseBlocks = ({ blocks, lang }: { blocks: Prose[]; lang?: string }) => {
   文章の列。段落のあとに、同じ列へ続けたいもの（個人ページのスキル）を
   children で受ける。受けないと、呼ぶ側が同じ列をもう1枚作ることになる。
 
-  rich は長い文章の欄（紹介文・作品の本文・メモ）の印。段落の中の小さな Markdown
+  rich は長い文章の欄（紹介文・作品の本文）の印。段落の中の小さな Markdown
   （箇条書き・太字・リンク。src/lib/markdown.ts の prose）を要素にする（ProseBlocks）。
   作品の説明（目録の2文）には付けない——一覧の行と同じ字のまま出す
 */

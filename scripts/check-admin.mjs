@@ -20,7 +20,6 @@ const screenshotDir = join(ROOT, 'dist', 'admin-check')
 const paths = [
   '/admin/items',
   '/admin/members',
-  '/admin/blocks',
   '/admin/site',
   '/admin/account',
   '/admin/items/new',
@@ -28,10 +27,6 @@ const paths = [
   '/admin/members/new',
   '/admin/items/1/edit',
   '/admin/members/1/edit',
-  '/admin/blocks/new?type=numbers',
-  '/admin/blocks/new?type=links',
-  '/admin/blocks/new?type=now',
-  '/admin/blocks/1/edit',
   '/admin/items/1/delete',
   '/admin/members/1/delete',
   '/admin/platforms',
@@ -100,7 +95,7 @@ try {
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         `${width}: ${path} 横はみ出し`,
       )
-      if (path.includes('/new') && !path.includes('/blocks/')) {
+      if (path.includes('/new')) {
         assert.ok(
           (await page.locator('input:not([type=hidden])').first().boundingBox()).y < 600,
           `${width}: ${path} 最初の入力が遠い`,
@@ -476,33 +471,7 @@ try {
   await go(page, '/admin/items/1/edit')
   assert.equal(await page.locator('[name=title]').inputValue(), '先に保存した作品')
 
-  await go(page, '/admin/blocks/new?type=links')
-  await page.locator('[name=title]').fill('項目別のリンク')
-  await page.getByRole('textbox', { name: '1件目のラベル', exact: true }).fill('Example')
-  await page.getByRole('textbox', { name: '1件目のURL', exact: true }).fill('https://example.test/')
-  await page.getByRole('textbox', { name: '1件目の補足', exact: true }).fill('入力した補足')
-  // 行は保存せずに足せる（AddRow。足した行は空で、番号と読み上げの名前が続きになる）
-  assert.equal(await page.locator('.block-fields__row').count(), 3)
-  await page.getByRole('button', { name: '＋ 行を足す' }).click()
-  assert.equal(await page.locator('.block-fields__row').count(), 4)
-  assert.equal(await page.locator('.block-fields__number').last().textContent(), '04')
-  await page.getByRole('textbox', { name: '4件目のラベル', exact: true }).fill('Fourth')
-  await page
-    .getByRole('textbox', { name: '4件目のURL', exact: true })
-    .fill('https://example.test/4')
-  await submit(page)
-  // 編集は行の名前のリンク（行の「編集」の印は外した）
-  await page.getByRole('link', { name: '項目別のリンク', exact: true }).click()
-  assert.equal(
-    await page.getByRole('textbox', { name: '1件目のURL', exact: true }).inputValue(),
-    'https://example.test/',
-  )
-  // 空の2行は捨てられ、足した行は2件目として残る
-  assert.equal(
-    await page.getByRole('textbox', { name: '2件目のURL', exact: true }).inputValue(),
-    'https://example.test/4',
-  )
-  // 作品のリンクも同じ手で足せる
+  // リンクの行は保存せずに足せる（AddRow。足した行は空）
   await go(page, '/admin/items/1/edit')
   await reveal(page, '[name=linkUrl]')
   const linkRows = await page.locator('.link-row').count()

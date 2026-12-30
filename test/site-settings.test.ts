@@ -581,7 +581,6 @@ describe('受付状況と相談の流れ', () => {
     expect(page).not.toContain('placement-hint')
     expect(page).not.toContain('公開中のサイトを見る')
     // たまにしか開かない画面は、ナビではなく足元から
-    expect(page).toContain('<a href="/admin/blocks">ページ構成 →</a>')
     expect(page).toContain('<a href="/admin/media">画像と容量 →</a>')
     expect(page).toContain('<a href="/admin/account">アカウント →</a>')
   })

@@ -118,7 +118,6 @@
   --admin-thumb-width: 112px;
   --admin-thumb-height: 70px;
   --admin-bar-space: 96px;
-  --admin-sample-height: 100px;
 
   --font-sans:
     'OpusMeum Arrows', 'Helvetica Neue', 'Hiragino Sans', 'Noto Sans JP', system-ui, -apple-system,
@@ -520,7 +519,6 @@
   --accent-soft: var(--mono-soft);
   --accent-ink: #ffffff;
   --danger: #c0343b;
-  --danger-soft: rgba(192, 52, 59, 0.08);
   /* 保存は止めないが知らせたいこと（管理画面の .field__warn）。赤（--danger）と分ける */
   --warn: #a8570b;
 
@@ -867,7 +865,7 @@ body[data-site] > .frame {
 }
 
 /*
-  目次に番号は振らない。目次の番号はブロックの並び順でしかなく、読む人に言う
+  目次に番号は振らない。目次の番号は並び順でしかなく、読む人に言う
   ことが無い（src/ui/Layout.tsx の目次の注記）。
 
   行き先の名前は本文の書体のまま、本文の1段上（--fs-md）。英字だけの行き先を等幅の
@@ -1542,7 +1540,6 @@ body[data-site] > .frame {
   .hero h1,
   .head :is(h1, h2, h3),
   .entry__main :is(h2, h3, p),
-  .statement__text,
   .bio :is(p, li),
   .picture-parts__title,
   .doc__head,
@@ -2912,7 +2909,7 @@ body[data-site] > .frame {
 
   色は --accent。このサイトの仕事は初めて来た人を実物へ送り出すことで、その操作子が
   本文と同じ色（--ink-mid）だと行の中でいちばん目立たない。同じ「外に出る」動作の
-  .linklist__go / .band__go / .member__go も --accent で、流儀が1つに揃う。↗ に
+  .band__go / .member__go も --accent で、流儀が1つに揃う。↗ に
   opacity は掛けない（掛けると実効 3.97:1 で AA を割る）。
 
   行の中では的の高さ（--tap）と行き先の字の大きさ、作品のページ（.detail）では押し手の
@@ -2970,7 +2967,7 @@ body[data-site] > .frame {
 }
 
 /*
-  実績値（components.tsx の Metric と、「数字」ブロックの Numbers）。値・単位・添えの1行で、
+  実績値（components.tsx の Metric）。値・単位・添えの1行で、
   値は本文の書体の数字（幅をそろえる）。等幅の書体にしていたころは、和文の単位と添えの
   隣で数字だけが別の書体に見えた。
 */
@@ -3910,113 +3907,6 @@ body[data-site] > .frame {
 
 .career .org {
   color: var(--ink-mid);
-  font-size: var(--fs-sm);
-}
-
-/* --- 打ち込むブロック（ひとこと・いま・数字・リンク集） --- */
-
-/* できごとは .career、メモは .bio をそのまま使う。同じものを別の名前で増やさない */
-
-/*
-  ひとこと（1文だけのページ）。大見出しと同じ組みで、大きな1文を置くだけ
-  （箱や線で囲まない）。
-*/
-.statement {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-}
-
-.statement__text {
-  font-family: var(--font-display);
-  font-size: var(--fs-display);
-  font-weight: 500;
-  font-feature-settings: 'palt';
-  line-height: 1.4;
-  letter-spacing: -0.01em;
-  max-width: 24em;
-}
-
-.statement__note {
-  color: var(--ink-weak);
-  font-size: var(--fs-sm);
-}
-
-.now li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--sp-2) var(--sp-4);
-  padding-block: var(--sp-3);
-  border-bottom: 1px solid var(--line);
-}
-
-.now li:first-child {
-  border-top: 1px solid var(--line);
-}
-
-/* 補足。打ち込んだ和文が入るので、本文の書体のまま */
-.now .exp {
-  color: var(--ink-weak);
-  font-size: var(--fs-meta);
-}
-
-/* 数字のブロック。上に罫線を引いたセルを並べる（箱は持たない） */
-.numbers {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 0 var(--sp-5);
-}
-
-.numbers__item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  padding-block: var(--sp-5);
-  border-top: 1px solid var(--line);
-}
-
-.numbers__note {
-  color: var(--ink-weak);
-  font-size: var(--fs-meta);
-}
-
-/*
-  矢印（.linklist__go）は行の右上に据え、行の右端にその幅ぶんの余白を取る。
-  flex の折り返しに任せていたころは、補足が長い行でラベル・補足・矢印が3段に
-  分かれ、矢印1字のためだけに1行ぶん（約 24px）の高さを使っていた。
-*/
-.linklist li a {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--sp-2) var(--sp-4);
-  min-height: var(--tap);
-  padding-block: var(--sp-3);
-  padding-inline-end: var(--sp-6);
-  border-bottom: 1px solid var(--line);
-  transition: color var(--dur-fast) var(--ease);
-}
-
-.linklist li:first-child a {
-  border-top: 1px solid var(--line);
-}
-
-.linklist__label {
-  font-weight: 600;
-}
-
-.linklist__note {
-  color: var(--ink-weak);
-  font-size: var(--fs-sm);
-}
-
-.linklist__go {
-  position: absolute;
-  top: var(--sp-3);
-  right: 0;
-  color: var(--accent);
   font-size: var(--fs-sm);
 }
 

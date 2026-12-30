@@ -1,6 +1,5 @@
 import type { Context } from 'hono'
 import type { SiteCounts } from '../../blocks'
-import type * as schema from '../../db/schema'
 import {
   type FeaturedItem,
   ITEM_KIND_KEYS,
@@ -31,28 +30,10 @@ export const soloMember = (members: PublicMember[]) =>
   members.length === 1 ? members[0] : undefined
 
 /*
-  1人のサイトで Team を置いているなら、その人。Team のページの代わりに、
-  この人のページ（/members/<slug>。名札・大見出し・About・Skills・Career）がサイトの
-  並びに入る（site.ts の pageList）。目次には「Profile」の1行で載り、/team は
-  そのページへ 301。
-
-  2人目を公開した日に Team のページへ戻る（soloMember が人数で決める）。Team を
-  置いていない1人のサイトでは undefined——個人ページは一覧の行の担当者名から入る
-  並びの外のページ。
+  一覧の行に担当者の名前（個人ページへのリンク）を出すか。2人以上いるときだけ——1人のサイトで
+  全部の行に同じ名前を並べても何も見分けられない。作品1件のページの「担当」も同じ条件。
 */
-export const profileOf = (blocks: schema.Block[], members: PublicMember[]) =>
-  blocks.some((block) => block.type === 'team') ? soloMember(members) : undefined
-
-/*
-  一覧の行に担当者の名前（個人ページへのリンク）を出すか。
-
-  2人以上いるときは出す。1人のサイトで全部の行に同じ名前を並べても
-  何も見分けられないので、ふだんは出さない。ただし Team の節を置いていない
-  ときは人数に関わらず出す——トップから個人ページへ行く道が、行の
-  名前のほかに1本も無くなる。作品1件のページの「担当」も同じ条件。
-*/
-export const showMemberOf = (blocks: schema.Block[], members: PublicMember[]) =>
-  members.length > 1 || !blocks.some((block) => block.type === 'team')
+export const showMemberOf = (members: PublicMember[]) => members.length > 1
 
 // 区分の絞り込みに並べるもの。公開中の項目が実在する区分だけ（FilterLinks を見ること）
 export const kindsOf = (counts: KindCounts): ItemKind[] =>
@@ -64,14 +45,10 @@ export type BandData = { href: string; counts: KindCounts }
 /*
   一覧への1本の行き先と件数（入口の Cta と、個人ページの Band が読む）。
 
-  送る先は Projects のページ。その節を置いていないサイトでは、そもそも
-  その URL が無い（404）ので、置いてあるかどうかも見る。項目が1件も無い
-  ときも出さない（0件の知らせだけのページへ送らない）。
+  送る先は Projects のページ。項目が1件も無いときは出さない（そのページが無い。blockShown）。
 */
-export const bandOf = (blocks: schema.Block[], counts: KindCounts, query = ''): BandData | null => {
-  const placed = blocks.some((block) => block.type === 'projects')
-  return placed && totalOf(counts) > 0 ? { href: `/projects${query}`, counts } : null
-}
+export const bandOf = (counts: KindCounts, query = ''): BandData | null =>
+  totalOf(counts) > 0 ? { href: `/projects${query}`, counts } : null
 
 /*
   一覧1つぶん。ページを組むのに要る数と、いま描くページの行を持つ。
@@ -111,9 +88,11 @@ export type TopData = {
   // 入口に置く作品（queries.ts の listFeaturedItems）。入口のページを描くときだけ渡す
   featured?: FeaturedItem[]
   /*
-    1人のサイトで Team を置いているなら、その人（profileOf）。Team のブロックは
-    ページを作らず、その位置にこの人のページが並ぶ。全体ページでは Team のカードの
-    代わりに、この人のプロフィールを1つの節として置く。
+    1人のサイトの、その人（soloMember）。Team のブロックはページを作らず、その位置に
+    この人のページ（/members/<slug>。名札・About・Skills・Career）が並ぶ（site.ts の
+    pageList）。目次には「Profile」の1行で載り、/team はそのページへ 301。全体ページでは
+    Team のカードの代わりに、この人のプロフィールを1つの節として置く。2人目を公開した日に
+    Team のページへ戻る。
   */
   profile?: PublicMember
 }

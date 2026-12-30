@@ -1,6 +1,6 @@
 import type { Context } from 'hono'
 import { Hono } from 'hono'
-import { FIXED_BLOCK_KEYS } from '../../blocks'
+import { BLOCK_KEYS, type BlockKey } from '../../blocks'
 import { ITEM_DOCUMENTS, ITEM_KINDS } from '../../domain'
 import type { AppEnv } from '../../env'
 import { filterQuery } from '../../ui/components'
@@ -31,8 +31,8 @@ export const publicRoutes = new Hono<AppEnv>()
 const PAGE_NUMBER = /^[1-9][0-9]*$/
 
 /*
-  `all` はページの名前としての予約語。catch-all が通すページの名前（PAGE_NAME——
-  決まった中身のブロックの種類と block-<id>）とは衝突しないので、ガードは
+  `all` はページの名前としての予約語。catch-all が通すページの名前（isPageName——
+  ブロックの種類）とは衝突しないので、ガードは
   要らない——`/all` が先にあれば、`/:screen` はこの1語を見ない。
 */
 publicRoutes.get('/all', (c) => renderWholePage(c))
@@ -40,11 +40,11 @@ publicRoutes.get('/all', (c) => renderWholePage(c))
 /*
   目次の「Profile」の名前のとおりの URL。1人のサイトのプロフィール（/members/<slug>）へ
   送るだけ（top.tsx の renderProfileAlias）。`profile` も catch-all のページの名前
-  （PAGE_NAME）とは衝突しない1語で、ここに置けば `/:screen` はこの1語を見ない。
+  （isPageName）とは衝突しない1語で、ここに置けば `/:screen` はこの1語を見ない。
 */
 publicRoutes.get('/profile', (c) => renderProfileAlias(c))
 
-publicRoutes.get('/', (c) => renderScreen(c, null))
+publicRoutes.get('/', (c) => renderScreen(c, 'hero'))
 
 // Contact の欄から送る1通（contact.ts）。公開ページで書き込みを受けるのはここだけ
 publicRoutes.post('/contact', (c) => receiveMail(c))
@@ -124,13 +124,11 @@ publicRoutes.get('/sitemap.xml', sitemapXml)
 publicRoutes.get('/images/*', serveImage)
 
 /*
-  ページの名前の形。ページの URL の1語目はコードが付ける名前だけ——決まった中身の
-  ブロックの種類（/projects …）か、打ち込むブロックの block-<id>（blocks.tsx の
-  renderBlock の id）。形の合わない名前（/wp-login.php・/.env を探し回る要求）は
-  D1 に聞く前に 404 にする（どのページの名前にもならないので、答えは聞いても同じ）。
-  名前の付け方を変えたら、ここも一緒に変えること。
+  ページの名前。ページの URL の1語目はブロックの種類（src/blocks.ts の BLOCK_KEYS）だけ。
+  ほかの名前（/wp-login.php・/.env を探し回る要求）は D1 に聞く前に 404 にする。
 */
-const PAGE_NAME = new RegExp(`^(?:${FIXED_BLOCK_KEYS.join('|')}|block-[1-9][0-9]*)$`)
+const isPageName = (name: string): name is BlockKey =>
+  (BLOCK_KEYS as readonly string[]).includes(name)
 
 /*
   ページごとの URL。上の「登録順の決まり」のとおり、固定の URL を全部登録した
@@ -138,7 +136,7 @@ const PAGE_NAME = new RegExp(`^(?:${FIXED_BLOCK_KEYS.join('|')}|block-[1-9][0-9]
 */
 publicRoutes.get('/:screen', (c) => {
   const screen = c.req.param('screen')
-  if (!PAGE_NAME.test(screen)) return c.notFound()
+  if (!isPageName(screen)) return c.notFound()
   return renderScreen(c, screen)
 })
 
@@ -146,10 +144,10 @@ publicRoutes.get('/:screen', (c) => {
   割っていたころの2ページ目以降（/projects/2）。いまはブロック1つが1ページなので、
   そのページへ 301。絞り込み（?kind= …）は付けたまま送る——ここで落とすと、貼られた
   絞り込みだけが外れる。行き先は URL の1語目だけで決まる（データで変わらない）ので、
-  素の 301。1語目は PAGE_NAME で形を確かめてから Location に入れる。
+  素の 301。1語目は isPageName で確かめてから Location に入れる。
 */
 publicRoutes.get('/:screen/:page', (c) => {
   const screen = c.req.param('screen')
-  if (!PAGE_NAME.test(screen) || !PAGE_NUMBER.test(c.req.param('page'))) return c.notFound()
+  if (!isPageName(screen) || !PAGE_NUMBER.test(c.req.param('page'))) return c.notFound()
   return c.redirect(`/${screen}${new URL(c.req.url).search}`, 301)
 })

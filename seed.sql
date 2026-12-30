@@ -18,16 +18,6 @@ DELETE FROM item_links;
 DELETE FROM item_tags;
 DELETE FROM items;
 DELETE FROM members;
-DELETE FROM blocks;
-
--- トップの並び（src/blocks.ts の DEFAULT_BLOCKS と揃える）。
--- Projects は個人開発と業務を1つにした一覧
-INSERT INTO blocks (type, published, sort_order) VALUES
-  ('hero',     1, 10),
-  ('projects', 1, 20),
-  ('team',     1, 30),
-  ('contact',  1, 40);
-
 -- 見本の人。紹介文・技術・経歴は、本番の1人のサイトと同じくらいの長さと形（段落3つ、技術の
 -- 塊3つに補足、経歴3行で1行目が「現在」）にしてある。check:fit がこの長さで版面を測る
 INSERT INTO members (id, slug, name, name_latin, role, location, headline, bio, skills_text, career_text, avatar_url, github, email, published, sort_order)

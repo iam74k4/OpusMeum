@@ -153,7 +153,7 @@ export function memberPage(
       {career.length ? (
         <Screen id="career" label="Career">
           <SectionHead title="Career" chapter />
-          {/* 小節の見出しが h2 なので、塊の小見出しは h3。行はトップの「できごと」と同じ部品 */}
+          {/* 小節の見出しが h2 なので、塊の小見出しは h3 */}
           <CareerGroups groups={career} level={3} />
         </Screen>
       ) : null}

@@ -252,7 +252,7 @@ itemRoutes.get('/items', async (c) => {
                     </a>
                   )}
                   {/*
-                    公開と非公開を、編集フォームを開かずに切り替える（ページ構成の一覧と同じ手）。
+                    公開と非公開を、編集フォームを開かずに切り替える（メンバーの一覧と同じ手）。
                     公開にするほうは編集フォームと同じ関門を通る（止めたらその作品の編集画面へ）
                   */}
                   <PublishSwitch
@@ -1696,8 +1696,7 @@ async function placeImages(
 
   1本ずつ await すると、途中で落ちたときに半分だけ書かれる——子の総入れ替えは
   DELETE が先なので、INSERT が落ちると前のタグとリンクだけが消える（束縛変数の
-  上限でタグの INSERT が落ちて、実際にそうなった）。構成の並びの振り直し（queries.ts の
-  reorderBlocks）が batch なのと同じ理由。
+  上限でタグの INSERT が落ちて、実際にそうなった）。
 
   新しく作るときは親の id がまだ無い。そこで子の行は親を slug で引く
   （INSERT … VALUES ((SELECT id FROM items WHERE slug = ?), …)）。slug は保存の前に

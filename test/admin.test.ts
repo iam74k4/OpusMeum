@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test'
 import seedSql from 'virtual:repo:seed.sql'
 import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { blockType, MAX_CHARS } from '../src/blocks'
+import { MAX_CHARS } from '../src/blocks'
 import * as schema from '../src/db/schema'
 import { ITEM_STATUSES, STORY_SECTIONS } from '../src/domain'
 import { ONGOING_HINT, yearFrom } from '../src/lib/format'
@@ -147,7 +147,7 @@ describe('管理画面の並びと一覧', () => {
     const signed = await signIn()
     const html = await (await signed('/admin/items')).text()
     const nav = html.slice(html.indexOf('<nav class="admin-nav__links">'), html.indexOf('</nav>'))
-    // よく開く3つだけ。概要は外し、ページ構成と「画像と容量」はサイト設定の足元から開く
+    // よく開く3つだけ。「画像と容量」とアカウントはサイト設定の足元から開く
     expect([...nav.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((found) => found[1]?.trim())).toEqual([
       '作品',
       'プロフィール',
@@ -158,7 +158,6 @@ describe('管理画面の並びと一覧', () => {
       ['/admin/members', 'プロフィール', '/admin/members'],
       ['/admin/items', '作品', '/admin/items'],
       ['/admin/site', 'サイト設定', '/admin/site'],
-      ['/admin/blocks', 'ページ構成', '/admin/site'],
       ['/admin/media', '画像と容量', '/admin/site'],
     ] as const) {
       const page = await (await signed(path)).text()
@@ -181,13 +180,6 @@ describe('管理画面の並びと一覧', () => {
     )
     expect(await (await signed('/admin/members')).text()).toContain(
       `<a class="row__title" href="/admin/members/${member.id}/edit">${member.name}</a>`,
-    )
-    const [block] = await db()
-      .insert(schema.blocks)
-      .values({ type: 'note', title: 'メモの題', body: '本文', published: 1 })
-      .returning()
-    expect(await (await signed('/admin/blocks')).text()).toContain(
-      `<a class="row__title" href="/admin/blocks/${block?.id}/edit">`,
     )
   })
 
@@ -2076,319 +2068,7 @@ describe('Items — 恒久リンクの slug', () => {
 })
 
 /*
-  構成の「出る / 出ない」と、自由文の長さ。
-
-  置く・外す・並べ替えそのものは test/blocks.test.ts の「管理の構成」にある。
-  ここに置くのは、公開ページの姿を管理画面側から支える2つ——結果を見せること
-  （公開ページに出るか）と、受け取れない中身・長すぎる名前を入口で止めること。
-*/
-
-/*
-  一覧の行に出る「出る / 出ない」を、行の順に拾う。拾えなかったこと自体を落とす。
-  0件のまま toEqual([]) を通すと、バッジが丸ごと消えていてもこのテストは緑のまま
-  になる。
-*/
-const shownBadges = (html: string) => {
-  const found = [...html.matchAll(/class="row__col">(出る|出ない)</g)].map((m) => m[1])
-  expect(
-    found.length,
-    '「出る / 出ない」を1つも拾えていない（バッジの形が変わった？）',
-  ).toBeGreaterThan(0)
-  return found
-}
-
-describe('構成 — 公開ページに出るかを見せる', () => {
-  it('行ごとに「出る / 出ない」、合計は公開ページのページ数と一致する', async () => {
-    const signed = await signIn()
-    await signed('/admin/blocks/init', { method: 'POST' })
-    // members は0件なので、Team はページにならない。Projects も0件のうちは出ない
-    const before = await (await signed('/admin/blocks')).text()
-    // hero・projects・team・contact の順
-    expect(shownBadges(before)).toEqual(['出る', '出ない', '出ない', '出る'])
-    expect(before).toContain('合計 2 ページ')
-
-    // 1件足すと Projects が出る。それが管理画面から見えることがこのテストの主題
-    await seedItem({ title: 'アプリ 1' })
-    const after = await (await signed('/admin/blocks')).text()
-    expect(shownBadges(after)).toEqual(['出る', '出る', '出ない', '出る'])
-    expect(after).toContain('合計 3 ページ')
-    // 公開ページ側と突き合わせる。目次の行き先（名前のあるページ）＋入口
-    const toc = [...(await okText('/')).matchAll(/<nav class="toc"[\s\S]*?<\/nav>/g)][0]?.[0] ?? ''
-    expect(toc.match(/<a /g)).toHaveLength(2)
-  })
-
-  /*
-    通しで見る手（全体プレビュー・公開サイト）はどの画面でもナビの足元にある。ページ構成の頭に
-    同じ2つを重ねて置かない
-  */
-  it('構成から全体プレビューを開く手は、ナビの1つだけ', async () => {
-    const signed = await signIn()
-    await signed('/admin/blocks/init', { method: 'POST' })
-
-    const html = await (await signed('/admin/blocks')).text()
-    expect(html.match(/href="\/admin\/preview"/g)).toHaveLength(1)
-    expect(html).not.toContain('保存済みの全体をプレビュー')
-    expect(html).not.toContain('サイトを見る ↗')
-  })
-
-  it('1人のサイトの Team の行は、プロフィールに置き換わると言う', async () => {
-    /*
-      公開中が1人なら、公開ページの Team の位置にはその人のプロフィールが並ぶ
-      （目次は Profile）。言っておかないと、公開ページに Team が見当たらない理由が
-      分からない
-    */
-    await seedMember({ skillsText: 'C# | 3年以上', careerText: '2024.03 | 入社 | ある会社' })
-    const signed = await signIn()
-    await signed('/admin/blocks/init', { method: 'POST' })
-
-    const html = await (await signed('/admin/blocks')).text()
-    // hero・projects(0件)・team（プロフィール）・contact
-    expect(shownBadges(html)).toEqual(['出る', '出ない', '出る', '出る'])
-    expect(html).toContain('合計 3 ページ')
-    expect(html).toContain(
-      '公開中が1人のあいだは、その人のプロフィール（目次は Profile）に置き換わる',
-    )
-    expect((await get('/members/okazaki')).status).toBe(200)
-
-    // 2人目を公開すると Team のページに戻る。知らせも消える
-    await seedMember({ slug: 'hoshino', name: '星野' })
-    const two = await (await signed('/admin/blocks')).text()
-    expect(shownBadges(two)).toEqual(['出る', '出ない', '出る', '出る'])
-    expect(two).not.toContain('置き換わる')
-  })
-
-  it('非公開のブロックは「出ない」と出る', async () => {
-    await seedMember()
-    const signed = await signIn()
-    await signed('/admin/blocks/init', { method: 'POST' })
-    const team = await db().query.blocks.findFirst({ where: (t, { eq }) => eq(t.type, 'team') })
-    if (!team) throw new Error('team が無い')
-
-    // 見出しだけ送れば非公開に戻る（決まった中身のものは公開/非公開しか変わらない）
-    await signed(`/admin/blocks/${team.id}`, { method: 'POST', body: form({}) })
-
-    const html = await (await signed('/admin/blocks')).text()
-    // hero・projects(0件)・team(非公開)・contact
-    expect(shownBadges(html)).toEqual(['出る', '出ない', '出ない', '出る'])
-    expect(html).toContain('合計 2 ページ')
-  })
-
-  /*
-    通らない URL の行は公開ページが落とす。落ちた行を数えると、公開ページに何も
-    出ないリンク集が管理画面では「出る」と見える（src/blocks.ts の blockShown は
-    blockLines が落としたあとの行を数える）。保存は全部の行が通るときだけなので、
-    ここへ来るのは保存の検査より前に入った行
-  */
-  it('自由文は、公開ページに出る行が1つも無ければ「出ない」。公開ページでも URL が無い', async () => {
-    const signed = await signIn()
-    const [block] = await db()
-      .insert(schema.blocks)
-      .values({
-        type: 'links',
-        title: 'Links',
-        body: 'だめ | javascript:alert(1)',
-        published: 1,
-        sortOrder: 10,
-      })
-      .returning()
-    if (!block) throw new Error('links を置けなかった')
-
-    expect(shownBadges(await (await signed('/admin/blocks')).text())).toEqual(['出ない'])
-    expect((await get(`/block-${block.id}`)).status).toBe(404)
-  })
-
-  it('自由文は行の数に関わらず1ページ。割っていたころの続きの URL は同じページへ', async () => {
-    const signed = await signIn()
-    const body = Array.from({ length: 30 }, (_, i) => `いま${i} | 補足`).join('\n')
-    const [block] = await db()
-      .insert(schema.blocks)
-      .values({ type: 'now', title: 'Now', body, published: 1, sortOrder: 10 })
-      .returning()
-    if (!block) throw new Error('now を置けなかった')
-
-    expect(shownBadges(await (await signed('/admin/blocks')).text())).toEqual(['出る'])
-    const page = await okText(`/block-${block.id}`)
-    expect(page).toContain('いま0')
-    expect(page).toContain('いま29')
-    const second = await get(`/block-${block.id}/2`)
-    expect(second.status).toBe(301)
-    expect(second.headers.get('location')).toBe(`/block-${block.id}`)
-  })
-})
-
-describe('構成 — 自由文の長さ', () => {
-  /*
-    1画面に収めていたころは、メモ 400 字・いま 250 字…と1画面ぶんの字数で止めて
-    いた。ページは縦に読むので、中身の長さは止めない
-  */
-  it('長いメモも、行の多いリンク集も公開できる', async () => {
-    const signed = await signIn()
-    const note = await signed('/admin/blocks', {
-      method: 'POST',
-      body: form({
-        type: 'note',
-        title: 'あとがき',
-        body: Array.from({ length: 8 }, () => 'あ'.repeat(300)).join('\n\n'),
-        published: '1',
-      }),
-    })
-    expect(note.status).toBe(303)
-
-    const links = await signed('/admin/blocks', {
-      method: 'POST',
-      body: form({
-        type: 'links',
-        title: 'Links',
-        body: Array.from({ length: 20 }, (_, i) => `ラベル${i} | https://example.com/${i}`).join(
-          '\n',
-        ),
-        published: '1',
-      }),
-    })
-    expect(links.status).toBe(303)
-    // 何も置いていない構成に足すと既定の4節も行になる。数えるのは書いた2行
-    const written = await db().select().from(schema.blocks)
-    expect(written.filter((row) => row.type === 'note' || row.type === 'links')).toHaveLength(2)
-  })
-
-  it('ひとことは一文の長さだけを見る（大きく出る一文としての決まり）', async () => {
-    const signed = await signIn()
-
-    const sentence = await signed('/admin/blocks', {
-      method: 'POST',
-      body: form({ type: 'statement', title: 'あ'.repeat(121), published: '1' }),
-    })
-    expect(sentence.status).toBe(400)
-    expect(await sentence.text()).toContain('120 字まで')
-
-    // 添え書きは長くてよい
-    const notes = await signed('/admin/blocks', {
-      method: 'POST',
-      body: form({
-        type: 'statement',
-        title: 'あ'.repeat(100),
-        body: 'い'.repeat(600),
-        published: '1',
-      }),
-    })
-    expect(notes.status).toBe(303)
-  })
-
-  it('書き方は書く前に見える。行の数や字数の上限は出さない', async () => {
-    const signed = await signIn()
-    const html = await (await signed('/admin/blocks/new?type=now')).text()
-    expect(html).toContain('内容を組み立てる')
-    expect(html).toContain('1件目の取り組み')
-    expect(html).toContain('1件目の補足')
-    expect(html).not.toContain('1画面')
-    // 見出しの上限は目次の1行の名前として出る
-    expect(html).toContain(`${MAX_CHARS.blockHeading} 字まで（目次に1行で並ぶ）`)
-  })
-})
-
-/*
-  上限は「公開するもの」に掛ける。非公開に戻す道まで塞ぐと、上限より前に
-  保存された長い見出しを持つ行が、編集フォームからも一覧からも引っ込められなく
-  なる（残る手が中身ごと削除だけになる）。
-*/
-describe('構成 — 上限に引っかかる行でも、引っ込められる', () => {
-  const LONG = 'あ'.repeat(MAX_CHARS.blockHeading * 3)
-  const seedLongHeading = async () => {
-    const [block] = await db()
-      .insert(schema.blocks)
-      .values({ type: 'note', title: LONG, body: '段落。', published: 1, sortOrder: 10 })
-      .returning()
-    if (!block) throw new Error('block を作れなかった')
-    return block
-  }
-
-  it('編集フォームから非公開に戻せる（公開したままは止める）', async () => {
-    const block = await seedLongHeading()
-    const signed = await signIn()
-    const body = { type: 'note', title: LONG, body: '段落。' }
-
-    // 公開したままの保存は、いままでどおり止める
-    const keep = await signed(`/admin/blocks/${block.id}`, {
-      method: 'POST',
-      body: form({ ...body, published: '1' }),
-    })
-    expect(keep.status).toBe(400)
-
-    // 「公開する」を外した保存は通る
-    const draft = await signed(`/admin/blocks/${block.id}`, {
-      method: 'POST',
-      body: form(body),
-    })
-    expect(draft.status).toBe(303)
-
-    const row = await db().query.blocks.findFirst({ where: (t, { eq }) => eq(t.id, block.id) })
-    expect(row?.published).toBe(0)
-    expect(row?.title).toBe(LONG)
-  })
-
-  it('一覧のトグルで非公開に戻すのは、中身を見ずに通す', async () => {
-    const block = await seedLongHeading()
-    const signed = await signIn()
-
-    const off = await signed(`/admin/blocks/${block.id}/publish`, {
-      method: 'POST',
-      body: form({}),
-    })
-    expect(off.status).toBe(303)
-    const row = await db().query.blocks.findFirst({ where: (t, { eq }) => eq(t.id, block.id) })
-    expect(row?.published).toBe(0)
-    // 中身は触らない
-    expect(row?.title).toBe(LONG)
-  })
-
-  it('一覧のトグルで公開に戻すほうは、編集フォームと同じ関門で止め、理由を編集画面に出す', async () => {
-    /*
-      「中身は触らないので検査もしない」としていたころは、非公開の保存（長さを
-      見ない）とこのトグルを続けると、検査が1度も走らずに上限を超えた中身が
-      公開になった（ADM-1 / MNT-1）。関門は published が 1 になるときに1か所
-    */
-    const block = await seedLongHeading()
-    await db().update(schema.blocks).set({ published: 0 }).where(eq(schema.blocks.id, block.id))
-    const signed = await signIn()
-
-    const on = await signed(`/admin/blocks/${block.id}/publish`, {
-      method: 'POST',
-      body: form({ published: '1' }),
-    })
-    expect(on.status).toBe(303)
-    expect(on.headers.get('location')).toBe(`/admin/blocks/${block.id}/edit?publish=blocked`)
-    const row = await db().query.blocks.findFirst({ where: (t, { eq }) => eq(t.id, block.id) })
-    expect(row?.published).toBe(0)
-
-    // 送られた先で、止めた理由と「公開する」の印（直して保存すれば公開される）
-    const edit = await (await signed(on.headers.get('location') ?? '')).text()
-    expect(edit).toContain('公開できませんでした')
-    expect(edit).toContain(`見出しは ${MAX_CHARS.blockHeading} 字までです`)
-    expect(edit).toContain('name="published" value="1" checked=""')
-  })
-
-  it('一覧にその切り替えの口がある', async () => {
-    const block = await seedLongHeading()
-    const signed = await signIn()
-    const html = await (await signed('/admin/blocks')).text()
-
-    expect(html).toContain(`/admin/blocks/${block.id}/publish`)
-    expect(html).toMatch(/role="switch" aria-checked="true" aria-label="[^"]+ の公開"/)
-  })
-
-  it('存在しない行の切り替えは 404', async () => {
-    const signed = await signIn()
-    const response = await signed('/admin/blocks/99999/publish', {
-      method: 'POST',
-      body: form({ published: '1' }),
-    })
-    expect(response.status).toBe(404)
-  })
-})
-
-/*
-  ブロックではない「書く場所」の上限。残したのは名前と目録の文の長さ（作品名・
-  説明・大見出し・ブロックの見出し）だけで、紹介文・経歴・本文は長さで止めない
+  書く場所の上限。残したのは名前と目録の文の長さ（作品名・説明・大見出し）だけで、紹介文・経歴・本文は長さで止めない
   （ページは縦に読む。src/blocks.ts の MAX_CHARS）。
 */
 describe('項目とメンバー — 書く場所の上限', () => {
@@ -2524,11 +2204,10 @@ describe('項目とメンバー — 書く場所の上限', () => {
 })
 
 /*
-  ADM-10。個人ページの大見出しとブロックの見出しは上限なしで公開できた。大見出しは
-  連動の大きな段で出る1つの文、ブロックの見出しは目次の1行の名前で、どちらも
+  ADM-10。個人ページの大見出しは上限なしで公開できた。連動の大きな段で出る1つの文なので、
   長さで止める（src/blocks.ts の MAX_CHARS）。
 */
-describe('大見出し・ブロックの見出しの上限（公開の関門）', () => {
+describe('大見出しの上限（公開の関門）', () => {
   it('長い大見出しは、公開するときに止める', async () => {
     const signed = await signIn()
     const response = await signed('/admin/members', {
@@ -2588,43 +2267,6 @@ describe('大見出し・ブロックの見出しの上限（公開の関門）'
       }),
     })
     expect(response.status).toBe(303)
-  })
-
-  it('ブロックの見出しは、公開するときに止める。ひとことの一文は別の上限', async () => {
-    const signed = await signIn()
-    const long = 'あ'.repeat(MAX_CHARS.blockHeading + 1)
-    const published = await signed('/admin/blocks', {
-      method: 'POST',
-      body: form({ type: 'now', title: long, body: '新しい道具を試す', published: '1' }),
-    })
-    expect(published.status).toBe(400)
-    expect(await published.text()).toContain(`見出しは ${MAX_CHARS.blockHeading} 字までです`)
-    expect(await db().select().from(schema.blocks)).toHaveLength(0)
-
-    const draft = await signed('/admin/blocks', {
-      method: 'POST',
-      body: form({ type: 'now', title: long, body: '新しい道具を試す' }),
-    })
-    expect(draft.status).toBe(303)
-
-    // ひとことの「見出し」の欄は大きく出る一文で、MAX_STATEMENT_SENTENCE が見る
-    const statement = await signed('/admin/blocks', {
-      method: 'POST',
-      body: form({ type: 'statement', title: long, body: '', published: '1' }),
-    })
-    expect(statement.status).toBe(303)
-  })
-
-  it('既定の見出し（空で保存したときに出る名前）は、どれも上限に収まる', () => {
-    for (const type of [
-      blockType('now'),
-      blockType('numbers'),
-      blockType('links'),
-      blockType('timeline'),
-    ]) {
-      if (type?.kind !== 'free') throw new Error('種類が無い')
-      expect([...type.title].length, type.key).toBeLessThanOrEqual(MAX_CHARS.blockHeading)
-    }
   })
 
   /*
@@ -2892,20 +2534,8 @@ describe('二重送信', () => {
     expect(await db().select().from(schema.items)).toHaveLength(1)
   })
 
-  it('メモを2度送っても1つ。メンバーを2度送っても1人', async () => {
+  it('メンバーを2度送っても1人', async () => {
     const signed = await signIn()
-    await signed('/admin/blocks/init', { method: 'POST' })
-    const noteKey = keyOf(await (await signed('/admin/blocks/new?type=note')).text())
-    for (let i = 0; i < 2; i += 1) {
-      const response = await signed('/admin/blocks', {
-        method: 'POST',
-        body: form({ type: 'note', title: '', body: '段落です', formKey: noteKey }),
-      })
-      expect(response.status).toBe(303)
-    }
-    const notes = await db().select().from(schema.blocks).where(eq(schema.blocks.type, 'note'))
-    expect(notes).toHaveLength(1)
-
     const memberKey = keyOf(await (await signed('/admin/members/new')).text())
     for (let i = 0; i < 2; i += 1) {
       const response = await signed('/admin/members', {
@@ -2975,32 +2605,6 @@ describe('二重送信', () => {
     expect(rows[0]).toMatchObject({ bio: '新しい紹介', published: 1 })
   })
 
-  it('ブロック: 同じ札で公開に印だけを付けた送信は、1度目の行を公開する', async () => {
-    const signed = await signIn()
-    await signed('/admin/blocks/init', { method: 'POST' })
-    const key = keyOf(await (await signed('/admin/blocks/new?type=note')).text())
-    const send = (values: Record<string, string>) =>
-      signed('/admin/blocks', {
-        method: 'POST',
-        body: form({ type: 'note', title: '', formKey: key, ...values }),
-      })
-
-    expect((await send({ body: '段落です' })).headers.get('location')).toContain('saved=draft')
-    const blocked = await send({
-      title: 'あ'.repeat(11),
-      body: '段落です',
-      published: '1',
-    })
-    expect(blocked.status).toBe(400)
-    expect(await blocked.text()).toContain('見出しは 10 字までです')
-
-    const again = await send({ body: '段落です', published: '1' })
-    expect(again.headers.get('location')).toContain('saved=1')
-    const notes = await db().select().from(schema.blocks).where(eq(schema.blocks.type, 'note'))
-    expect(notes).toHaveLength(1)
-    expect(notes[0]).toMatchObject({ body: '段落です', published: 1 })
-  })
-
   it('札の無い送信は今までどおり書く（札は重複を止めるためのもので、書いてよいかは決めない）', async () => {
     const signed = await signIn()
     for (const title of ['一つ目', '二つ目']) {
@@ -3010,48 +2614,8 @@ describe('二重送信', () => {
   })
 })
 
-/*
-  決まった中身のブロックは1つだけ（ADM-5 / PUB-1 / SYS-4）。「読んでから足す」だけで
-  守っていたころは、「この並びから始める」を2本同時に送ると hero〜contact が2組になり、
-  公開ページのページャが自分自身を指して入口から先へ進めなくなった。
-*/
-describe('決まった中身のブロックは1つだけ', () => {
-  it('「この並びから始める」を2本同時に送っても、並びは1組', async () => {
-    const signed = await signIn()
-    const responses = await Promise.all([
-      signed('/admin/blocks/init', { method: 'POST' }),
-      signed('/admin/blocks/init', { method: 'POST' }),
-    ])
-    expect(responses.map((response) => response.status)).toEqual([303, 303])
-    const rows = await db().select().from(schema.blocks)
-    expect(rows.map((row) => row.type).sort()).toEqual(['contact', 'hero', 'projects', 'team'])
-  })
-
-  it('決まった中身を2本同時に置いても1行', async () => {
-    const signed = await signIn()
-    await signed('/admin/blocks/init', { method: 'POST' })
-    await db().delete(schema.blocks).where(eq(schema.blocks.type, 'team'))
-    const place = () => signed('/admin/blocks', { method: 'POST', body: form({ type: 'team' }) })
-    await Promise.all([place(), place()])
-    const teams = await db().select().from(schema.blocks).where(eq(schema.blocks.type, 'team'))
-    expect(teams).toHaveLength(1)
-  })
-
-  it('DB も2行目を受け付けない（書く口が増えても最後に効く）。打ち込むものは何行でも', async () => {
-    await db().insert(schema.blocks).values({ type: 'hero', published: 1, sortOrder: 10 })
-    await expect(
-      db().insert(schema.blocks).values({ type: 'hero', published: 0, sortOrder: 20 }),
-    ).rejects.toThrow()
-    await db()
-      .insert(schema.blocks)
-      .values([
-        { type: 'note', body: 'a', sortOrder: 30 },
-        { type: 'note', body: 'b', sortOrder: 40 },
-      ])
-    expect(await db().select().from(schema.blocks)).toHaveLength(3)
-  })
-
-  it('移行は、既に2行ある固定のブロックを畳む（公開中の行を残す）。年の並びも既にある行に効く', async () => {
+describe('並べる年の移行', () => {
+  it('既にある行にも効く（年の頭が数字4桁でない行は null）', async () => {
     const d1 = env.MIGRATION_DB
     const { results } = await d1
       .prepare(
@@ -3066,154 +2630,19 @@ describe('決まった中身のブロックは1つだけ', () => {
     }
 
     await run((name) => name < '0009')
-    await d1.batch([
-      d1.prepare(
-        "INSERT INTO blocks (id, type, published, sort_order) VALUES (1, 'hero', 1, 10), (2, 'projects', 0, 20), (3, 'projects', 1, 25), (4, 'team', 1, 30), (5, 'team', 1, 35), (6, 'note', 1, 40), (7, 'note', 1, 50), (8, 'hero', 1, 60)",
-      ),
-      d1.prepare(
+    await d1
+      .prepare(
         "INSERT INTO items (id, type, title, slug, year, published) VALUES (1, 'work', '続いている', 'a', '2024 — 現在', 1), (2, 'app', '和暦', 'b', '令和6', 1), (3, 'app', '無い', 'c', '', 1)",
-      ),
-    ])
+      )
+      .run()
     await run((name) => name >= '0009')
 
-    const blocks = await d1.prepare('SELECT id, type FROM blocks ORDER BY id').all()
-    expect(blocks.results).toEqual([
-      { id: 1, type: 'hero' },
-      // 非公開の projects（2）ではなく、公開中の projects（3）を残す
-      { id: 3, type: 'projects' },
-      { id: 4, type: 'team' },
-      { id: 6, type: 'note' },
-      { id: 7, type: 'note' },
-    ])
     const years = await d1.prepare('SELECT id, year_from FROM items ORDER BY id').all()
     expect(years.results).toEqual([
       { id: 1, year_from: 2024 },
       { id: 2, year_from: null },
       { id: 3, year_from: null },
     ])
-    // 移行のあとは DB が2行目を受け付けない
-    await expect(
-      d1.prepare("INSERT INTO blocks (type, sort_order) VALUES ('team', 90)").run(),
-    ).rejects.toThrow()
-  })
-})
-
-/*
-  公開の関門（ADM-1 / MNT-1）。published が 1 になる書き込みは、どの入口からでも
-  同じ関数（src/blocks.ts の publishErrors）を通る。非公開に戻す方向は通さない。
-*/
-describe('公開の関門', () => {
-  it('公開になる入口はどれも同じ関門（新しく書く・編集・一覧のトグル）。非公開の保存は長さを見ない', async () => {
-    const signed = await signIn()
-    await signed('/admin/blocks/init', { method: 'POST' })
-    // 目次に1行で並ぶ名前の上限を超える見出し（src/blocks.ts の MAX_CHARS.blockHeading）
-    const long = 'あ'.repeat(MAX_CHARS.blockHeading + 1)
-
-    // 新しく書く: 公開は止める、非公開は通す
-    const publish = await signed('/admin/blocks', {
-      method: 'POST',
-      body: form({ type: 'note', title: long, body: '段落。', published: '1' }),
-    })
-    expect(publish.status).toBe(400)
-    const draft = await signed('/admin/blocks', {
-      method: 'POST',
-      body: form({ type: 'note', title: long, body: '段落。' }),
-    })
-    expect(draft.status).toBe(303)
-    const note = await db().query.blocks.findFirst({ where: eq(schema.blocks.type, 'note') })
-    if (!note) throw new Error('note が無い')
-
-    // 編集: 公開にする保存は止める
-    const edit = await signed(`/admin/blocks/${note.id}`, {
-      method: 'POST',
-      body: form({ title: long, body: '段落。', published: '1' }),
-    })
-    expect(edit.status).toBe(400)
-
-    // 一覧のトグル: 止めて編集画面へ
-    const toggle = await signed(`/admin/blocks/${note.id}/publish`, {
-      method: 'POST',
-      body: form({ published: '1' }),
-    })
-    expect(toggle.headers.get('location')).toBe(`/admin/blocks/${note.id}/edit?publish=blocked`)
-    const row = await db().query.blocks.findFirst({ where: eq(schema.blocks.id, note.id) })
-    expect(row?.published).toBe(0)
-  })
-
-  it('一文を空にしたひとことも、トグルでは公開にならない（公開なのにサイトに出ない行を作らない）', async () => {
-    const [statement] = await db()
-      .insert(schema.blocks)
-      .values({ type: 'statement', title: '', published: 0, sortOrder: 10 })
-      .returning()
-    if (!statement) throw new Error('ひとことを置けなかった')
-    const signed = await signIn()
-    const toggle = await signed(`/admin/blocks/${statement.id}/publish`, {
-      method: 'POST',
-      body: form({ published: '1' }),
-    })
-    expect(toggle.status).toBe(303)
-    expect(toggle.headers.get('location')).toContain('publish=blocked')
-    const edit = await (await signed(toggle.headers.get('location') ?? '')).text()
-    expect(edit).toContain('一文を入れてください')
-  })
-
-  it('決まった中身のブロックは、トグルで何も見ずに公開にできる', async () => {
-    const [team] = await db()
-      .insert(schema.blocks)
-      .values({ type: 'team', published: 0, sortOrder: 10 })
-      .returning()
-    if (!team) throw new Error('Team を置けなかった')
-    const signed = await signIn()
-    const toggle = await signed(`/admin/blocks/${team.id}/publish`, {
-      method: 'POST',
-      body: form({ published: '1' }),
-    })
-    expect(toggle.headers.get('location')).toBe(`/admin/blocks?saved=1#block-${team.id}`)
-  })
-})
-
-/*
-  リンク集は、全部の行が通るときだけ保存する（ADM-8）。「通る URL が1行でもあれば」
-  保存を通していたころは、https:// を付け忘れた行や URL を書き忘れた行が、
-  「保存しました」のあとで公開ページから黙って消えた。
-*/
-describe('リンク集の行', () => {
-  const BODY = 'Good | https://example.com\nTypo | github.com/iam74k4\nNo URL'
-
-  it('落ちる行を名指しして 400。非公開でも止める（受け取れない値）', async () => {
-    const signed = await signIn()
-    for (const published of [{ published: '1' }, {}] as Record<string, string>[]) {
-      const response = await signed('/admin/blocks', {
-        method: 'POST',
-        body: form({ type: 'links', title: 'Links', body: BODY, ...published }),
-      })
-      expect(response.status).toBe(400)
-      const html = await response.text()
-      expect(html).toContain('2 行目（Typo）の URL は https:// か mailto: か / で始めてください')
-      expect(html).toContain('3 行目（No URL）に URL がありません')
-      expect(html).not.toContain('1 行目')
-    }
-    expect(await db().select().from(schema.blocks)).toHaveLength(0)
-  })
-
-  it('全部の行が通れば保存する。行の番号は欄の中の行（空行も数える）', async () => {
-    const signed = await signIn()
-    const ok = await signed('/admin/blocks', {
-      method: 'POST',
-      body: form({
-        type: 'links',
-        title: 'Links',
-        body: 'Good | https://example.com',
-        published: '1',
-      }),
-    })
-    expect(ok.status).toBe(303)
-
-    const gap = await signed('/admin/blocks', {
-      method: 'POST',
-      body: form({ type: 'links', title: 'Links', body: 'Good | https://example.com\n\nBad | x' }),
-    })
-    expect(await gap.text()).toContain('3 行目（Bad）')
   })
 })
 
@@ -3254,7 +2683,7 @@ describe('メンバーのフォーム', () => {
     expect((await save('自動化:\n\n図 | 発表 | 題\n\n文です。')).status).toBe(303)
   })
 
-  it('経歴とできごとの欄は、いまの行の書き方（「現在」で終わる）を書く前に言う', async () => {
+  it('経歴の欄は、いまの行の書き方（「現在」で終わる）を書く前に言う', async () => {
     /*
       期間は「2024.03 — 現在」で、先を空けない（CLAUDE.md「文言」。「2024.03 —」は書きかけに
       見える）。書いた字のまま出るので、欄の案内が書く前に言う
@@ -3265,9 +2694,6 @@ describe('メンバーのフォーム', () => {
     const member = await signed('/admin/members/new')
     expect(member.status).toBe(200)
     expect(await member.text()).toContain(told)
-    const timeline = await signed('/admin/blocks/new?type=timeline')
-    expect(timeline.status).toBe(200)
-    expect(await timeline.text()).toContain(told)
   })
 })
 
