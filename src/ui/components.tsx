@@ -532,7 +532,7 @@ export const Phrases = ({ text }: { text: string }) => (
   Ctrl-F が読む字は headlineText と同じ1文になる（無いと「Better,Faster」と語がつながる）。
   句読点で切った塊は元の文の続きなので、継ぎ目は空
 */
-export const headlinePhrases = (text: string): { part: string; joint: string }[] => {
+const headlinePhrases = (text: string): { part: string; joint: string }[] => {
   const lines = headlineLines(text)
   if (lines.length < 2) return splitPhrases(text.trim()).map((part) => ({ part, joint: '' }))
   return lines.map((part, i) => ({
@@ -753,7 +753,7 @@ const LATIN_ONLY = /^[ -~\u2010-\u2026]+$/
 export const langOf = (text: string) => (LATIN_ONLY.test(text) ? 'en' : undefined)
 
 // タグ。英字だけの札にだけ lang="en"（読み上げの発音の印。langOf を見ること）
-export const Tags = ({ tags }: { tags: string[] }) =>
+const Tags = ({ tags }: { tags: string[] }) =>
   tags.length ? (
     <ul class="tags">
       {tags.map((tag) => (
@@ -1311,7 +1311,7 @@ export const ItemShots = ({ images }: { images: ItemImage[] }) =>
   langOf）。Story（h2）の下なので h3。
   個人ページの About（src/blocks.ts の aboutParts。Work / Personal）も同じ部品で描く。
 */
-export const StoryParts = ({
+const StoryParts = ({
   parts,
   columns,
   works,
@@ -1378,7 +1378,7 @@ const PairList = ({ pairs, numbered }: { pairs: Pair[]; numbered?: boolean }) =>
   return numbered ? <ol class="pairs pairs--numbered">{items}</ol> : <ul class="pairs">{items}</ul>
 }
 
-export const shownPairs = (pairs: Pair[]) => pairs.some((pair) => pair.title)
+const shownPairs = (pairs: Pair[]) => pairs.some((pair) => pair.title)
 
 /*
   個人ページの About。紹介の段落（小見出しの無い頭の
@@ -1900,7 +1900,7 @@ export const BackLink = ({ href, label }: { href: string; label: string }) => (
 /* ------------------------------------------------ 経歴と長い文章 */
 
 // 経歴の行（年月・何を・補足）
-export const Timeline = ({
+const Timeline = ({
   rows,
   details = [],
 }: {
@@ -2151,7 +2151,7 @@ const SocialName = ({ owner, name }: { owner?: string; name: string }) => (
   </span>
 )
 
-export const Socials = ({
+const Socials = ({
   github,
   instagram,
   x,
@@ -2547,7 +2547,7 @@ const MailForm = ({ email }: { email: string }) => (
 )
 
 // 相談の流れ（How it works。サイト設定の contactSteps）。上から順に番号を付けて横に並べる
-export const Steps = ({ pairs }: { pairs: Pair[] }) =>
+const Steps = ({ pairs }: { pairs: Pair[] }) =>
   shownPairs(pairs) ? (
     <div class="steps">
       <SideHeading text="How it works" />

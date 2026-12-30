@@ -20,7 +20,7 @@ const TOML = fileURLToPath(new URL('../../wrangler.toml', import.meta.url))
 const PLACEHOLDER = 'TO_BE_CREATED'
 
 // 見つけた id の行ごとに [名前, 値]。行の形が変わって1つも読めなければ例外で止める
-export function bindingIds(source = readFileSync(TOML, 'utf8')) {
+function bindingIds(source = readFileSync(TOML, 'utf8')) {
   const ids = [...source.matchAll(/^\s*(database_id|id)\s*=\s*"([^"]*)"/gm)].map((found) => [
     found[1],
     found[2],
@@ -31,7 +31,7 @@ export function bindingIds(source = readFileSync(TOML, 'utf8')) {
   return ids
 }
 
-export function placeholderIds(source) {
+function placeholderIds(source) {
   return bindingIds(source).filter(([, value]) => value === '' || value === PLACEHOLDER)
 }
 

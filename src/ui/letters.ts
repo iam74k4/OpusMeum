@@ -18,7 +18,7 @@
 
 const round = (value: number) => Math.round(value * 1000) / 1000
 
-export const CAP = 20
+const CAP = 20
 // 丸い字と頂のはみ出し
 const OVER = 0.3
 
@@ -43,7 +43,7 @@ export type Drawn = {
   right?: number
 }
 
-export type Letter = {
+type Letter = {
   width: (s: number) => number
   // 左右の空き（字の送りは 空き + 幅 + 空き）
   side: readonly [number, number]
@@ -109,7 +109,7 @@ const lambdaFeet = (s: number, width = LAMBDA.width) => {
   const [nx, ny] = [(height / length) * s, (run / length) * s]
   return { mid, run, foot: nx + run * (ny / height), top: ny - height * ((mid - nx) / run) }
 }
-export const lambdaShape = (s: number, x = 0, width = LAMBDA.width, flip = false) => {
+const lambdaShape = (s: number, x = 0, width = LAMBDA.width, flip = false) => {
   const { height } = LAMBDA
   const { mid, run, foot, top } = lambdaFeet(s, width)
   const y = (value: number) => (flip ? -CAP - value : value)

@@ -54,7 +54,6 @@ const run = (args, cwd) =>
   })
 
 // seed と fixture が触らない表の行。どれも本番の D1 に実際にある形
-// （blocks は外したページ構成の表。D1 に残っているあいだだけ要る。落とす移行と一緒にこの行も消す）
 const AUTH_AND_REDIRECTS = `
 INSERT INTO users (id, role, member_id) VALUES (1, 'owner', 1);
 INSERT INTO user_identities (user_id, provider, subject, label) VALUES (1, 'github', '1001', '@owner');
@@ -64,9 +63,7 @@ INSERT INTO sessions (id, user_id, expires_at) VALUES ('${'0'.repeat(64)}', 1, '
 INSERT INTO access_keys (user_id, key_hash, expires_at, created_at) VALUES (1, '${'1'.repeat(64)}', '2999-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
 INSERT INTO item_slug_redirects (old_slug, item_id) SELECT 'old-' || slug, id FROM items WHERE slug IS NOT NULL LIMIT 1;
 INSERT INTO member_slug_redirects (old_slug, member_id) SELECT 'old-' || slug, id FROM members LIMIT 1;
-INSERT OR REPLACE INTO settings (key, value) VALUES ('layout', 'rail');
 INSERT INTO edit_guard (id, valid) VALUES (1, 1);
-INSERT INTO blocks (type, published, sort_order) VALUES ('hero', 1, 10), ('projects', 1, 20), ('team', 1, 30), ('contact', 1, 40);
 `
 
 const query = async (sql, cwd, persistTo) => {

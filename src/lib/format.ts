@@ -37,7 +37,7 @@ export function parseSkills(text: string): SkillGroup[] {
   行より前の「- 」「・」は置き場が無いので捨てる
 */
 export type CareerDetail = { heading: string; items: string[] }
-export type CareerRow = { cells: string[]; details: CareerDetail[] }
+type CareerRow = { cells: string[]; details: CareerDetail[] }
 export type CareerGroup = { heading: string; rows: CareerRow[] }
 export function parseCareer(text: string): CareerGroup[] {
   const groups: CareerGroup[] = []
@@ -82,7 +82,7 @@ export function parseCareer(text: string): CareerGroup[] {
   データの形（parseSkills の SkillGroup）は変えない。管理画面の書き方も
   「表示名 | 補足」のまま。まとめるのは描くときだけ。
 */
-export type SkillRow = { note: string; labels: string[] }
+type SkillRow = { note: string; labels: string[] }
 
 export function skillRows(skills: SkillGroup['skills']): SkillRow[] {
   const byNote = new Map<string, string[]>()
@@ -365,7 +365,7 @@ export function chunk<T>(rows: T[], size: number): T[][] {
   語は 40 字で切る。URL に乗る字なので、長さを決めておく（写しの鍵にもなる）。
 */
 export const FIND_MAX = 40
-export const foldText = (text: string) => text.normalize('NFKC').toLowerCase()
+const foldText = (text: string) => text.normalize('NFKC').toLowerCase()
 export const findWords = (query: string | undefined | null) =>
   foldText((query ?? '').slice(0, FIND_MAX))
     .split(/\s+/)

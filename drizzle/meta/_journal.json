@@ -204,6 +204,20 @@
       "when": 1798582294677,
       "tag": "0028_access_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1798630247871,
+      "tag": "0029_drop_blocks_and_principles",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1798630263904,
+      "tag": "0030_drop_unused_settings",
+      "breakpoints": true
     }
   ]
 }

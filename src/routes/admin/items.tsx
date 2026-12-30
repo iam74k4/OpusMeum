@@ -1570,7 +1570,7 @@ function submittedItem(form: FormData): Record<string, string> {
 
   非公開でも見る。長さではなく、受け取れない値なので（画像の種類と同じ）。
 */
-export type ItemLink = { label: string; url: string }
+type ItemLink = { label: string; url: string }
 
 // 1行の検査。通らなければ「N 行目」に続ける言葉を返す（フォームも行の印に同じものを使う）
 function linkProblem(label: string, url: string): string | null {
@@ -1603,7 +1603,7 @@ const shotOrder = [asc(schema.itemShots.sortOrder), asc(schema.itemShots.id)]
   送信。1度目が作った画像はそのフォームに無い）はいまのまま残す。並び順は全角の数字も
   読み、読めなければ何枚目かを言って止める（黙って別の数に倒さない。作品の並び順と同じ）
 */
-export type ShotEdit = { shot: schema.ItemShot; alt: string; sortOrder: number; remove: boolean }
+type ShotEdit = { shot: schema.ItemShot; alt: string; sortOrder: number; remove: boolean }
 
 export function readShotEdits(form: FormData, shots: schema.ItemShot[]) {
   const unreadable: number[] = []

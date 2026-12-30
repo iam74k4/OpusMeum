@@ -144,7 +144,7 @@ export function documentBlocks(text: string): DocumentBlock[] {
   同じ言語の見出しが2度出る文書も分けない（どちらの節を出すか決まらない）。見出しの字は
   そのまま比べる（「english」は分けない。管理画面の欄の案内が書き方を言う）。
 */
-export const DOCUMENT_LANGUAGES = [
+const DOCUMENT_LANGUAGES = [
   { code: 'ja', heading: '日本語' },
   { code: 'en', heading: 'English' },
 ] as const

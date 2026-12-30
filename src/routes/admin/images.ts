@@ -12,8 +12,8 @@ import { MEDIA_QUOTA_BYTES, mediaUsage, megabytes } from '../../lib/media-usage'
   readAdminForm（Worker のメモリに収める）
 */
 export const IMAGE_MAX_BYTES = 1_000_000
-export const GIF_MAX_BYTES = 3_000_000
-export const VIDEO_MAX_BYTES = 10_000_000
+const GIF_MAX_BYTES = 3_000_000
+const VIDEO_MAX_BYTES = 10_000_000
 
 // 欄の案内に添える上限（フォームの field__hint）
 export const IMAGE_LIMIT_NOTE = `${IMAGE_LABELS}（1MB まで。GIF は 3MB まで）`

@@ -125,7 +125,7 @@ export const MAIL_FROM = 'contact@opusmeum.dev'
 export const MAIL_TRAP = 'opus_note'
 
 // 受付状況の欄
-export const AVAILABILITY_KEYS = [
+const AVAILABILITY_KEYS = [
   'availability',
   'availabilityReply',
   'availabilityHours',
@@ -150,7 +150,7 @@ export const SITE_SETTING_KEYS = [
   ...AVAILABILITY_KEYS,
   'contactSteps',
 ] as const
-export type SiteSettingKey = (typeof SITE_SETTING_KEYS)[number]
+type SiteSettingKey = (typeof SITE_SETTING_KEYS)[number]
 
 export type SiteSettings = Record<SiteSettingKey, string>
 
@@ -185,7 +185,7 @@ const CONTROL_BUT_NEWLINE = /[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f]/
   言葉は半角で 24 字（全角は2字に数える）まで——打っている途中で行が変わらないよう改行させずに
   組むので、電話の幅（390）の大見出しの段（--fs-display-xl の最小 30px）で1行に収まる長さで止める
 */
-export const HERO_ROLES = { words: 4, width: 24 } as const
+const HERO_ROLES = { words: 4, width: 24 } as const
 // 字の幅。半角を 1、それ以外（全角）を 2 と数える
 const textWidth = (word: string) =>
   [...word].reduce((sum, letter) => sum + (/[\u0020-\u007e]/.test(letter) ? 1 : 2), 0)
