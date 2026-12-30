@@ -131,8 +131,7 @@ function toItemView({ tags, links, shots, member, platform, ...item }: ItemRow):
 }
 
 /*
-  一覧に出す作品を引く問い合わせ（Projects のページと全体ページ /all）。絞り込みを
-  渡さなければ全件。
+  一覧に出す作品を引く問い合わせ（Projects のページ）。絞り込みを渡さなければ全件。
 
   絞り込みの3つの形（全部・区分・担当）は、どれも公開の並びの順に並んだ索引に
   乗り、並べ直さずに読める（src/db/schema.ts の items の索引）。await せずに

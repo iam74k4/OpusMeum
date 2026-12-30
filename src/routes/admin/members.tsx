@@ -287,7 +287,7 @@ const MemberForm = (props: {
               placeholder="Okazaki Takanari"
               hint={`${plates}で、氏名のすぐ下に出る`}
             />
-            {/* 題に肩書きが入るのは1人のサイトの入口と全体ページだけ（meta.ts の nameWithRole） */}
+            {/* 題に肩書きが入るのは1人のサイトの入口だけ（meta.ts の nameWithRole） */}
             <Field
               label="役割 / 肩書き"
               name="role"

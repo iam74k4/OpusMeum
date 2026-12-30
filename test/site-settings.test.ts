@@ -76,7 +76,8 @@ describe('サイト設定', () => {
       availabilityFormat: '',
       contactSteps: '',
     })
-    for (const path of ['/', '/all']) {
+    await seedItem()
+    for (const path of ['/', '/projects']) {
       const html = await okText(path)
       expect(html).not.toContain('iam74k4')
       expect(html).not.toContain('noctifex.dev')
@@ -116,7 +117,7 @@ describe('サイト設定', () => {
     expect(await loadSiteSettings(db())).toEqual(configured)
     const member = await seedMember({ github: configured.github, email: configured.email })
     await seedItem({ slug: 'sample', summary: '作品の説明。' })
-    for (const path of ['/', '/all', '/projects', `/members/${member.slug}`, '/apps/item/sample']) {
+    for (const path of ['/', '/projects', `/members/${member.slug}`, '/apps/item/sample']) {
       const html = await okText(path)
       expect(html).toContain(`href="mailto:${configured.email}"`)
       expect(html).toContain(`href="${configured.github}"`)
@@ -149,7 +150,6 @@ describe('サイト設定', () => {
     expect((contact.match(/contact-list__link" href="mailto:/g) ?? []).length).toBe(1)
     // 足元と、左の柱（900 以上で足元の代わりに見える。src/ui/Layout.tsx の Pillar）に1つずつ
     expect((await okText(`/members/${member.slug}`)).match(/href="mailto:/g)).toHaveLength(2)
-    expect((await okText('/all')).match(/href="mailto:/g)).toHaveLength(2)
   })
 
   it('連絡先を消すとリンクと構造化データからも外れる', async () => {
@@ -193,12 +193,9 @@ describe('サイト設定', () => {
     })
     expect(response.status).toBe(303)
     expect((await loadSiteSettings(db())).heroLead).toBe('')
-    for (const path of ['/', '/all']) {
-      const html = await okText(path)
-      expect(html, path).not.toContain('class="hero__lead"')
-      expect(html, path).not.toContain(configured.heroLead)
-    }
     const top = await okText('/')
+    expect(top).not.toContain('class="hero__lead"')
+    expect(top).not.toContain(configured.heroLead)
     // 説明文は名乗りだけ。「。」で終わり、空の文を足さない
     expect(top).toContain(
       'name="description" content="岡崎 昂功（System Engineer）のポートフォリオ。"',
@@ -242,7 +239,8 @@ describe('サイト設定', () => {
     await touch()
     // 形の通らない連絡先は無いものとして数える（src/site.ts の hasContact）。Contact は出ない
     expect((await get('/contact')).status).toBe(404)
-    for (const path of ['/', '/all']) {
+    await seedItem()
+    for (const path of ['/', '/projects']) {
       const html = await okText(path)
       expect(html).not.toContain('href="mailto:')
       expect(html).not.toContain('evil.example')
@@ -490,11 +488,8 @@ describe('受付状況と相談の流れ', () => {
     expect(at('class="contact-list"')).toBeLessThan(at('class="availability"'))
     expect(at('class="availability"')).toBeLessThan(at('class="steps"'))
     expect(at('class="contact__body"')).toBeLessThan(at('class="availability"'))
-    // ページの h1 は1つのまま。全体ページでは Contact が h2 なので小見出しは h3
+    // ページの h1 は1つのまま
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1)
-    const whole = await okText('/all')
-    expect(whole).toContain('<h3 class="side-head" lang="en">Availability</h3>')
-    expect(whole).toContain('<h3 class="side-head" lang="en">How it works</h3>')
   })
 
   it('書いていない行は出さず、4つとも空なら受付状況ごと出さない', async () => {

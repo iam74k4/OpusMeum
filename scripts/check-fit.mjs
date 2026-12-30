@@ -36,12 +36,11 @@
                           （指の姿では 44px）
     (9) 見出しの錨         同じ書体・寸法・姿の中で、節の見出しの上端の y が 1px 以内でそろう
 
-  ほかに、読み込み直して測るものが2つある（measureRun の後半）。
+  ほかに、読み込み直して測るものが1つある（measureRun の後半）。
 
    (10) 目次の印           いまのページの行き先（aria-current）が帯の見えている幅の中にある。
                           帯の最初の位置は読み込んだ時点で決まる（app.css の
                           scroll-initial-target）ので、読み込み直して測る。書体はサイトの既定のまま
-   (11) 全体ページ         /all がどの書体・寸法でも横に動かない
 
   (9) は「どのページでも見出しが同じ高さから始まる」。節は上揃えで、見出しの高さは
   中身の量で変わらない（app.css の「ページの外枠」）。比べるのは main の最初の子が
@@ -145,13 +144,7 @@ async function screenPaths(base, run) {
   if (!response.ok) throw new Error(`/sitemap.xml が ${response.status} を返した`)
 
   const xml = await response.text()
-  const all = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((found) => new URL(found[1]).pathname)
-
-  // 縦に伸びてよいのは全体ページだけ（body[data-whole]）。ここだけは測らない
-  const paths = all.filter((path) => path !== '/all')
-  if (paths.length === all.length) {
-    console.warn('注意: sitemap に /all が無い。全体ページの除外が空振りしている')
-  }
+  const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((found) => new URL(found[1]).pathname)
 
   if (paths.length < run.least) {
     throw new Error(
@@ -621,46 +614,6 @@ const awaitImages = async () => {
 }
 
 /*
-  (12) 全体ページが横に動かない。/all は節を縦に積んだ1本の文書で、帯を貼り付けない
-  （app.css の「ページの外枠」の外）ので上の測り方には入れていない。横はどのページも動かない。
-*/
-async function wholePass(browser, base, typefaces) {
-  const failures = []
-  let checked = 0
-  for (const viewport of VIEWPORTS) {
-    const context = await browser.newContext({
-      viewport: { width: viewport.width, height: viewport.height },
-      hasTouch: viewport.touch,
-    })
-    const page = await context.newPage()
-    const response = await page.goto(`${base}/all`, { waitUntil: 'load' })
-    if (response?.status() !== 200) {
-      failures.push(`/all が ${response?.status()} を返した`)
-      await context.close()
-      continue
-    }
-    const images = await page.evaluate(awaitImages)
-    for (const url of images)
-      failures.push(`${viewport.width}x${viewport.height} /all — 画像を読めない: ${url}`)
-    await page.evaluate(() => document.fonts.ready.then(() => true))
-    for (const typeface of typefaces) {
-      const wide = await page.evaluate(() => {
-        const root = document.documentElement
-        return root.scrollWidth - root.clientWidth
-      })
-      checked += 1
-      if (wide > SLACK) {
-        failures.push(
-          `${typeface} ${viewport.width}x${viewport.height} /all — ページが横に ${wide}px 動く`,
-        )
-      }
-    }
-    await context.close()
-  }
-  return { failures, checked }
-}
-
-/*
   1つの中身（seed か fixture）を測る。base に立っているサーバの sitemap の全 URL を、
   寸法3 × 姿（訪問者・ログイン）で。
 */
@@ -749,8 +702,7 @@ async function measureRun(browser, base, run, typefaces) {
   }
 
   const toc = await tocPass(browser, base, paths)
-  const whole = await wholePass(browser, base, typefaces)
-  failures.push(...toc.failures, ...whole.failures)
+  failures.push(...toc.failures)
 
   return {
     failures,
@@ -760,7 +712,6 @@ async function measureRun(browser, base, run, typefaces) {
     longest,
     drift: Math.round(worstDrift * 10) / 10,
     toc,
-    whole,
   }
 }
 
@@ -844,8 +795,7 @@ async function main() {
         `横のはみ出し 0・切られた要素 0・h1 はどれも1つ・一番下まで送っても目次が見え、送った先は帯の下。` +
         `いちばん長いページ ${result.longest.tall}px（${result.longest.where}）。` +
         `見出しの錨のずれ 最大 ${result.drift}px。` +
-        `目次の印 ${result.toc.checked} ページが帯かメニューの中（うち ${result.toc.scrolled} ページは送って開いた）。` +
-        `/all は ${result.whole.checked} 通りとも横に動かない`,
+        `目次の印 ${result.toc.checked} ページが帯かメニューの中（うち ${result.toc.scrolled} ページは送って開いた）`,
     )
   }
 
@@ -855,8 +805,7 @@ async function main() {
         '\n送った先が帯の下に隠れたら、:root の --top-clear（帯の高さ）と html の scroll-padding-top を見る。' +
         '\n見出しの錨がずれたら、節の寄せ方（app.css の align-content: safe start）か、見出しより前に置いた子を疑う。' +
         '\n目次の印が帯の外なら app.css の scroll-initial-target と、帯がスクロール容器か（overflow-x: auto）を見る。' +
-        '\n目次の的が --tap に合わなければ .toc a の min-height、' +
-        '/all が横に動いたら目次の折り返し（flex-wrap）を見る。',
+        '\n目次の的が --tap に合わなければ .toc a の min-height を見る。',
     )
     process.exitCode = 1
   }

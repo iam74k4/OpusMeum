@@ -617,11 +617,6 @@ try {
   assert.deepEqual([...still.errors, ...lively.errors], [])
   await still.page.close()
   await lively.page.close()
-  // 全体ページにはさがす欄も見本も置かない（中身を全部載せる場所）
-  const whole = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-  await whole.goto(`${server.base}/all`)
-  assert.equal(await whole.locator('.finder, .peek, .draft, .contact-list__copy').count(), 0)
-  await whole.close()
   console.log(
     '✓ 公開ページの補助: ショーケース（3寸法・サムネイル・キーボード・前後・動画の停止・印刷・JS無し）、画面いっぱいの画像（前後・拡大・払い・閉じたあとの焦点・1枚の作品・JS無し）、さがす欄（打った語とサーバーの ?q= が同じ行・件数・0件・URL と絞り込みの手に残る・JS無しの送信）、横の見本（出し分け・行に重ねる・画像の無い作品・キーボード・動画の出し入れ）、Contact（写す・種類と件名と手がかり・送る・送れないとき・二重に送らない・戻っても残る・キーボード・印刷・JS無し）、入口（1画面・作品と受付状況の出し分け・番号で替える）、個人ページの図（見えたら1回・押してもう一度・終わりの姿・動きを減らす設定・印刷・JS無し）、CSP を確認',
   )

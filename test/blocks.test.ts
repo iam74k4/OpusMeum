@@ -28,26 +28,17 @@ const tocOf = (html: string) =>
     ...(html.split('<nav class="toc"')[1]?.split('</nav>')[0] ?? '').matchAll(/href="([^"]+)"/g),
   ].map((match) => match[1])
 
-/*
-  並びを確かめる宛先は `/all`。どのブロックも全部1ページに出る唯一の URL で、
-  「この並びで出る」を1回の取得で見られるのはここだけ。
-*/
 describe('サイトの並び', () => {
   it('入口 → プロフィール（2人以上なら Team）→ Projects → Contact の順。目次も同じ順', async () => {
     await seedMember()
     await seedItem({ type: 'app' })
     await seedItem({ type: 'work', title: '業務の実績' })
 
-    const solo = await okText('/all')
-    expect(solo).toContain('class="hero"')
-    // 個人開発と業務は Projects の1つの節に並ぶ
-    expect(sectionIds(solo)).toEqual(['profile', 'projects', 'contact'])
-    expect(tocOf(solo)).toEqual(['#profile', '#projects', '#contact'])
+    // 個人開発と業務は Projects の1ページに並ぶ
     expect(tocOf(await okText('/'))).toEqual(['/members/okazaki', '/projects', '/contact'])
 
-    // 2人目を公開すると、同じ位置が Team の節になる
+    // 2人目を公開すると、同じ位置が Team になる
     await seedMember({ slug: 'hoshino', name: '星野' })
-    expect(sectionIds(await okText('/all'))).toEqual(['team', 'projects', 'contact'])
     expect(tocOf(await okText('/'))).toEqual(['/team', '/projects', '/contact'])
   })
 
@@ -68,7 +59,6 @@ describe('サイトの並び', () => {
     await seedMember({ published: 0 })
     await seedItem({ published: 0 })
 
-    expect(sectionIds(await okText('/all'))).toEqual(['contact'])
     expect(tocOf(await okText('/'))).toEqual(['/contact'])
     expect((await get('/projects')).status).toBe(404)
     expect((await get('/team')).status).toBe(404)
@@ -82,7 +72,7 @@ describe('サイトの並び', () => {
   サイトを動かさないことと、前の URL が開かないことを、表を落とすまでここで押さえる。
 */
 describe('D1 に残っている並びの行', () => {
-  const PATHS = ['/', '/projects', '/contact', '/all', '/members/okazaki', '/sitemap.xml']
+  const PATHS = ['/', '/projects', '/contact', '/members/okazaki', '/sitemap.xml']
 
   it('どんな行があっても、公開ページは変わらない', async () => {
     await seedMember({ skillsText: 'C# | 3年以上', careerText: '2024.03 | 入社 | ある会社' })

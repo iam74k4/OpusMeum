@@ -136,12 +136,8 @@ describe('Projects のページのさがす欄', () => {
     expect(await okText('/projects?kind=work')).toContain('class="finder"')
   })
 
-  it('全体ページにはさがす欄も見本も置かず、行は素のまま。語も読まない', async () => {
+  it('一覧の無いページは語を読まない', async () => {
     await seedMany()
-    const whole = mainOf(await okText('/all?q=mixer'))
-    expect(whole).toContain('Pocket Inbox')
-    expect(whole).not.toMatch(/class="finder"|class="peek"|data-find|hidden=""/)
-    // 入口など、一覧の無いページも語を読まない
     expect(mainOf(await okText('/?q=mixer'))).not.toContain('class="finder"')
   })
 

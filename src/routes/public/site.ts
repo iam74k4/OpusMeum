@@ -68,7 +68,7 @@ function pageList(data: TopData): SitePage[] {
       ページは生まれない——0件のブロックに URL が無いのは、renderBlock の
       「節ごと出さない」がそのまま伸びた結果。描いた節は捨てる
     */
-    const rendered = renderBlock(key, data, false)
+    const rendered = renderBlock(key, data)
     if (!rendered) continue
     pages.push({ kind: 'block', key, nav: rendered.nav, title: rendered.title })
   }

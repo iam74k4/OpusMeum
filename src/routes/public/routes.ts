@@ -9,7 +9,7 @@ import { robotsTxt, securityTxt, sitemapXml } from './crawl'
 import { serveImage } from './images'
 import { renderItem } from './item'
 import { renderMemberScreen } from './member'
-import { renderProfileAlias, renderScreen, renderWholePage } from './top'
+import { renderProfileAlias, renderScreen } from './top'
 
 /*
   公開ページの URL の登録。ここは登録だけを持ち、描くのはそれぞれのモジュール
@@ -31,11 +31,11 @@ export const publicRoutes = new Hono<AppEnv>()
 const PAGE_NUMBER = /^[1-9][0-9]*$/
 
 /*
-  `all` はページの名前としての予約語。catch-all が通すページの名前（isPageName——
-  ブロックの種類）とは衝突しないので、ガードは
-  要らない——`/all` が先にあれば、`/:screen` はこの1語を見ない。
+  前の全体ページ（全部の節を1枚に積んだページ）。画面ごとに分かれているはずのものが1枚に
+  まとまって見えるので、持ち主がやめた。貼られたリンクと検索の結果を殺さないよう、入口へ送る。
+  行き先は動かないので素の 301。catch-all のページの名前（isPageName）とは衝突しない1語
 */
-publicRoutes.get('/all', (c) => renderWholePage(c))
+publicRoutes.get('/all', (c) => c.redirect('/', 301))
 
 /*
   目次の「Profile」の名前のとおりの URL。1人のサイトのプロフィール（/members/<slug>）へ

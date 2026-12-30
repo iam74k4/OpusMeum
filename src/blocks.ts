@@ -4,7 +4,7 @@ import { headlineLines, paragraphs, parseCareer, parseSkills } from './lib/forma
 import { type DocumentBlock, documentBlocks, prose } from './lib/markdown'
 
 /*
-  サイトを組むブロック（ページごとの URL では1つが1ページ、/all では1つの節）。並びはこの順。
+  サイトを組むブロック（1つが1ページ）。並びはこの順。
 
   4つで決まっていて、管理画面から足す・外す・並べ替える手は無い。以前は並びを D1 の blocks
   表に持ち、打ち込む6種類（ひとこと・数字・リンク集 …）も足せたが、どれも使わないまま、画面と
@@ -176,9 +176,7 @@ export function aboutParts(text: string): StoryPart[] {
 
 /*
   個人ページの中身を開く。紹介は小見出しと段落の塊、技術は塊（小見出しひとそろい）、経歴は行。
-  公開ページ（src/routes/public/member-page.tsx の memberPage と、全体ページの
-  ProfileWhole）はこの列を描く。開き方を2か所に書くと、個人ページと全体ページで
-  同じ人の中身が違って見える。
+  公開ページ（src/routes/public/member-page.tsx の memberPage）はこの列を描く。
 */
 export function memberUnits(member: Pick<Member, 'bio' | 'skillsText' | 'careerText'>) {
   return {
@@ -196,8 +194,8 @@ export function memberUnits(member: Pick<Member, 'bio' | 'skillsText' | 'careerT
   - テンプレートの欄（STORY_SECTIONS）は決まった順に、英語の小見出しを付けて続ける
   - 段落は空行で分ける。空白と空行だけの欄は塊にしない（見出しだけ残さない）
 
-  開く式はこの1本——公開ページ（src/routes/public/ の item.tsx と、全体ページの
-  blocks.tsx）が小節を出すかどうかを決めるのも、前の本文の URL（…/story）を
+  開く式はこの1本——公開ページ（src/routes/public/item.tsx）が小節を
+  出すかどうかを決めるのも、前の本文の URL（…/story）を
   #story へ送るか作品のページの頭へ送るかを決めるのも、ここを読む。
 */
 export function itemStory(item: Pick<Item, 'body' | StoryColumn>): StoryPart[] {

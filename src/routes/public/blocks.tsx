@@ -1,5 +1,5 @@
 import type { Child } from 'hono/jsx'
-import { type BlockKey, blockShown, itemStory, memberUnits } from '../../blocks'
+import { type BlockKey, blockShown } from '../../blocks'
 import { KIND_LABEL, KIND_NAME } from '../../domain'
 import { findHit, findWords, parsePairs } from '../../lib/format'
 import { heroRoleWords, SITE } from '../../site'
@@ -13,14 +13,12 @@ import {
   Hero,
   HeroRoles,
   ItemRow,
-  ItemStories,
   itemFindText,
   langOf,
   MemberCardCompact,
   MemberCardWide,
   Peek,
   Phrases,
-  ProfileWhole,
   Screen,
   ScreenSection,
   SectionHead,
@@ -33,8 +31,7 @@ import { describe, joinParts, metricDigest, nameWithRole, siteDescription } from
 /*
   ブロック1つを描いた結果。
 
-  id は節の印（#projects）。ページごとの URL の1語（/projects）と同じ名前で、全体ページの
-  1人のサイトのプロフィールだけが profile になる。
+  id は節の印（#projects）。ページの URL の1語（/projects）と同じ名前。
 
   description はこのページの説明文（<head> に載る）。中身を持っているここで
   作る——呼ぶ側はブロックの中を知らないので、ここで作らないと「サイトの説明」
@@ -51,13 +48,9 @@ export type Rendered = {
 }
 
 /*
-  ブロック1つを節に描く。中身が無ければ null を返し、節ごと出さない
-  （見出しだけ残さない）。種類（id）がそのまま #projects のようなアンカーと
-  /projects という URL の1語になる。
-
-  whole は「全体ページ（/all）の1節として描くか」。false ならブロック1つが1ページ
-  （1ページ = 1ドキュメント）で、節の見出しはここで h1 に上がる。全体ページでは
-  Hero の h1 に節が h2 でぶら下がる1つの文書になる。
+  ブロック1つを1ページ（= 1ドキュメント）の節に描く。節の見出しがそのページの h1。
+  中身が無ければ null を返し、ページごと出さない（見出しだけ残さない）。種類（id）が
+  そのまま /projects という URL の1語になる。
 
   Projects の行は、呼ぶ側が絞り込んで渡す（ここでは切らない）。ページの並びを
   組むためだけに呼ぶとき（site.ts の pageList）は行が空で、描いた節はそのまま
@@ -69,7 +62,6 @@ export type Rendered = {
 export function renderBlock(
   id: BlockKey,
   data: TopData,
-  whole: boolean,
   options: { projectsBase?: string; takesMail?: boolean } = {},
 ): Rendered | null {
   if (!blockShown(id, siteCountsOf(data))) return null
@@ -79,34 +71,6 @@ export function renderBlock(
   switch (id) {
     case 'hero': {
       const solo = soloMember(members)
-      const name = solo?.name ?? SITE.name
-      /*
-        全体ページ（/all）の頭。印刷・Ctrl-F・翻訳の宛先なので、誰のサイトかを
-        目に見える h1 で置く——1人のサイトならその人の名前と肩書き、そうでなければ
-        サイトの名前だけ。絵は置かない（紙に装飾を刷らせない）。英字だけの
-        肩書きには lang="en"（読み上げの発音の印。langOf）。
-      */
-      if (whole) {
-        return {
-          id,
-          nav: null,
-          title: null,
-          description: describe(siteDescription(solo, site)),
-          node: (
-            <Hero>
-              {solo?.role ? <Eyebrow parts={[solo.role]} /> : null}
-              <h1>
-                <Phrases text={name} />
-              </h1>
-              {site.heroLead ? (
-                <p class="hero__lead">
-                  <Phrases text={site.heroLead} />
-                </p>
-              ) : null}
-            </Hero>
-          ),
-        }
-      }
       /*
         入口。札・大見出し・職種の一覧・リード文（書いたときだけ）・押し手を左の軸に積む。件数の
         帯は置かない——件数（「07 Projects」「Since 2024」）は数の少なさを目立たせるだけだった。
@@ -183,13 +147,13 @@ export function renderBlock(
       // 公開中の項目がある区分が1つだけなら、その区分（見出しの添えになる）
       const soleKind = kinds.length === 1 ? kinds[0] : undefined
       /*
-        Projects のページ（find を渡されたとき）だけが、さがす欄と横の見本を持つ。全体ページと
-        管理画面のプレビューは素の一覧のまま（find を渡さない）。行は全部描き、語に当たらない行を
+        Projects のページ（find を渡されたとき）だけが、さがす欄と横の見本を持つ。管理画面の
+        プレビューは素の一覧のまま（find を渡さない）。行は全部描き、語に当たらない行を
         隠す——補助（src/ui/site-behavior.ts）が語を消したら、その場で戻せるように。
         さがす欄は作品が FIND_FROM 件に届いたサイトにだけ出す（貼られた ?q= の URL では件数に
         かかわらず出す——語を消す手が無くなる）
       */
-      const live = !whole && data.find !== undefined
+      const live = data.find !== undefined
       const find = live ? (data.find ?? '') : ''
       const words = findWords(find)
       const shown = projects.rows.filter((item) => findHit(itemFindText(item), words)).length
@@ -228,26 +192,19 @@ export function renderBlock(
                   note={soleKind ? KIND_NAME[soleKind] : undefined}
                   count={shown}
                   of={live ? projects.rows.length : undefined}
-                  h1={!whole}
+                  h1
                 />
-                {/*
-                  全体ページには絞り込みを置かない。中身を全部載せる場所で、絞り込みの手は
-                  Projects のページ（/projects?kind=…）へ移るリンクになり、「All」の印
-                  （aria-current）が別のページを「いまのページ」と名乗っていた
-                */}
-                {whole ? null : (
-                  <div class="screen-tools">
-                    <FilterLinks
-                      base={options.projectsBase ?? `/${id}`}
-                      kinds={kinds}
-                      members={members.map((member) => ({ slug: member.slug, name: member.name }))}
-                      filter={filter}
-                      counts={data.counts}
-                      find={find}
-                    />
-                    {finder ? <Finder action={`/${id}`} filter={filter} find={find} /> : null}
-                  </div>
-                )}
+                <div class="screen-tools">
+                  <FilterLinks
+                    base={options.projectsBase ?? `/${id}`}
+                    kinds={kinds}
+                    members={members.map((member) => ({ slug: member.slug, name: member.name }))}
+                    filter={filter}
+                    counts={data.counts}
+                    find={find}
+                  />
+                  {finder ? <Finder action={`/${id}`} filter={filter} find={find} /> : null}
+                </div>
               </>
             }
           >
@@ -264,7 +221,6 @@ export function renderBlock(
                       item={item}
                       showMember={showMember}
                       showKind={!soleKind}
-                      level={whole ? 3 : 2}
                       live={live ? { hidden: !findHit(itemFindText(item), words) } : undefined}
                     />
                   ))}
@@ -286,18 +242,6 @@ export function renderBlock(
                 この条件に当てはまるものはまだありません
               </p>
             )}
-            {/*
-              作品の本文。ページごとの URL では作品のページの小節（#story）にしか
-              無いので、全体ページ（中身を全部載せる場所）では一覧の行の下に並べる
-            */}
-            {whole ? (
-              <ItemStories
-                stories={projects.rows.flatMap((item) => {
-                  const parts = itemStory(item)
-                  return parts.length ? [{ key: item.id, title: item.title, parts }] : []
-                })}
-              />
-            ) : null}
           </ScreenSection>
         ),
       }
@@ -305,28 +249,10 @@ export function renderBlock(
 
     case 'team': {
       /*
-        1人のサイトのプロフィール。ページとしては描かない——その位置には
-        この人のページ（/members/<slug>）が並ぶ（site.ts の pageList）。ここへ
-        来るのは全体ページ（/all）だけで、Team のカード1枚の代わりに、プロフィール
-        そのものを1つの節として置く。id も目次の名前も Profile にそろえる
-        （ページごとの URL の目次と同じ名前で、同じ中身を指す）。
+        1人のサイトでは Team を描かない——その位置には、その人のページ（/members/<slug>）が
+        並ぶ（site.ts の pageList）
       */
-      if (data.profile) {
-        if (!whole) return null
-        const person = data.profile
-        return {
-          id: 'profile',
-          nav: 'Profile',
-          title: 'Profile',
-          description: describe(`${person.name}のプロフィール`),
-          node: (
-            <Screen id="profile" label="Profile">
-              <SectionHead title="Profile" />
-              <ProfileWhole member={person} {...memberUnits(person)} />
-            </Screen>
-          ),
-        }
-      }
+      if (data.profile) return null
       return {
         id,
         nav: 'Team',
@@ -336,7 +262,7 @@ export function renderBlock(
         node: (
           <Screen id={id} label="Team">
             {/* 添えは置かない。「メンバー」は Team の訳語で、見出しを2度言うだけ */}
-            <SectionHead title="Team" h1={!whole} />
+            <SectionHead title="Team" h1 />
             {/*
               2人なら横長、3人以上でグリッド。人数で決める、画面幅では決めない
               （1人のときは上の data.profile に分かれていて、ここへは来ない）
@@ -376,8 +302,7 @@ export function renderBlock(
             discordUrl={site.discordUrl}
             availability={site}
             steps={parsePairs(site.contactSteps)}
-            form={options.takesMail && !whole}
-            whole={whole}
+            form={options.takesMail}
           />
         ),
       }
