@@ -17,6 +17,11 @@ npx wrangler kv namespace create MEDIA   # 出力の id を wrangler.toml へ
 
 OAuth のクライアントの secret も入れる（[admin.md](admin.md) の「管理画面に入る」）。
 
+アクセスの記録（`wrangler.toml` の `[[analytics_engine_datasets]]` と `[analytics]`）は、器を先に作らなくてよい
+（最初の1件で自分でできる）。Analytics Engine を使ったことの無いアカウントで、deploy が「有効にするように」と
+言って止まったら、Cloudflare のダッシュボードの Workers の Analytics Engine を1度開いて有効にし、出し直す。
+止まっているあいだは、前の版が動き続ける。
+
 本番の写しを暗号化する鍵も作る。deploy は本番の D1 と画像の写しを artifact に残すが
 （下の「出す」）、このリポジトリは公開で、artifact は GitHub に入れる人なら誰でも落とせる。
 写しには非公開の作品・削除した画像の控え・メンバーの連絡先が入るので、[age](https://age-encryption.org)

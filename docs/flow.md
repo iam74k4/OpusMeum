@@ -187,8 +187,8 @@ Projects、個人ページは Profile か Team）。入口へはロゴで戻り�
 ## 管理側
 
 ログイン後は作品の一覧が開く（`/admin` は `/admin/items` へ送る）。左の並びは日本語の3つ
-（作品・プロフィール・サイト設定）で、画面の見出しも同じ名前。たまにしか開かない
-「画像と容量」・アカウントは、サイト設定の足元から開く。メンバーと作品は「一覧 → フォーム」で開き、
+（作品・プロフィール・サイト設定）で、画面の見出しも同じ名前。毎回は開かない
+「アクセス」・「画像と容量」・アカウントは、サイト設定の足元から開く。メンバーと作品は「一覧 → フォーム」で開き、
 保存するとその編集画面へ戻る（追加なら足した行の編集画面。続けて直せる）。削除は確認を挟んで一覧へ。一覧の行の名前を押すと、その行の編集画面が開く。メンバーが1人のあいだは
 「プロフィール」が一覧を飛ばしてその人の編集画面を開く（保存のあとの知らせもそこで出し、2人目を
 足す手もそこに置く）。一覧の「見る」は、公開中の行は公開ページ、非公開の行は保存済みのプレビュー。
@@ -206,6 +206,7 @@ flowchart TD
     IForm["Item フォーム<br>/items/new ・ /:id/edit"]
     MDel["削除の確認<br>GET /members/:id/delete"]
     IDel["削除の確認<br>GET /items/:id/delete"]
+    Visits["アクセス<br>GET /admin/visits（?days=7 / 30 / 90）"]
     Media["画像と容量<br>GET /admin/media"]
     SiteSettings["サイト設定<br>GET /admin/site"]
     Public["公開ページ"]
@@ -221,6 +222,7 @@ flowchart TD
     Account -->|"すべての端末からログアウト<br>POST /admin/account/logout-all → 303 ?out=all"| Login
     Members <-->|"左ナビ"| Items
     Members <-->|"左ナビ"| SiteSettings
+    SiteSettings <-->|"足元の「アクセス →」 / 「← サイト設定」"| Visits
     SiteSettings <-->|"足元の「画像と容量 →」 / 「← サイト設定」"| Media
     SiteSettings -->|"足元の「アカウントと Claude の鍵 →」"| Account
     SiteSettings -->|"POST → 303 ?saved=1<br>不正な値なら 400"| SiteSettings

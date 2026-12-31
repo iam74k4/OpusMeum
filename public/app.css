@@ -314,6 +314,8 @@
   */
   --gallery-lead-h: 680px;
   --gallery-shot-h: 480px;
+  /* 管理画面の「アクセス」の、日ごとの棒を立てる高さ */
+  --days-h: 160px;
   --gallery-thumb-w: clamp(64px, 12vw, 112px);
   --head-icon: clamp(44px, 5vw, 64px);
 

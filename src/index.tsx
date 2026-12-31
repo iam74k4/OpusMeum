@@ -4,6 +4,7 @@ import type { AppEnv } from './env'
 import { yearInJapan } from './lib/format'
 import { HSTS, PERMISSIONS_POLICY } from './lib/headers'
 import { pageCache } from './lib/page-cache'
+import { recordVisits } from './lib/visits'
 import { adminRoutes } from './routes/admin/index'
 import { publicRoutes } from './routes/public/routes'
 import { LEGACY_HOSTS, SITE } from './site'
@@ -132,6 +133,9 @@ app.use(async (c, next) => {
   if (!LEGACY_HOSTS.includes(url.hostname)) return next()
   return c.redirect(`${SITE.origin}${url.pathname}${url.search}`, 301)
 })
+
+// アクセスの記録（src/lib/visits.ts）。写しより外側に置く——写しから返した応答も数える
+app.use(recordVisits)
 
 /*
   公開ページの写し（src/lib/page-cache.ts）。上のヘッダの1本より内側に置く——
