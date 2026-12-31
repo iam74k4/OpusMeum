@@ -10,33 +10,36 @@ import type { AppEnv } from '../../env'
 import { newToken } from '../../lib/auth'
 import { PICTURE_EXAMPLES, pictureError } from '../../lib/figure'
 import { bool, headlineLines, isHttpsUrl, ONGOING_HINT, str } from '../../lib/format'
-import { IMAGE_ACCEPT } from '../../lib/image'
-import { MARKDOWN_HINT } from '../../lib/markdown'
+import { MARKDOWN_GUIDE } from '../../lib/markdown'
 import { isContactEmail } from '../../site'
 import {
-  Area,
   Confirm,
   CropDialog,
   DeleteLink,
-  Field,
   FormActions,
   FormDetails,
   FormKey,
   FormPart,
   FormParts,
-  FormSection,
   FormVersion,
+  type GuideRow,
+  LineArea,
+  LineField,
+  Lines,
+  LineText,
+  PreviewView,
   PublishSwitch,
   PublishToggle,
+  type See,
   SlugRedirects,
 } from '../../ui/AdminForm'
-import { AdminLayout } from '../../ui/AdminLayout'
+import { LineImage } from '../../ui/AdminImages'
+import { AdminLayout, EditHead } from '../../ui/AdminLayout'
 import { Avatar } from '../../ui/components'
 import { ExternalIcon } from '../../ui/icons'
 import {
   commitWithImage,
   discardImages,
-  IMAGE_LIMIT_NOTE,
   imageNotKept,
   pickImage,
   putImage,
@@ -62,9 +65,33 @@ import {
 
 export const memberRoutes = new Hono<AppEnv>()
 
-// 大見出しの欄の、行の改め方の案内（行の組み方は src/ui/components.tsx の headlinePhrases）
-const HEADLINE_BREAK_HINT =
-  'Enter で改行した所で行が変わる（改行が無ければ句読点の後で変わる。改行は字数に数えない）'
+/*
+  長い欄の「書き方」（AdminForm.tsx の Guide。書く字と、どう出るか）。読む側の規則は、紹介文が
+  src/blocks.ts の aboutParts と src/lib/figure.ts、スキルと経歴が src/lib/format.ts
+*/
+const BIO_GUIDE: readonly GuideRow[] = [
+  ['文末', '「です・ます」でそろえる'],
+  ['Work:', '小見出し。前と後ろを空行で挟む'],
+  ...MARKDOWN_GUIDE,
+  ['見込み | 40 | 人日', '2行以上並べると、数をマス目の図にする（40 まで）'],
+  ['[Projects](/projects)', 'この1行だけの段落で、アイコンのある作品を並べる'],
+  ...PICTURE_EXAMPLES.map((example) => [example, '小見出しのすぐ下に置くと、その上に図'] as const),
+]
+/*
+  ロゴになる名前は src/ui/tech-logos.ts の表。無い名前は字の並びになり、補足が行の頭にまとまる
+  （components.tsx の SkillGroups）——同じ補足は同じ字で書かないと別の行に分かれる
+*/
+const SKILLS_GUIDE: readonly GuideRow[] = [
+  ['Languages:', 'グループの見出し。末尾に : を付ける'],
+  ['C# | 3+ yrs', '名前 | 補足。知っている名前にはロゴが付く'],
+  ['TypeScript', '補足は無くてもよい'],
+]
+const CAREER_GUIDE: readonly GuideRow[] = [
+  ['Experience:', '塊の見出し。末尾に : を付ける'],
+  ['2021.04 — 2024.03 | 学校 | 学科', '1行に1件。期間 | 会社や学校 | 役割や学科'],
+  ['2024.03 — 現在', ONGOING_HINT],
+  ['- 案件の相手', '行の下に、内訳として足す'],
+]
 
 memberRoutes.get('/members', async (c) => {
   const members = await db(c).query.members.findMany({
@@ -85,11 +112,11 @@ memberRoutes.get('/members', async (c) => {
       account={c.get('account')}
       flash={flashFor(c)}
     >
-      <div class="admin-head">
+      <div class="admin-head admin-head--list">
         <h1>プロフィール</h1>
-        {/* 押す手の言葉は日本語（CLAUDE.md「文言」。空の一覧の「＋ 最初のメンバーを追加」と同じ言い方） */}
-        <a class="btn btn--primary" href="/admin/members/new">
-          ＋ メンバーを追加
+        {/* 押す手の言葉は日本語（CLAUDE.md「文言」） */}
+        <a class="btn btn--primary" href="/admin/members/new" aria-label="メンバーを追加">
+          ＋ 追加
         </a>
       </div>
 
@@ -110,9 +137,8 @@ memberRoutes.get('/members', async (c) => {
                 <a class="row__title" href={`/admin/members/${member.id}/edit`}>
                   {member.name}
                 </a>
-                <span class="row__sub">/members/{member.slug}</span>
+                <span class="row__sub">{member.role || `/members/${member.slug}`}</span>
               </span>
-              <span class="row__col">{member.role}</span>
               <span class="row__actions">
                 {/*
                   見る手は1つ——公開中はその人のページ、非公開（ページは 404）は保存済みのプレビュー。
@@ -120,7 +146,7 @@ memberRoutes.get('/members', async (c) => {
                 */}
                 {member.published ? (
                   <a
-                    class="icon-btn"
+                    class="icon-btn row__see"
                     href={`/members/${member.slug}`}
                     target="_blank"
                     rel="noreferrer"
@@ -131,7 +157,7 @@ memberRoutes.get('/members', async (c) => {
                   </a>
                 ) : (
                   <a
-                    class="icon-btn"
+                    class="icon-btn row__see"
                     href={`/admin/preview/members/${member.id}`}
                     data-saved-preview=""
                     target="_blank"
@@ -199,6 +225,8 @@ const MemberForm = (props: {
     欄で言わないと、直した字がどこに出るのかを探しに行くことになる
   */
   const plates = props.onTop ? '左の柱と個人ページの名札' : '個人ページの名札'
+  // 横の完成形の頭に出す名前（AdminForm.tsx の See）。About / Skills / Career はその小節を出す
+  const page: See = { name: props.onTop ? 'Profile' : '個人ページ' }
 
   return (
     <AdminLayout
@@ -210,41 +238,23 @@ const MemberForm = (props: {
       latestHref={member ? `/admin/members/${member.id}/edit` : undefined}
       live
     >
-      <div class="admin-head admin-head--item">
-        {/* 1人のサイトは一覧を通らない（/admin/members がこの画面へ送る）ので、戻る手を出さない */}
-        {props.solo ? null : (
-          <a
-            class="crumbs"
-            href={member ? `/admin/members#member-row-${member.id}` : '/admin/members'}
-          >
-            ← プロフィール
-          </a>
-        )}
-        <h1>{member ? member.name : '新しいメンバー'}</h1>
-        {/*
-          見る手は公開ページだけ（保存済みの内容は、開いた直後の横の完成形と「保存前にプレビュー」が
-          同じものを描く）。1人のサイトは一覧を通らないので、2人目を足す手をここに置く
-        */}
-        {member && (props.solo || member.published) ? (
-          <div class="admin-head__actions">
-            {props.solo ? (
-              <a class="btn btn--ghost" href="/admin/members/new">
-                ＋ メンバーを追加
-              </a>
-            ) : null}
-            {member.published ? (
-              <a
-                class="btn btn--ghost"
-                href={`/members/${member.slug}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                公開ページを見る ↗
-              </a>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+      {/*
+        1人のサイトは一覧を通らない（/admin/members がこの画面へ送る）ので、戻る手を出さない。2人目を
+        足す手は「設定」の足元。見る手は公開ページだけ（保存済みの内容は、開いた直後の横の完成形と
+        「プレビュー」が同じものを描く）
+      */}
+      <EditHead
+        title={member ? member.name : '新しいメンバー'}
+        back={
+          props.solo
+            ? undefined
+            : {
+                href: member ? `/admin/members#member-row-${member.id}` : '/admin/members',
+                label: 'プロフィール',
+              }
+        }
+        publicHref={member?.published ? `/members/${member.slug}` : null}
+      />
       {props.publishBlocked ? <p class="banner banner--error">{PUBLISH_BLOCKED}</p> : null}
 
       <form
@@ -255,6 +265,7 @@ const MemberForm = (props: {
       >
         <FormKey value={props.formKey} />
         <FormVersion value={props.version ?? member?.updatedAt ?? 'new'} />
+        <PreviewView />
         {/*
           部品は公開ページの小節と同じ並び（名札 → About → Skills → Career）。切り替えは AdminForm.tsx の
           FormParts（補助が動かなければ出ず、部品が上から順に全部並ぶ）
@@ -262,41 +273,41 @@ const MemberForm = (props: {
         <FormParts
           label="編集する内容"
           parts={[
-            { id: 'basic', label: '名札' },
-            { id: 'about', label: 'About' },
-            { id: 'skills', label: 'Skills' },
-            { id: 'career', label: 'Career' },
-            { id: 'settings', label: '設定' },
+            { id: 'basic', label: '名札', see: page },
+            { id: 'about', label: 'About', see: { name: 'About', at: '#about' } },
+            { id: 'skills', label: 'Skills', see: { name: 'Skills', at: '#skills' } },
+            { id: 'career', label: 'Career', see: { name: 'Career', at: '#career' } },
+            { id: 'settings', label: '設定', see: page },
           ]}
         />
         <FormPart id="basic">
-          <FormSection title="名札">
-            <Field
+          <Lines>
+            <LineField
               label="氏名"
               name="name"
               value={value('name')}
               required
               error={props.errors?.name}
             />
-            <Field
-              label="氏名（ローマ字）"
+            <LineField
+              label="ローマ字"
               name="nameLatin"
               value={value('nameLatin')}
               placeholder="Okazaki Takanari"
-              hint={`${plates}で、氏名のすぐ下に出る`}
+              hint={`${plates}で、氏名のすぐ下に出ます`}
             />
             {/* 題に肩書きが入るのは1人のサイトの入口だけ（meta.ts の nameWithRole） */}
-            <Field
-              label="役割 / 肩書き"
+            <LineField
+              label="肩書き"
               name="role"
               value={value('role')}
               hint={
                 props.onTop
-                  ? `${plates}で、氏名の下に出る。サイト設定の「入口で打ち替える言葉」が空なら、入口の大見出しになる`
-                  : `${plates}と Team のカードで、氏名の下に出る`
+                  ? 'サイト設定の「大見出し」が空なら、トップの大見出しにもなります'
+                  : `${plates}と Team のカードで、氏名の下に出ます`
               }
             />
-            <Field label="所在地" name="location" value={value('location')} />
+            <LineField label="所在地" name="location" value={value('location')} />
             {/*
               1人のサイトでは、この見出しはどのページにも出ない（入口の大見出しは職種、個人ページの
               題は名前。持ち主が一文を外した）ので、欄を出さない。書いてあった字は消さずに送り返す
@@ -304,109 +315,61 @@ const MemberForm = (props: {
               止めたときだけは、直せるように欄を出す。
 
               欄は複数行（Enter で改行）。打った改行がそのまま見出しの行の変わり目になる
-              （src/ui/components.tsx の headlinePhrases）。改行が無ければ今までどおり句読点の
-              後で行を改める
+              （src/ui/components.tsx の headlinePhrases）。改行が無ければ句読点の後で行を改める。
+              改行は字数に数えない（publishErrors）ので、字数の表示は付けない
             */}
             {props.onTop && !props.errors?.headline ? (
               <input type="hidden" name="headline" value={value('headline')} />
             ) : (
-              <Area
+              <LineArea
                 label="ページの見出し"
                 name="headline"
                 value={value('headline')}
                 rows={2}
                 error={props.errors?.headline}
-                hint={`個人ページの一番上に出る一文 · ${MAX_CHARS.memberHeadline} 字まで · ${HEADLINE_BREAK_HINT}`}
+                hint={`個人ページの一番上に出る一文。${MAX_CHARS.memberHeadline} 字まで。改行した所で行が変わります`}
               />
             )}
-            <label class="field">
-              <span class="field__label">アバター画像</span>
-              <input
-                class={
-                  props.errors?.avatar ? 'input input--file input--error' : 'input input--file'
-                }
-                type="file"
-                name="avatar"
-                accept={IMAGE_ACCEPT}
-                data-crop=""
-              />
-              {props.errors?.avatar ? (
-                <span class="field__error" id="field-avatar-error">
-                  {props.errors.avatar}
-                </span>
-              ) : null}
-              <span class="field__hint">
-                {member?.avatarUrl
-                  ? `選ぶと差し替わる · ${IMAGE_LIMIT_NOTE}`
-                  : `${IMAGE_LIMIT_NOTE}。未設定なら頭文字を出す`}
-              </span>
-            </label>
-            {/*
-              いまの顔と、外す手（作品のアイコンと同じ形）。差し替えの口しか無かったころは、一度
-              上げた顔を頭文字に戻せなかった。選んだうえで外すにも印を付けたら、選んだほうを採る
-            */}
-            {member?.avatarUrl ? (
-              <div class="field">
-                <span class="field__label">いまのアバター</span>
-                <img class="icon-preview" src={member.avatarUrl} alt="" width="64" height="64" />
-                {/*
-                  いまの画像の位置と大きさを合わせ直す（調整のダイアログ。crop-behavior.ts）。
-                  JavaScript が動くまで隠す（.crop-open[hidden]）——押しても何も起きないボタンを出さない
-                */}
-                <button
-                  type="button"
-                  class="btn btn--ghost crop-open"
-                  data-crop-current={member.avatarUrl}
-                  hidden
-                >
-                  位置と大きさを調整
-                </button>
-                <label class="check">
-                  <input
-                    type="checkbox"
-                    name="removeAvatar"
-                    value="1"
-                    checked={props.values?.removeAvatar === '1'}
-                  />
-                  アバターを外す（頭文字に戻す）
-                </label>
-              </div>
-            ) : null}
-          </FormSection>
+            {/* 差し替えの口しか無かったころは、一度上げた顔を頭文字に戻せなかった */}
+            <LineImage
+              label="アバター"
+              name="avatar"
+              src={member?.avatarUrl ?? null}
+              remove={{ name: 'removeAvatar', checked: props.values?.removeAvatar === '1' }}
+              crop
+              hint={member?.avatarUrl ? undefined : '無ければ頭文字を出します'}
+              error={props.errors?.avatar}
+            />
+          </Lines>
         </FormPart>
         <FormPart id="about">
-          <FormDetails title="About" note="紹介文" errors={props.errors} fields={['bio']}>
+          <FormDetails title="About" errors={props.errors} fields={['bio']}>
             {/* 紹介文は個人ページの About に全段落が出る。長さに上限は無い（ページは縦に読む） */}
-            <Area
+            <LineText
               label="紹介文"
               name="bio"
               value={value('bio')}
               rows={10}
-              hint={`「です・ます」で。空行で段落を分ける · 末尾が : の1行（Work:）を空行で挟むと小見出し · ${MARKDOWN_HINT} ·「見込み | 40 | 人日」の行を2行以上並べた段落はマス目（40まで） · [Projects](/projects) だけの段落はアイコンのある作品の並び · 小見出しのすぐ下に次の行を置くと、その上に図: ${PICTURE_EXAMPLES.join(' ／ ')}`}
+              guide={BIO_GUIDE}
               error={props.errors?.bio}
             />
           </FormDetails>
         </FormPart>
         <FormPart id="skills">
-          <FormDetails title="Skills" note="スキル" errors={props.errors} fields={['skillsText']}>
-            <Area
+          <FormDetails title="Skills" errors={props.errors} fields={['skillsText']}>
+            <LineText
               label="スキル"
               name="skillsText"
               value={value('skillsText')}
               rows={10}
               placeholder={'Languages:\nSwift | 3+ yrs\nTypeScript | 3+ yrs'}
-              /*
-                ロゴになる名前は src/ui/tech-logos.ts の表。無い名前は字の並びになり、補足が行の
-                頭にまとまる（components.tsx の SkillGroups）——同じ補足は同じ字で書かないと別の行に
-                分かれる
-              */
-              hint="末尾が : の行はグループの見出し。ほかは「名前 | 補足」。C#・Docker のような知っている名前にはロゴが付き、ほかは字のまま並ぶ（同じ補足の項目は1行にまとまる）"
+              guide={SKILLS_GUIDE}
             />
           </FormDetails>
         </FormPart>
         <FormPart id="career">
-          <FormDetails title="Career" note="経歴" errors={props.errors} fields={['careerText']}>
-            <Area
+          <FormDetails title="Career" errors={props.errors} fields={['careerText']}>
+            <LineText
               label="経歴"
               name="careerText"
               value={value('careerText')}
@@ -415,8 +378,7 @@ const MemberForm = (props: {
               placeholder={
                 'Experience:\n2024.04 — 現在 | 会社 | 役割\n- 案件の相手\n\nEducation:\n2021.04 — 2024.03 | 学校 | 学科'
               }
-              // 続いている期間の書き方をここで言う（src/lib/format.ts の ONGOING_HINT）
-              hint={`1行に1件「期間 | 会社・学校 | 役割・学科」。末尾が : の行で塊に分けると横に並ぶ。行の下に「- 案件の相手」の行を足せる。${ONGOING_HINT}`}
+              guide={CAREER_GUIDE}
             />
           </FormDetails>
         </FormPart>
@@ -440,26 +402,26 @@ const MemberForm = (props: {
             {props.onTop && !props.errors?.github ? (
               <input type="hidden" name="github" value={value('github')} />
             ) : (
-              <Field
-                label="GitHub URL"
+              <LineField
+                label="GitHub"
                 name="github"
                 inputmode="url"
                 value={value('github')}
                 placeholder="https://github.com/…"
                 error={props.errors?.github}
-                hint="サイトの GitHub と違うときだけ、名札の下に出る"
+                hint="サイトの GitHub と違うときだけ、名札の下に出ます"
               />
             )}
             {props.onTop && !props.errors?.email ? (
               <input type="hidden" name="email" value={value('email')} />
             ) : (
-              <Field
-                label="メールアドレス"
+              <LineField
+                label="メール"
                 name="email"
                 inputmode="email"
                 value={value('email')}
                 error={props.errors?.email}
-                hint="サイトのメールと違うときだけ、名札の下に出る"
+                hint="サイトのメールと違うときだけ、名札の下に出ます"
               />
             )}
             {/*
@@ -467,24 +429,23 @@ const MemberForm = (props: {
               それを書く前に言っておく——言わないと、変えた人は貼った先を全部
               直しに行くか、変えるのをあきらめる
             */}
-            <Field
-              label="URL の末尾"
+            <LineField
+              label="URL"
               name="slug"
               value={value('slug')}
+              prefix="/members/"
+              inputmode="url"
               error={props.errors?.slug}
-              hint={
-                member
-                  ? '/members/<slug> になる。変えても前の URL は転送する'
-                  : '/members/<slug> になる。空なら氏名から作る'
-              }
+              hint={member ? '変えても、前の URL から転送します' : '空なら氏名から作ります'}
             />
             {props.onTop && !props.errors?.sortOrder ? (
               <input type="hidden" name="sortOrder" value={value('sortOrder', '10')} />
             ) : (
-              <Field
+              <LineField
                 label="並び順"
                 name="sortOrder"
                 value={value('sortOrder', '10')}
+                inputmode="numeric"
                 error={props.errors?.sortOrder}
                 hint="小さいほど先（10刻み）"
               />
@@ -497,14 +458,24 @@ const MemberForm = (props: {
               dropped={props.values?.dropRedirect ? JSON.parse(props.values.dropRedirect) : []}
               others="ほかのメンバー"
             />
-            {/* 削除は保存の帯に置かない（保存の隣にあると押し間違える）。いちばん後ろの部品の足元 */}
-            {member ? (
+          </FormDetails>
+          {/*
+            めったに使わない手は、いちばん後ろの部品の足元に。1人のサイトは一覧を通らないので、2人目を
+            足す手もここ。削除は保存の帯に置かない（保存の隣にあると押し間違える）
+          */}
+          {member ? (
+            <div class="part-foot">
+              {props.solo ? (
+                <a class="part-foot__link" href="/admin/members/new">
+                  ＋ メンバーを追加
+                </a>
+              ) : null}
               <DeleteLink
                 href={`/admin/members/${member.id}/delete?from=edit`}
                 label="このメンバーを削除…"
               />
-            ) : null}
-          </FormDetails>
+            </div>
+          ) : null}
         </FormPart>
 
         <div class="form-foot">

@@ -14,6 +14,11 @@ import { MEDIA_QUOTA_BYTES, mediaUsage, megabytes } from '../../lib/media-usage'
 export const IMAGE_MAX_BYTES = 1_000_000
 const GIF_MAX_BYTES = 3_000_000
 const VIDEO_MAX_BYTES = 10_000_000
+export const IMAGE_LIMITS = {
+  image: IMAGE_MAX_BYTES,
+  gif: GIF_MAX_BYTES,
+  video: VIDEO_MAX_BYTES,
+}
 
 // 欄の案内に添える上限（フォームの field__hint）
 export const IMAGE_LIMIT_NOTE = `${IMAGE_LABELS}（1MB まで。GIF は 3MB まで）`
@@ -31,7 +36,7 @@ export const SHOT_LIMIT_NOTE = `${IMAGE_LIMIT_NOTE}・動画は位置情報を�
   名乗る file.type は見ない——image/png を名乗った SVG を名乗りのまま保存して
   配ると、開いた人のブラウザがこのサイトのオリジンでスクリプトを走らせる。
   通すのは PNG・JPEG・WebP・AVIF・GIF だけで、SVG と HEIC は理由を添えて弾く。作品の
-  ほかの画像の欄（pickImages）だけは H.264 の動画（MP4・MOV）も通す（src/lib/image.ts の sniffVideo）。
+  ほかの画像の欄（item-images.ts）だけは H.264 の動画（MP4・MOV）も通す（src/lib/image.ts の sniffVideo）。
 
   検査（pickImage）と書き込み（putImage）を分けてあるのは、作品のフォームが
   「画像があるか」を知ってから保存してよいかを決めるため（代替テキストの
@@ -69,7 +74,7 @@ const VIDEO_ERRORS = {
   codec: 'この動画の形式は受け付けません。H.264 の MP4 か MOV で書き出してください',
 } as const
 
-async function pickFile(file: File | string | null, video = false): Promise<Picked> {
+export async function pickFile(file: File | string | null, video = false): Promise<Picked> {
   if (!(file instanceof File) || file.size === 0) return { image: null }
   if (file.size > (video ? VIDEO_MAX_BYTES : GIF_MAX_BYTES)) {
     return { image: null, error: video ? SHOT_SIZE_ERROR : IMAGE_SIZE_ERROR }
@@ -101,14 +106,6 @@ function cleaned(format: SniffedImage, view: Uint8Array<ArrayBuffer>): Picked {
 // アバター・作品のメインの画像とアイコン。画像だけ（動画は作品のほかの画像の欄だけ）
 export const pickImage = (form: FormData, field: string): Promise<Picked> =>
   pickFile(form.get(field))
-
-/*
-  同じ名前の欄が並ぶとき（作品のほかの画像の、追加の欄）。欄の順に1つずつ同じ検査を
-  通す。空の欄も「選ばれていない」として並びに残す——並んだ代替テキストの欄と、
-  何番目かで組にするため
-*/
-export const pickImages = (form: FormData, field: string): Promise<Picked[]> =>
-  Promise.all(form.getAll(field).map((file) => pickFile(file, true)))
 
 /*
   キーは /images/ 側の検査（src/routes/public/images.ts の IMAGE_KEY——置き場の

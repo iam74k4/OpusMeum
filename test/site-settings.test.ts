@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { loadSiteSettings, saveSiteSettings } from '../src/db/queries'
 import * as schema from '../src/db/schema'
-import { AVAILABILITY, SITE, SITE_SETTING_LIMITS, type SiteSettings } from '../src/site'
+import {
+  AVAILABILITY,
+  linkShown,
+  linkUrl,
+  SITE,
+  SITE_SETTING_LIMITS,
+  type SiteSettings,
+} from '../src/site'
 import { ADMIN_BEHAVIOR } from '../src/ui/admin-behavior'
 import {
   db,
@@ -197,7 +204,7 @@ describe('サイト設定', () => {
         contactLead: 'あ'.repeat(SITE_SETTING_LIMITS.contactLead + 1),
         email: 'hello@example.test?bcc=other@example.test',
         github: 'javascript:alert(1)',
-        instagram: 'instagram.com/opusmeum',
+        instagram: 'instagram.com/opus meum',
         x: 'http://x.com/opusmeum',
       }),
     })
@@ -206,8 +213,70 @@ describe('サイト設定', () => {
     expect(html).toContain('120 字までにしてください')
     expect(html).toContain('メールアドレスを1つ')
     // GitHub・Instagram・X の3欄とも、欄ごとに理由を返す
-    expect(html.match(/https:\/\/ で始まる URL/g)?.length).toBeGreaterThanOrEqual(3)
+    for (const key of ['github', 'instagram', 'x']) {
+      expect(html, key).toContain(`<span class="field__error" id="field-${key}-error">`)
+    }
+    // 打った字はそのまま残す（直す所が分からなくなるので、URL に組み直して見せない）
+    expect(html).toContain('value="instagram.com/opus meum"')
     expect((await loadSiteSettings(db())).email).toBe('contact@example.test')
+  })
+
+  /*
+    行き先の欄（src/site.ts の linkUrl / linkShown）。GitHub などは URL の全部を貼らせていて、
+    ユーザー名だけを書くと 400 だった。欄には前置き（github.com/）の後ろだけを出し、保存は URL のまま
+  */
+  it('GitHub・Instagram・X はユーザー名でも URL でも受け取り、同じ URL で保存する', async () => {
+    const signed = await signIn()
+    for (const typed of [
+      { github: 'opusmeum', instagram: '@opusmeum', x: ' opusmeum ' },
+      { github: 'github.com/opusmeum/', instagram: 'instagram.com/opusmeum', x: 'x.com/opusmeum' },
+      {
+        github: 'https://github.com/opusmeum',
+        instagram: 'https://www.instagram.com/opusmeum',
+        x: 'https://x.com/opusmeum',
+      },
+    ]) {
+      const response = await signed('/admin/site', {
+        method: 'POST',
+        body: form({ ...configured, ...typed }),
+      })
+      expect(response.status, JSON.stringify(typed)).toBe(303)
+      expect(await loadSiteSettings(db())).toMatchObject({
+        github: 'https://github.com/opusmeum',
+        instagram: 'https://www.instagram.com/opusmeum',
+        x: 'https://x.com/opusmeum',
+      })
+    }
+    const page = await (await signed('/admin/site')).text()
+    for (const [key, host] of [
+      ['github', 'github.com/'],
+      ['instagram', 'instagram.com/'],
+      ['x', 'x.com/'],
+    ]) {
+      expect(page, key).toContain(`id="field-${key}-prefix">${host}</span>`)
+      const input = page.match(new RegExp(`<input[^>]* name="${key}"[^>]*>`))?.[0]
+      expect(input, key).toContain('value="opusmeum"')
+      expect(input, key).toContain(`aria-describedby="field-${key}-prefix`)
+    }
+  })
+
+  it('欄に出した字をそのまま保存しても、入っていた URL は変わらない', () => {
+    /*
+      欄は頭を落として見せるので、開いて保存しただけで別の URL になると、直していない行き先が
+      黙って動く。前置きに収まらない URL は落とさずに見せる
+    */
+    for (const [key, url, shown] of [
+      ['github', 'https://github.com/opusmeum', 'opusmeum'],
+      ['github', 'https://github.com/orgs/opusmeum', 'https://github.com/orgs/opusmeum'],
+      ['instagram', 'https://www.instagram.com/opus.meum', 'opus.meum'],
+      ['x', 'https://x.com/opusmeum', 'opusmeum'],
+      ['x', 'https://twitter.com/opusmeum', 'https://twitter.com/opusmeum'],
+      ['discordUrl', 'https://discord.gg/opusmeum', 'discord.gg/opusmeum'],
+      ['github', '', ''],
+    ] as const) {
+      expect(linkShown(key, url), url).toBe(shown)
+      expect(linkUrl(key, linkShown(key, url)), url).toBe(url)
+    }
   })
 
   it('手動で入った不正な連絡先も公開時に落とす', async () => {
@@ -498,7 +567,7 @@ describe('受付状況', () => {
       body: form({ ...configured, availability: 'busy' }),
     })
     expect(response.status).toBe(400)
-    expect(await response.text()).toContain('受付の状態を選び直してください')
+    expect(await response.text()).toContain('受付を選び直してください')
   })
 
   it('相談の流れ（How it works）は外した。前に入れた行が D1 に残っていても、出さず、保存も止めない', async () => {
@@ -524,16 +593,38 @@ describe('受付状況', () => {
   it('サイト設定の節は、触れると横の完成形をその欄が出る画面へ替える', async () => {
     const signed = await signIn()
     const page = await (await signed('/admin/site')).text()
-    expect(page).toContain('<section class="form-section" data-preview-screen="hero">')
-    expect(page.match(/data-preview-screen="contact"/g)).toHaveLength(2)
-    // 替えるのは管理画面の補助（許可したハッシュの1本）。補助が動かなければ頭の選択で選ぶ
-    expect(ADMIN_BEHAVIOR).toContain("document.querySelectorAll('[data-preview-screen]')")
+    // 節は公開ページの画面の順に1枚で並べる（部品の切り替えに分けると、続けて直すのに行き来する）
+    expect(
+      [...page.matchAll(/data-preview-screen="(\w+)"[\s\S]*?form-section__title">([^<]+)</g)].map(
+        (section) => [section[1], section[2]],
+      ),
+    ).toEqual([
+      ['hero', 'トップ'],
+      ['contact', 'Contact'],
+      ['contact', 'リンク'],
+    ])
+    expect(page).not.toContain('class="part"')
+    // 替えるのは管理画面の補助（許可したハッシュの1本）。補助が動かなければ欄で選ぶ
+    expect(ADMIN_BEHAVIOR).toContain("closest('[data-preview-screen]')")
     // 画面を自分のことで説明する箱（「表示される場所」）と、公開サイトへの重ねた押し手は置かない
     expect(page).not.toContain('placement-hint')
     expect(page).not.toContain('公開中のサイトを見る')
     // たまにしか開かない画面は、ナビではなく足元から
     expect(page).toContain('<a href="/admin/media">画像と容量 →</a>')
-    expect(page).toContain('<a href="/admin/account">アカウント →</a>')
+    expect(page).toContain('<a href="/admin/account">アカウントと Claude の鍵 →</a>')
+  })
+
+  it('受付は4つから選び、公開ページに出る文をそのまま見せる。停止中は送る欄が消えることも言う', async () => {
+    const signed = await signIn()
+    const page = await (await signed('/admin/site')).text()
+    const picks = [...page.matchAll(/<input[^>]* name="availability"[^>]*>/g)].map((m) => m[0])
+    expect(picks.map((pick) => pick.match(/ value="([^"]*)"/)?.[1])).toEqual([
+      ...Object.keys(AVAILABILITY),
+      '',
+    ])
+    for (const state of Object.values(AVAILABILITY)) expect(page).toContain(state.text)
+    const closed = page.slice(page.indexOf('value="closed"'), page.indexOf('出さない'))
+    expect(closed).toContain('Contact の送る欄も消えます')
   })
 
   it('受付状況だけを書く口は無い（書くのはサイト設定の1か所）', async () => {

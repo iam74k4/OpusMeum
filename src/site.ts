@@ -47,16 +47,21 @@ export const SITE = {
 
 /*
   受付状況の状態。公開ページの文はここで決め、管理画面では選ぶだけにする——状態は
-  よく変わるので、変えるたびに文を書き直させない。label は管理画面の選択肢、text は公開
-  ページの文。状態は字で言う（点の形だけで分けない）
+  よく変わるので、変えるたびに文を書き直させない。label は公開ページの帯の札、text は Contact の
+  文、pick は管理画面の選択肢（4つが横に並ぶので短く言う）。状態は字で言う（点の形だけで分けない）
 */
 export const AVAILABILITY = {
-  open: { label: '受付中', text: '新しいご相談を受け付けています' },
+  open: { label: '受付中', text: '新しいご相談を受け付けています', pick: '受付中' },
   later: {
     label: '受付中（着手は先）',
     text: 'ご相談は受け付けています（着手は少し先になります）',
+    pick: '着手は先',
   },
-  closed: { label: '受付を止めている', text: 'いまは新しいご依頼を受け付けていません' },
+  closed: {
+    label: '受付を止めている',
+    text: 'いまは新しいご依頼を受け付けていません',
+    pick: '停止中',
+  },
 } as const
 export type AvailabilityState = keyof typeof AVAILABILITY
 export const isAvailabilityState = (value: string): value is AvailabilityState =>
@@ -220,6 +225,46 @@ export const isDiscordUrl = (url: string) =>
   )
 
 /*
+  行き先の欄の読み書き（管理画面のサイト設定）。欄にはユーザー名だけを書けばよく、保存するのは
+  今までどおり https の URL——公開ページ・構造化データ・DB は URL だけを知る。前置き（host）は欄の
+  左に出す字で、base が保存する URL の頭。Discord を開く URL は名前から作れないので base を持たず、
+  頭の https:// だけを省ける。name はユーザー名に使える字
+*/
+export const LINK_FIELDS = {
+  github: { host: 'github.com/', base: 'https://github.com/', name: /^[a-z\d-]+$/i },
+  instagram: { host: 'instagram.com/', base: 'https://www.instagram.com/', name: /^[\w.]+$/ },
+  x: { host: 'x.com/', base: 'https://x.com/', name: /^\w+$/ },
+  discordUrl: { host: '', base: '', name: null },
+} as const
+export type LinkField = keyof typeof LINK_FIELDS
+export const LINK_FIELD_KEYS = Object.keys(LINK_FIELDS) as LinkField[]
+
+/*
+  打った字から、保存する URL。URL を貼っても、ホストから書いても、@ を付けても受け取る。ユーザー名に
+  読めない字はそのまま返し、検査（siteSettingsErrors）に理由を言わせる——黙って別の URL に直さない
+*/
+export function linkUrl(key: LinkField, typed: string): string {
+  if (!typed || /^[a-z][a-z0-9+.-]*:/i.test(typed)) return typed
+  const { host, base, name } = LINK_FIELDS[key]
+  if (!name) return `https://${typed}`
+  const address = `${typed.replace(/^www\./i, '').replace(/\/$/, '')}/`
+  const account = address.toLowerCase().startsWith(host)
+    ? address.slice(host.length, -1)
+    : address.slice(0, -1).replace(/^@/, '')
+  return name.test(account) ? base + account : typed
+}
+
+/*
+  保存してある URL から、欄に出す字。頭を落とすのは、linkUrl が同じ URL に戻せるときだけ——ほかの
+  形（組織のページや、query の付いた URL）は URL のまま見せる。開いて保存しただけで行き先が変わらない
+*/
+export function linkShown(key: LinkField, url: string): string {
+  const { base } = LINK_FIELDS[key]
+  const short = url.startsWith(base || 'https://') ? url.slice((base || 'https://').length) : url
+  return linkUrl(key, short) === url ? short : url
+}
+
+/*
   サイトに連絡の手があるか。Contact のページを出すかを決める（src/blocks.ts の blockShown）。
   形の通らない値は無いものとして数える——描く部品（components.tsx の Contact）も同じ検査で落とす
 */
@@ -249,7 +294,7 @@ export function siteSettingsErrors(site: SiteSettings): Record<string, string> |
     if (CONTROL.test(site[key])) errors[key] = '改行や制御文字を含めないでください'
   }
   if (site.availability && !isAvailabilityState(site.availability)) {
-    errors.availability = '受付の状態を選び直してください'
+    errors.availability = '受付を選び直してください'
   }
   const roles = heroRoleWords(site)
   if (CONTROL_BUT_NEWLINE.test(site.heroRoles)) errors.heroRoles = '制御文字を含めないでください'
@@ -260,7 +305,9 @@ export function siteSettingsErrors(site: SiteSettings): Record<string, string> |
   }
   if (site.email && !isContactEmail(site.email)) errors.email = 'メールアドレスを1つ入れてください'
   for (const key of ['github', 'instagram', 'x'] as const) {
-    if (site[key] && !isHttpsUrl(site[key])) errors[key] = 'https:// で始まる URL を入れてください'
+    if (site[key] && !isHttpsUrl(site[key])) {
+      errors[key] = 'ユーザー名か、https:// で始まる URL を入れてください'
+    }
   }
   if (site.discord && !isDiscordName(site.discord)) {
     errors.discord =

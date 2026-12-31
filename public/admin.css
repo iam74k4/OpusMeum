@@ -116,9 +116,13 @@ body:has(> .admin-shell) {
   }
 }
 
-/* 目次と、編集画面の部品の切り替え（.parts）は同じ形。押せる高さは --tap、塗る帯は --toc-chip-h */
+/*
+  目次と、編集画面の部品の切り替え（.parts）と、横に並べて1つ選ぶ手（.pick）は同じ形。押せる高さは
+  --tap、塗る帯は --toc-chip-h
+*/
 .admin-nav__links a,
-.parts__tab {
+.parts__tab,
+.pick__text {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -138,7 +142,8 @@ body:has(> .admin-shell) {
   同じ chip-fill）。面の形が残るので色だけで分けない。強制色では下線（末尾の強制色の節）
 */
 .admin-nav__links a[aria-current='page'],
-.parts__tab[aria-selected='true'] {
+.parts__tab[aria-selected='true'],
+.pick__input:checked + .pick__text {
   color: var(--accent-ink);
   background:
     linear-gradient(var(--accent), var(--accent)) left center / 100% var(--toc-chip-h) no-repeat;
@@ -207,8 +212,7 @@ body:has(> .admin-shell) {
 /*
   書くそばから横で完成形が変わる編集画面（AdminLayout の live）。編集の列と完成形の列を
   並べるのは、編集の枠（.admin-main）が広いときだけ——幅は画面ではなく枠で決める
-  （@container）。狭いときは完成形の枠を出さず、今までどおり「保存前にプレビュー」の
-  ダイアログで見る（admin-behavior.ts は枠が見えないあいだ描き直さない）。幅は2列ぶん使う
+  （@container）。狭いときは完成形の枠を出さず、「プレビュー」のダイアログで見る（admin-behavior.ts は枠が見えないあいだ描き直さない）。幅は2列ぶん使う
 */
 .admin-main--live {
   max-width: none;
@@ -245,11 +249,38 @@ body:has(> .admin-shell) {
     background: var(--bg);
   }
 
-  .live__status {
+  .live__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--sp-4);
     border-bottom: 1px solid var(--line);
-    padding: var(--sp-3) var(--sp-4);
+    padding: 0 var(--sp-4) 0 0;
+  }
+
+  .live__views:not([hidden]) {
+    display: flex;
+  }
+
+  /* いま出している所の名前（Skills・Screenshots）。補助が書く（admin-behavior.ts の look） */
+  .live__where {
+    padding: var(--sp-3) 0 var(--sp-3) var(--sp-4);
+    font-size: var(--fs-meta);
+  }
+
+  .live__status {
+    padding: var(--sp-3) 0 var(--sp-3) var(--sp-4);
     color: var(--ink-weak);
     font-size: var(--fs-meta);
+  }
+
+  /*
+    完成形が横に見えているあいだ、保存の帯の「プレビュー」は同じものをもう1つ開く手になるので畳む。
+    data-live は補助が付ける——補助が動かなければ完成形は空のままなので、押し手を残す
+  */
+  .form[data-live] .form-actions > .btn--ghost {
+    display: none;
   }
 
   .live__preview iframe {
@@ -261,9 +292,8 @@ body:has(> .admin-shell) {
 }
 
 /*
-  画面の見出し。公開ページの節の見出し（.head）と同じ名札——小さな題のあとに線が右へ伸び、押す手は
-  その右。編集画面（--item）は中身の名前が題なので、公開ページの作品の題と同じく大きな字にして
-  線は引かない（すぐ下の切り替えが線を持つ）
+  画面の見出し。公開ページの節の見出し（.head）と同じ名札——小さな題のあとに線が右へ伸びる。
+  一覧（--list）は件数と「＋ 追加」が同じ行に並び、すぐ下の行が罫線を持つので線は引かない
 */
 .admin-head {
   display: flex;
@@ -272,17 +302,11 @@ body:has(> .admin-shell) {
   gap: var(--sp-3) var(--sp-5);
 }
 
-.admin-head::after {
+.admin-head:not(.admin-head--list, .admin-head--item)::after {
   content: '';
-  order: 1;
   flex: 1 1 var(--sp-7);
   height: 2px;
   background: var(--line-strong);
-}
-
-.admin-head > :is(.btn, .admin-head__actions) {
-  order: 2;
-  flex: 1 1 100%;
 }
 
 .admin-head h1 {
@@ -293,12 +317,26 @@ body:has(> .admin-shell) {
   letter-spacing: var(--track-label-ja);
 }
 
-.admin-head--item::after {
-  content: none;
+.admin-head--list {
+  gap: var(--sp-3) var(--sp-4);
+}
+
+.admin-head--list > .btn {
+  margin-inline-start: auto;
+}
+
+/*
+  中身を1つ開いた画面（AdminLayout.tsx の EditHead）。戻る手と見る手を1行に置き、その下に中身の名前を
+  公開ページの作品の題と同じ大きな字で出す。戻る手の無い画面（--top。1人のサイトのプロフィール）は、
+  題と見る手が1行に並ぶ
+*/
+.admin-head--item {
+  justify-content: space-between;
+  gap: 0 var(--sp-5);
 }
 
 .admin-head--item h1 {
-  flex: 1 1 240px;
+  flex: 1 1 100%;
   min-width: 0;
   font-size: var(--fs-display-sm);
   font-weight: 600;
@@ -307,28 +345,27 @@ body:has(> .admin-shell) {
   overflow-wrap: anywhere;
 }
 
-.admin-head__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
+.admin-head--top h1 {
+  flex: 1 1 0;
+  order: -1;
 }
 
-.admin-head__actions .btn {
-  flex: 1 1 auto;
+.admin-head__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink-mid);
+  font-size: var(--fs-sm);
 }
 
-/* 見出しに添える小さな1行（件数、または見出しの上の「← 作品」のような戻る手）。和文が入るので本文の書体 */
+.admin-head__see {
+  margin-inline-start: auto;
+}
+
+/* 見出しに添える小さな1行（件数）。和文が入るので本文の書体 */
 .crumbs {
   font-size: var(--fs-meta);
   color: var(--ink-weak);
-}
-
-/* 戻る手のときは見出しの上の1段を取り、押す的を持つ */
-a.crumbs {
-  display: flex;
-  flex: 1 0 100%;
-  align-items: center;
-  min-height: var(--tap);
 }
 
 .tabs {
@@ -440,38 +477,31 @@ a.crumbs {
 }
 
 /*
-  選択肢の行（プラットフォーム。src/routes/admin/platforms.tsx）。行の中に小さなフォームを持ち、
-  表示名・保存を1行に置く（狭い幅では折り返す）。追加の枠（.catalog）も同じ形
+  選択肢の行（プラットフォーム。src/routes/admin/platforms.tsx）。1つ1行で、名前はその場で書き直せる欄。
+  使っている数・保存・消すを右に並べる。弾いたときの理由だけが次の段に出る
 */
-.option {
+.rows > .row--option {
+  flex-wrap: nowrap;
+  padding-block: 0;
+}
+
+.row--option .icon-btn {
+  justify-content: flex-end;
+}
+
+.row--option > .line--option {
   display: flex;
+  flex: 1;
+  min-width: 0;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--sp-3);
-}
-
-/* 行の中では、使っている数と「消す」の左で残りの幅を取る（追加の枠は縦の flex なので、ここに書くと高さになる） */
-.row--option > .option {
-  flex: 1 1 320px;
-}
-
-.option .field {
-  flex: 1 1 180px;
-}
-
-.row--option .row__actions {
-  flex: 0 0 auto;
-}
-
-/* 使っている数と「消す」は、欄の名前ではなく欄と「保存」の高さにそろえる */
-.row--option {
-  align-items: flex-end;
-}
-
-.row--option > .row__col {
-  display: inline-flex;
   align-items: center;
-  min-height: var(--tap);
+  gap: 0 var(--sp-4);
+  border-top: 0;
+}
+
+.row--option .field__error {
+  flex: 1 0 100%;
+  padding-bottom: var(--sp-3);
 }
 
 .row__main {
@@ -531,14 +561,24 @@ a.crumbs {
 
 .row__actions {
   display: flex;
-  gap: var(--sp-3);
-  flex: 1 1 100%;
+  align-items: center;
+  gap: var(--sp-6);
+  margin-inline-start: auto;
+}
+
+/*
+  狭い画面では、行を名前と札の2段で済ませる——見る手と、スイッチの字は出さない（名前から開く編集画面に
+  同じ手がある。状態はつまみの左右と読み上げが言う）
+*/
+.row .row__see,
+.row .toggle__text {
+  display: none;
 }
 
 /*
   操作の手。箱に入れず、印と字だけの手にする。字は折らない——
   縮めて「プレビュ / ー」「非公開に / する」と語の途中で折れていた。入りきらなければ手ごと
-  次の行へ送る（.row__actions の flex-wrap）。狭い画面では、見る手を左、公開のスイッチを右に分ける
+  次の行へ送る
 */
 .icon-btn {
   display: inline-flex;
@@ -572,7 +612,6 @@ a.crumbs {
 */
 .row__publish {
   display: flex;
-  margin-inline-start: auto;
 }
 
 .empty-state {
@@ -587,8 +626,8 @@ a.crumbs {
 }
 
 /*
-  サイト設定の足元の入口（画像と容量・アカウント）。たまにしか開かない画面なので目次に並べず、
-  ここから入る。押す的は --tap
+  画面の足元の入口（サイト設定の画像と容量・アカウント、作品のプラットフォームの選択肢）。たまにしか
+  開かない画面なので目次に並べず、ここから入る。押す的は --tap
 */
 .more-links {
   display: flex;
@@ -606,24 +645,18 @@ a.crumbs {
   font-size: var(--fs-sm);
 }
 
+/* 一覧の最後の行がもう線を引いている */
+.rows + .more-links {
+  padding-top: 0;
+  border-top: 0;
+}
+
 /* --- 画像と容量（src/routes/admin/media.tsx）。容量と、外した画像の控え --- */
-
-.usage h2 {
-  font-size: var(--fs-md);
-  font-weight: 600;
-}
-
-.usage__head p {
-  margin-top: var(--sp-2);
-  color: var(--ink-weak);
-  font-size: var(--fs-sm);
-  line-height: 1.7;
-}
 
 .usage {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  gap: var(--sp-3);
 }
 
 /* 画像と動画の容量。数字は桁をそろえる */
@@ -632,13 +665,24 @@ a.crumbs {
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--sp-2);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-variant-numeric: tabular-nums;
 }
 
 .usage__figure strong {
-  font-size: var(--fs-md);
   font-weight: 600;
+}
+
+/* 使っているぶんの棒（幅は media.tsx が割合で渡す）。数字が同じことを言うので、読み上げには渡さない */
+.usage__bar {
+  height: var(--rule-bold);
+  background: var(--line);
+}
+
+.usage__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
 }
 
 .usage__note {
@@ -648,10 +692,130 @@ a.crumbs {
 
 .usage__state {
   display: inline-block;
-  padding: 2px var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
   border: 1px solid var(--line-strong);
   color: var(--ink-weak);
   font-size: var(--fs-meta);
+}
+
+.usage__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+}
+
+.usage__head h2 {
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+/* 控えは作品ごとに畳む。頭は名前と数だけで、右端の ＋ / − が開け閉め（形は CSS が出す） */
+.kept-group {
+  border-top: 1px solid var(--line);
+}
+
+.kept-group:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.kept-group__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  min-height: calc(var(--tap) + var(--sp-4));
+  font-size: var(--fs-md);
+  cursor: pointer;
+  list-style: none;
+}
+
+.kept-group__head::-webkit-details-marker {
+  display: none;
+}
+
+.kept-group__head::after {
+  content: '＋';
+  margin-inline-start: auto;
+  color: var(--ink-weak);
+  font-size: var(--fs-sm);
+}
+
+.kept-group[open] > .kept-group__head::after {
+  content: '−';
+}
+
+.kept-group__head strong {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+.kept-group__facts {
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.kept-group__files {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-5) var(--sp-4);
+  padding-block: var(--sp-2) var(--sp-5);
+}
+
+.kept-group__more > summary {
+  width: fit-content;
+  min-height: var(--tap);
+  color: var(--ink-mid);
+  font-size: var(--fs-sm);
+  line-height: var(--tap);
+  cursor: pointer;
+}
+
+.kept-group__more[open] > summary {
+  display: none;
+}
+
+.kept {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: var(--fs-meta);
+}
+
+.kept__figure {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: var(--thumb-ratio);
+  margin-bottom: var(--sp-2);
+  background: var(--surface);
+  color: var(--ink-weak);
+}
+
+.kept__figure img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.kept__until {
+  color: var(--ink-weak);
+  font-variant-numeric: tabular-nums;
+}
+
+.kept__save {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-2);
 }
 
 /* --- フォーム --- */
@@ -722,18 +886,14 @@ a.crumbs {
 
 /*
   切り替えが動いているあいだ（data-parted）、部品の中の畳んだ欄は開いたままで、頭（summary）は
-  出さない——名前は切り替えが言う
+  出さない——名前は切り替えが言う。切り替えがもう罫線を引いているので、最初の行は線を持たない
 */
 .form[data-parted] .part > .form-details > .form-details__summary {
   display: none;
 }
 
-/*
-  部品に節が1つだけなら、節の名前は切り替えの名前と同じ（サイト設定の「入口」、メンバーの「名札」）。
-  切り替えが動いているあいだは、すぐ下にもう一度言わない。節の添えの文は残す
-*/
-.form[data-parted] .part > .form-section:only-child .form-section__title {
-  display: none;
+.form[data-parted] .lines > .line:not(.line ~ .line, .images-edit ~ .line) {
+  border-top: 0;
 }
 
 /* JS が動かないあいだは部品が上から順に並ぶ。部品どうしも罫線で分ける */
@@ -743,15 +903,15 @@ a.crumbs {
 }
 
 /*
-  欄の中の小さな畳み（作品の「選択肢に無いとき」）。たまにしか使わない欄を、節の中で1行に畳む。
-  頭は字の手で、的は --tap
+  欄の中の小さな畳み（作品の「選択肢に無いとき」）。たまにしか使わない欄を1行に畳む。頭は字の手で、
+  的は --tap。上の行の欄の頭にそろえる（下の @container lines）
 */
 .more__summary {
-  display: inline-flex;
-  align-items: center;
+  width: fit-content;
   min-height: var(--tap);
-  color: var(--ink-mid);
+  color: var(--ink-weak);
   font-size: var(--fs-meta);
+  line-height: var(--tap);
   cursor: pointer;
 }
 
@@ -780,28 +940,10 @@ a.crumbs {
   font-size: var(--fs-sm);
 }
 
-/* 欄の並び。箱に入れず、節どうしを罫線で分ける（下の .part > * + *） */
-.form-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-5);
-}
-
-.part > * + :is(.form-section, .form-details, .form-grid) {
-  padding-top: var(--sp-5);
-  border-top: 1px solid var(--line);
-}
-
 .form-section {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-}
-
-.form-section__head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
 }
 
 .form-section__title {
@@ -809,7 +951,6 @@ a.crumbs {
   font-weight: 600;
 }
 
-.form-section__note,
 .form-details__note {
   color: var(--ink-weak);
   font-size: var(--fs-meta);
@@ -834,38 +975,12 @@ a.crumbs {
   font-weight: 400;
 }
 
-.form-details > .form-details__summary + .form-grid {
-  padding-top: var(--sp-3);
-}
-
 .form-details__summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  min-width: 0;
-}
-
-.field__label {
-  color: var(--ink-weak);
-  font-size: var(--fs-meta);
-}
-
-/*
-  欄の頭（AdminForm.tsx の FieldHead）。左にラベル、右に上限までの字数（「12 / 32」）。
-  超えているあいだは保存できない色（--danger）と太さで言う（色だけで分けない）
-*/
-.field__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-4);
-}
-
+/* 上限のある欄の字数（12 / 32）。超えているあいだは、保存できない色と太さで言う（色だけで分けない） */
 .field__count {
   flex: none;
   color: var(--ink-weak);
@@ -912,22 +1027,6 @@ a.crumbs {
 
 .input:focus-visible {
   border-color: var(--accent);
-}
-
-.input--error {
-  border-color: var(--danger);
-}
-
-.input--area {
-  min-height: 92px;
-  padding: var(--sp-3) var(--sp-4);
-  line-height: 1.7;
-  resize: vertical;
-}
-
-.input--file {
-  padding: var(--sp-2);
-  color: var(--ink-mid);
 }
 
 /*
@@ -1044,17 +1143,6 @@ a.crumbs {
   gap: var(--sp-3);
 }
 
-/* .btn の display が hidden 属性より強いので、ここで畳む（.add-row[hidden] と同じ） */
-.crop-open[hidden] {
-  display: none;
-}
-
-.fieldset {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
 /*
   「＋ 行を足す」（AdminForm.tsx の AddRow）。幅いっぱいに伸ばさず、行の頭にそろえる。補助が
   動くまでは隠す——.btn の display が hidden 属性より強いので、ここで畳む
@@ -1068,114 +1156,589 @@ a.crumbs {
 }
 
 /*
-  本文のテンプレート（items.tsx の StoryFields）。中は見出しと手がかりを持つ欄が4つ積まれる
-  ので、欄と欄のあいだをフォームの欄どうしと同じだけ空ける（--sp-2 では、どの手がかりが
-  どの欄のものか分からない）
+  罫線の行（AdminForm.tsx の LineField ほか）。公開ページの Contact の表と同じく、行どうしを罫線で区切り、
+  欄に枠を描かない。書いている行は下に墨の太い線を引く（輪郭の代わり。強制色では影が消えるので、
+  透明にしてある欄の輪郭がそのまま見える）。
+  名前と欄を横に並べるかは、画面ではなく並びの幅で決める——1行の欄は 320 から（それより狭いと
+  「instagram.com/名前」が右で切れる）、長く書く欄（--long）は 480 から。狭ければ名前を上に積む。
+  何段落も書く欄（--text）と、行の束の足元（--foot）は、どの幅でも幅いっぱい
 */
-.fieldset--story {
-  gap: var(--sp-4);
+.form--lines {
+  gap: var(--sp-7);
 }
 
-.link-row,
-.metric-row {
+.lines {
+  container: lines / inline-size;
+  border-bottom: 1px solid var(--line);
+}
+
+.line {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-1) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
 }
 
-/*
-  作品のリンクの組（ラベルと URL）。600 未満は1列に積まれるので、組の中を詰め
-  （--sp-1）、組と組のあいだを空ける（fieldset の --sp-2 に --sp-4 を足す）。
-  同じ間隔で6段に並べていたころは、どの URL がどのラベルの組か見分けられず、
-  ラベルだけ・URL だけを別の行に書き換えやすかった（片方だけの行は保存で 400）。
-  600 以上は組が横1行に並ぶので、段の間隔は素のまま（下の「600px 以上」）。
-*/
-.link-row {
-  row-gap: var(--sp-1);
+.line--long {
+  grid-template: 'label count' auto 'value value' auto / minmax(0, 1fr) auto;
 }
 
-.link-row + .link-row {
-  margin-top: var(--sp-4);
+.line--long > .line__label {
+  grid-area: label;
 }
 
-/*
-  選ぶ欄を並べて見せる（AdminForm.tsx の AvailabilityFields。受付の状態）。1回押して保存
-  できるよう、選択肢を全部見せる（select は開くまで今の値しか見えない）。どの選択肢にも
-  公開ページに出る文を添える。選んだものは墨の線で囲む（:has は1本の規則に）
-*/
-.choices {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-2);
+.line--long > .line__value {
+  grid-area: value;
 }
 
-.choice {
+.line:focus-within {
+  box-shadow: inset 0 calc(var(--rule-bold) * -1) var(--ink);
+}
+
+.line--error {
+  box-shadow: inset 0 calc(var(--rule-bold) * -1) var(--danger);
+}
+
+.line__label {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  align-self: start;
   gap: var(--sp-3);
-  min-height: var(--tap);
-  padding: var(--sp-3) var(--sp-4);
-  border: 1px solid var(--line);
-  cursor: pointer;
+  padding-top: var(--sp-3);
+  color: var(--ink-mid);
+  font-size: var(--fs-sm);
 }
 
-.choice:has(input:checked) {
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
+.line:focus-within > .line__label {
+  color: var(--ink);
 }
 
-.choice input {
-  margin-top: var(--sp-1);
-  accent-color: var(--accent);
+.line__label svg {
+  flex: none;
+  width: var(--sp-5);
+  height: var(--sp-5);
 }
 
-.choice__body {
+/* 上の行の続き。印の無いぶん、名前の頭を上の行の名前にそろえる */
+.line__label--sub {
+  padding-inline-start: calc(var(--sp-5) + var(--sp-3));
+}
+
+.line__count {
+  grid-area: count;
+  align-self: start;
+  padding: var(--sp-3) 0 0 var(--sp-4);
+}
+
+@container lines (min-width: 320px) {
+  .line:not(.line--long, .line--text, .line--foot) {
+    grid-template-columns: var(--admin-line-label) minmax(0, 1fr);
+  }
+
+  .line:not(.line--long) > .line__label {
+    min-height: var(--tap);
+    padding-top: 0;
+  }
+
+  .more__summary {
+    margin-inline-start: var(--admin-line-label);
+  }
+
+  .images-edit .image-row {
+    grid-template-columns: calc(var(--admin-shot-width) * 0.8) minmax(0, 1fr);
+  }
+}
+
+@container lines (min-width: 480px) {
+  .line--long {
+    grid-template: 'label value count' auto / var(--admin-line-label) minmax(0, 1fr) auto;
+  }
+
+  .line--long > .line__label {
+    min-height: var(--tap);
+    padding-top: 0;
+  }
+
+  .line--long > .line__count {
+    padding-top: 0;
+    line-height: var(--tap);
+  }
+}
+
+.line__value {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
+  min-width: 0;
 }
 
-.choice__label {
-  font-size: var(--fs-sm);
-  font-weight: 600;
+.line__value > :is(.field__hint, .field__error, .field__warn) {
+  padding-bottom: var(--sp-3);
 }
 
-.choice__note {
-  color: var(--ink-mid);
-  font-size: var(--fs-meta);
-  line-height: 1.6;
-  /* 1字だけ次の行へ落ちる折れ（「受け付けていま / す」）を避ける */
-  word-break: auto-phrase;
-  text-wrap: pretty;
-}
-
-/*
-  作品のほかの画像の1行（src/routes/admin/items.tsx の ShotFields）。いまある画像は
-  見本・代替テキスト・並び順・外す、足す欄はファイルと代替テキストの組。600 未満は
-  1列に積み、組と組のあいだを空ける（リンクの組と同じ。下の「600px 以上」で横1行）。
-  見本は作品のページの帯と同じく、絵を切らずに枠に収める
-*/
-.shot-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-2);
+.line__write {
+  display: flex;
   align-items: center;
 }
 
-.shot-row + .shot-row {
-  margin-top: var(--sp-4);
+.line__write > .line__count {
+  align-self: center;
+  padding-top: 0;
 }
 
-.shot-row__image {
-  width: 96px;
+/* 選ぶ欄。押すと開くことを、右端の矢印が言う（ブラウザの矢印は端末ごとに形が違うので出さない） */
+.line__write--select::after {
+  content: '↓' / '';
+  color: var(--ink-weak);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+}
+
+.line__write--select > select {
+  appearance: none;
+  margin-inline-end: calc(var(--sp-5) * -1);
+  padding-inline-end: var(--sp-6);
+  cursor: pointer;
+}
+
+/* 1行に欄がいくつか並ぶ行（実績値の値・単位・添え）。あいだに縦の線を引いて、別の欄だと分ける */
+.line__cells {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+}
+
+.line__cells > .line__input + .line__input {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: var(--sp-4);
+}
+
+/* 行の束の足元（リンクの「＋ 行を足す」と、その行の理由） */
+.line--foot {
+  justify-items: start;
+  gap: var(--sp-3);
+  padding-block: var(--sp-4);
+}
+
+/*
+  何段落も書く欄（AdminForm.tsx の LineText）。名前と「書き方」を1行に置き、罫線の下に幅いっぱいで書く。
+  「書き方」は開くと行の幅を使うので、名前と同じ段に重ねて置く（名前は左、開く手は右端）
+*/
+.line--text > :is(.line__label, .guide) {
+  grid-area: 1 / 1;
+}
+
+.line--text > .line__label {
+  justify-self: start;
+  z-index: 1;
+}
+
+.line--text > .line__value {
+  border-top: 1px solid var(--line);
+}
+
+.guide__open {
+  width: fit-content;
+  min-height: var(--tap);
+  margin-inline-start: auto;
+  color: var(--ink-mid);
+  font-size: var(--fs-meta);
+  line-height: var(--tap);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-2);
+  cursor: pointer;
+  list-style: none;
+}
+
+.guide__open::-webkit-details-marker {
+  display: none;
+}
+
+.guide__open:focus-visible {
+  outline: var(--focus-ring) solid var(--accent);
+}
+
+.guide__rows {
+  padding-block: var(--sp-2) var(--sp-4);
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+  line-height: 1.7;
+}
+
+.guide__row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--sp-4);
+  padding-block: var(--sp-1);
+  overflow-wrap: anywhere;
+}
+
+.guide__row dt {
+  color: var(--ink);
+}
+
+.line__prefix {
+  flex: none;
+  color: var(--ink-weak);
+}
+
+.line__prefix,
+.line__input {
+  font-size: var(--fs-lg);
+}
+
+.line__input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: inherit;
+  scroll-margin-bottom: var(--admin-bar-space);
+}
+
+.line__input::placeholder {
+  color: var(--ink-weak);
+}
+
+.line__input:focus-visible {
+  outline-color: transparent;
+}
+
+/*
+  書いたぶんだけ高くなる。知らないブラウザでは rows の高さで、つまみで広げられる。上下の余白は、
+  1行だけのときに的の高さ（--tap）になる分——左の名前と1行目がどの幅でも同じ高さに並ぶ
+*/
+.line__input--area {
+  padding-block: calc((var(--tap) - 1.7em) / 2);
+  line-height: 1.7;
+  resize: vertical;
+}
+
+@supports (field-sizing: content) {
+  .line__input--area {
+    field-sizing: content;
+    resize: none;
+  }
+}
+
+/*
+  横に並べて1つ選ぶ手（AdminForm.tsx の Pick。受付と、横の完成形で見る画面）。形は目次と同じで、選んだ
+  ものは墨の四角（上の .admin-nav__links a と並べた規則）。ラジオは見せずに残す——矢印のキーで移れる。
+  選んだものの中身（.pick__shown）は選択肢の下に1つだけ出す。label は箱を作らず（contents）、選択肢を
+  先に並べてから中身を次の段へ送る（order）
+*/
+.picks {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: calc(var(--sp-4) * -1);
+}
+
+.live__views {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pick {
+  display: contents;
+}
+
+.pick__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.pick__text {
+  cursor: pointer;
+}
+
+.pick__input:focus-visible + .pick__text {
+  outline: var(--focus-ring) solid var(--accent-ink);
+  outline-offset: calc(var(--focus-ring) * -4);
+}
+
+.pick__shown {
+  display: none;
+  flex: 1 0 100%;
+  flex-direction: column;
+  gap: var(--sp-1);
+  order: 1;
+  padding: var(--sp-2) var(--sp-4) var(--sp-3);
+  font-size: var(--fs-base);
+  line-height: 1.7;
+}
+
+.pick__input:checked ~ .pick__shown {
+  display: flex;
+}
+
+/*
+  画像の並び（AdminImages.tsx の ImageRows）。1枚1行で、絵・番号と説明・順番と「外す」。狭い幅では
+  順番と「外す」を説明の下へ送る（幅は並びの幅で決める）。絵は切らずに枠に収める
+*/
+.images-edit__rows {
+  list-style: none;
+}
+
+.image-row {
+  display: grid;
+  grid-template: '. text' auto '. tools' 1fr / calc(var(--admin-shot-width) * 2 / 3) minmax(0, 1fr);
+  gap: var(--sp-2) var(--sp-5);
+  padding-block: var(--sp-5);
+}
+
+.image-row + .image-row {
+  border-top: 1px solid var(--line);
+}
+
+.image-row[hidden] {
+  display: none;
+}
+
+/* 絵は、行が説明で高くなっても上にそろえる（狭い幅では下の段までまたぐ） */
+.image-row__figure {
+  position: relative;
+  grid-area: 1 / 1 / span 2;
+  align-self: start;
+  width: 100%;
   aspect-ratio: var(--thumb-ratio);
-  object-fit: contain;
   background: var(--surface);
 }
 
-/* いまのアイコンの見本（作品のフォーム）。作品の題の左と同じく、正方形に収める */
-.icon-preview {
+.image-row__figure :is(img, video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+}
+
+/* 選んだばかりの動画（まだ見本の絵が無い） */
+.image-row__clip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--fs-meta);
+}
+
+.image-row__text {
+  display: flex;
+  flex-direction: column;
+  grid-area: text;
+  min-width: 0;
+}
+
+.image-row__text:focus-within {
+  box-shadow: inset 0 calc(var(--rule-bold) * -1) var(--ink);
+}
+
+.image-row__no {
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+}
+
+.image-row__text .line__input--area {
+  padding-block: var(--sp-1) var(--sp-3);
+}
+
+.image-row__text .line__input--area[aria-invalid] {
+  box-shadow: inset 0 calc(var(--rule-bold) * -1) var(--danger);
+}
+
+.image-row__tools {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: tools;
+  align-items: center;
+  align-self: start;
+  gap: var(--sp-2);
+}
+
+/* 並び順の数の欄は、補助が動けば ↑↓ が代わりに書く */
+.image-row__order {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+}
+
+.image-row__order > .line__input {
+  width: calc(var(--tap) + var(--sp-4));
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.images-edit[data-ready] .image-row__order {
+  display: none;
+}
+
+.step {
+  width: var(--tap);
+  height: var(--tap);
+  border: 1px solid var(--ink);
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.step:disabled {
+  border-color: var(--line);
+  color: var(--line-strong);
+  cursor: default;
+}
+
+.step[hidden],
+.swap[hidden] {
+  display: none;
+}
+
+/* 字の手（替える・外す・戻す・位置を直す）。ファイルの欄と印は見せずに残す（上の .pick__input と同じ） */
+.swap,
+.drop {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink-mid);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.swap__text,
+.drop > span {
+  flex: none;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: var(--sp-2);
+}
+
+.image-row__tools > :is(.swap, .drop) {
+  margin-inline-start: var(--sp-3);
+}
+
+/* ファイルの欄は、選んだ絵を補助が見本に出せるときだけ隠す（JS 無しでは、選んだ名前が見える手がこれだけ） */
+body[data-swaps] .swap__input,
+.drop__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.swap:focus-within,
+.drop:focus-within {
+  color: var(--ink);
+}
+
+:is(.swap__input, .drop__input):focus-visible {
+  outline: 0;
+}
+
+:is(.swap, .drop, .images-edit__add .btn):has(:focus-visible) {
+  outline: var(--focus-ring) solid var(--accent);
+  outline-offset: var(--focus-offset);
+}
+
+.drop__on,
+.drop__input:checked ~ .drop__off {
+  display: none;
+}
+
+.drop__input:checked ~ .drop__on {
+  display: inline;
+}
+
+/* 外す印の付いた行は、絵と説明を薄くする（「保存すると外れます」と「戻す」が字でも言う） */
+.image-row:has(.drop__input:checked) :is(.image-row__figure, .line__input--area) {
+  opacity: 0.4;
+}
+
+.portrait:has(.drop__input:checked) > .portrait__figure {
+  opacity: 0.4;
+}
+
+.images-edit__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
+  padding-block: var(--sp-4) var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+
+.images-edit__add[hidden] {
+  display: none;
+}
+
+.images-edit__add .btn {
+  position: relative;
+}
+
+.images-edit > :is(.field__error, .field__hint) {
+  display: block;
+  padding-bottom: var(--sp-3);
+}
+
+.images-edit > .field__error:empty {
+  display: none;
+}
+
+@container lines (min-width: 480px) {
+  .images-edit .image-row {
+    grid-template: '. text tools' auto / var(--admin-shot-width) minmax(0, 1fr) auto;
+  }
+
+  .image-row__figure {
+    grid-row: 1;
+  }
+}
+
+/* 1枚だけの画像（アイコン・顔）。小さな絵と、字の手を1行に */
+.portrait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--sp-5);
+  padding-block: var(--sp-2);
+}
+
+.portrait__figure {
+  display: flex;
+}
+
+.portrait__figure:empty {
+  display: none;
+}
+
+.portrait__figure img {
+  width: var(--admin-thumb);
+  height: var(--admin-thumb);
+  object-fit: contain;
+}
+
+/* 顔は公開ページと同じ丸 */
+.portrait__figure--face img {
+  border-radius: 999px;
+  object-fit: cover;
 }
 
 /*
@@ -1200,14 +1763,13 @@ a.crumbs {
 
 /*
   公開のスイッチ（AdminForm.tsx の SwitchFace）。一覧の行では送信ボタン（aria-checked）、保存の帯では
-  チェックの欄（:checked）で、見た目は同じ。枠を持ち、並ぶ押し手と高さをそろえる——枠なしで
-  つまみと字だけだったころは、隣の「保存」より小さく見えた
+  チェックの欄（:checked）で、見た目は同じ。高さは並ぶ押し手と同じ --tap
 */
 .toggle {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-3);
-  min-height: 44px;
+  min-height: var(--tap);
   background: var(--bg);
   color: var(--ink-mid);
   cursor: pointer;
@@ -1299,14 +1861,14 @@ a.crumbs {
   visibility: hidden;
 }
 
-/* 保存の帯では、並ぶ「保存」「保存前にプレビュー」と字の太さもそろえる */
+/* 保存の帯では、並ぶ「保存」「プレビュー」と字の太さもそろえる */
 .form-foot .toggle {
   font-weight: 600;
 }
 
 /*
-  保存の帯（.form-foot は公開の切り替えと押す手。サイト設定は切り替えを持たず .form-actions だけ）。
-  画面の底に貼り付き、どの幅でも1段——左に公開の切り替え、右に「保存前にプレビュー」と「保存」。
+  保存の帯（.form-foot は公開の切り替えと押す手。サイト設定は切り替えの無い .form-actions だけ）。
+  画面の底に貼り付き、どの幅でも1段——左に公開の切り替え、右に未保存の変更・「プレビュー」・「保存」。
   帯に置くのはこれだけ（キャンセルと削除を並べていたころは、電話の幅で2段になり、入力欄を隠した）。
   それでも収まらない幅では、押す手が次の段へ折り返す
 */
@@ -1326,6 +1888,7 @@ a.crumbs {
 
 .form-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--sp-3);
 }
@@ -1334,26 +1897,56 @@ a.crumbs {
   flex: 1;
 }
 
-/* 狭い画面では、保存が残りの幅を取る（親指で押す手を広く） */
 .form-actions .btn {
-  padding-inline: var(--sp-4);
+  padding-inline: var(--sp-5);
 }
 
 .form-actions .btn--primary {
-  flex: 1;
   order: 1;
 }
 
 /*
-  削除の確認画面への入口（AdminForm.tsx の DeleteLink）。フォームのいちばん後ろの部品の足元に、
-  ほかの欄から離して置く。保存の帯には置かない（保存の隣にあると押し間違える）
+  保存していない変更があるか（AdminForm.tsx の FormActions）。残りの幅を取り、変更があるあいだは墨の
+  太い字。公開の切り替えと並ぶ帯では、狭い画面に入らないので出さない（移る前の確認は出る）
 */
-.delete-link {
-  grid-column: 1 / -1;
-  justify-self: start;
-  align-self: flex-start;
+.form-actions__state {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+}
+
+.form-actions__state[hidden],
+.form-foot .form-actions__state {
+  display: none;
+}
+
+.form-actions__state--on {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/*
+  部品「設定」の足元（メンバーを足す・削除）。保存の帯には置かない（保存の隣にあると押し間違える）
+*/
+.part-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--sp-6);
+}
+
+.part-foot__link {
+  display: inline-flex;
+  align-items: center;
   min-height: var(--tap);
-  margin-top: var(--sp-4);
+  color: var(--ink-mid);
+  font-size: var(--fs-sm);
+}
+
+.delete-link {
+  min-height: var(--tap);
 }
 
 .btn {
@@ -1534,59 +2127,25 @@ a.crumbs {
 /* ============================================================ 600px 以上 */
 
 @media (min-width: 600px) {
-  .admin-head > :is(.btn, .admin-head__actions) {
-    flex: none;
-  }
-
-  .form-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--sp-5) var(--sp-6);
-  }
-
-  .field--wide {
-    grid-column: 1 / -1;
-  }
-
-  .link-row {
-    grid-template-columns: 160px minmax(0, 1fr);
-  }
-
-  /*
-    受付の状態の選択肢は2つずつ（4つを1列に並べると1つの幅が狭く、添えの文が細かく折れた）
-  */
-  .choices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .link-row + .link-row {
-    margin-top: 0;
-  }
-
-  .shot-row {
-    grid-template-columns: 96px minmax(0, 1fr) 72px auto;
-  }
-
-  .shot-row--new {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .shot-row + .shot-row {
-    margin-top: 0;
-  }
-
-  .metric-row {
-    grid-template-columns: 100px 100px minmax(0, 1fr);
-  }
-
-  .confirm__actions .btn,
-  .form-actions .btn--primary {
+  .confirm__actions .btn {
     flex: 0 0 auto;
   }
 
-  .row__actions {
-    flex: 0 0 auto;
-    gap: var(--sp-6);
-    margin-left: auto;
+  .row .row__see {
+    display: inline-flex;
+  }
+
+  .row .toggle__text {
+    display: grid;
+  }
+
+  .form-foot .form-actions__state:not([hidden]) {
+    display: block;
+    text-align: end;
+  }
+
+  .kept-group__files {
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--admin-shot-width) * 1.2), 1fr));
   }
 
   .icon-btn__text,
@@ -1606,11 +2165,6 @@ html:has(.admin-shell) {
   scroll-margin-bottom: var(--admin-bar-space);
 }
 
-.admin-head__actions .btn {
-  min-height: var(--tap);
-  padding: var(--sp-2) var(--sp-3);
-  font-size: var(--fs-meta);
-}
 :is(.admin-main, .live__edit) > .form-note {
   font-size: var(--fs-meta);
 }
@@ -1643,45 +2197,18 @@ html:has(.admin-shell) {
 .input {
   font-size: var(--fs-lg);
 }
-/* 札（区分・プラットフォーム・年）は、狭い画面では題の次の行にまとめて置く */
+/*
+  作品の行。左にアイコン（正方形。無ければ絵）、名前の下に札を1行（区分・プラットフォーム・年）。
+  見本の無い行も同じ幅の空の枠を置き、名前の頭をそろえる
+*/
 .row--project {
-  gap: var(--sp-3) var(--sp-4);
-}
-.row--project .row__main {
-  flex: 1 1 calc(100% - var(--admin-thumb-width) - var(--sp-4));
-}
-.row--project .row__thumb--empty + .row__main {
-  flex-basis: 100%;
+  flex-wrap: nowrap;
 }
 .row__thumb {
-  width: var(--admin-thumb-width);
-  height: var(--admin-thumb-height);
-  object-fit: contain;
-  object-position: left;
-}
-/* アイコンは正方形。狭い画面では枠も正方形にして、題をすぐ隣に置く */
-.row__thumb--icon {
-  width: var(--admin-thumb-height);
-}
-/*
-  絵の無い作品の空の枠。行が横に並ぶ幅（600 以上）でだけ置く——題の頭をそろえるための枠なので、
-  見本が題の隣に積まれる狭い画面では、題の左に何も無い空きができるだけだった
-*/
-.row__thumb--empty {
-  display: none;
   flex: none;
-}
-
-@media (min-width: 600px) {
-  .row__thumb--empty {
-    display: block;
-  }
-  .row__thumb--icon {
-    width: var(--admin-thumb-width);
-  }
-}
-.row__actions {
-  flex-wrap: wrap;
+  width: var(--admin-thumb);
+  height: var(--admin-thumb);
+  object-fit: contain;
 }
 .editor-preview {
   width: min(var(--admin-preview-width), calc(100% - var(--sp-5)));
@@ -1749,15 +2276,10 @@ html:has(.admin-shell) {
   border-inline: 1px solid var(--line);
 }
 @media (min-width: 600px) {
-  .input {
+  .input,
+  .line__prefix,
+  .line__input {
     font-size: var(--fs-base);
-  }
-  .row--project .row__main,
-  .row--project .row__thumb--empty + .row__main {
-    flex: 1 1 180px;
-  }
-  .row--project .row__actions {
-    margin-left: auto;
   }
 }
 
@@ -1835,6 +2357,7 @@ html:has(.admin-shell) {
 .icon-btn:active,
 .admin-nav__links a:active,
 .parts__tab:active,
+.pick__text:active,
 .tabs a:active {
   scale: var(--press);
 }
@@ -1893,10 +2416,11 @@ html:has(.admin-shell) {
 
   /*
     いまの画面の塗り（背景）は消えるので、公開ページの目次と同じく下線で示す。選んだ部品
-    （.parts__tab）と、プレビューの選んだ見る幅も同じ塗りなので、同じ下線
+    （.parts__tab）・横に並べて選んだ1つ（.pick）・プレビューの選んだ見る幅も同じ塗りなので、同じ下線
   */
   .admin-nav__links a[aria-current='page'],
   .parts__tab[aria-selected='true'],
+  .pick__input:checked + .pick__text,
   .editor-preview__views [aria-pressed='true'] {
     text-decoration: underline;
     text-underline-offset: var(--sp-3);

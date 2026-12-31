@@ -14,8 +14,13 @@ import { isSafeUrl, paragraphs } from './format'
   通るものだけを要素にし、通らないもの（javascript: など）は書いた字のまま出す。
 */
 
-// 欄の案内に添える書き方（紹介文・作品の本文の欄）
-export const MARKDOWN_HINT = '**太字**・[リンク](https://…)・行頭の「- 」で箇条書きが使える'
+// 欄の「書き方」に並べる組（書く字と、どう出るか。紹介文・作品の本文の欄。AdminForm.tsx の Guide）
+export const MARKDOWN_GUIDE = [
+  ['空行', '段落を分ける'],
+  ['- 項目', '箇条書き'],
+  ['**字**', '太字'],
+  ['[字](https://…)', 'リンク'],
+] as const
 
 export type Inline =
   | { kind: 'text'; text: string }
@@ -98,7 +103,11 @@ export function inline(text: string): Inline[] {
   段落は今までどおり空行で分け（paragraphs）、見出しの行は空行を挟まなくても段落を切る。
   見出しの字は記号を読まない（太字やリンクの見出しは要らない）。
 */
-export const DOCUMENT_HINT = `行頭の「## 」「### 」で見出し · 「## 日本語」「## English」で分けると、ページの頭に言語の切り替えが出る · 空行で段落を分ける · ${MARKDOWN_HINT}`
+export const DOCUMENT_GUIDE = [
+  ['## 見出し', '見出し。### は1段小さい見出し'],
+  ['## 日本語 と ## English', 'この2つで分けると、ページの頭に言語の切り替えが出る'],
+  ...MARKDOWN_GUIDE,
+] as const
 
 export type DocumentBlock =
   { kind: 'heading'; level: 2 | 3; text: string } | { kind: 'part'; blocks: Prose[] }

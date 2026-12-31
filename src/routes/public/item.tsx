@@ -162,12 +162,22 @@ export function itemDocumentPage(
   item: ItemView,
   key: ItemDocumentKey,
   blocks: DocumentBlock[],
-  options: { backHref?: string; site: SiteSettings; href: string; lang?: string },
+  options: {
+    backHref?: string
+    site: SiteSettings
+    href: string
+    lang?: string
+    /*
+      言語を切り替えずに、書いたぶんを全部続けて出す（管理画面の、保存していない内容のプレビュー）。
+      切り替えの行き先は保存済みのページなので、いま打っている文と違うものを出してしまう
+    */
+    whole?: boolean
+  },
 ) {
   const doc = ITEM_DOCUMENT[key]
   const { site } = options
   const contact = key === 'support' && hasContactRows(site)
-  const split = documentLanguages(blocks)
+  const split = options.whole ? null : documentLanguages(blocks)
   const current = split
     ? (split.sections.find((section) => section.code === options.lang) ?? split.sections[0])
     : undefined

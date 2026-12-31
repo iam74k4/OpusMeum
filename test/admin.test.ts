@@ -119,10 +119,10 @@ describe('認証', () => {
     await seedItem()
     const signed = await signIn()
     const items = await (await signed('/admin/items?type=app')).text()
-    // タブの名前（作品）と、概要の「＋ 作品を追加」と同じ言葉
-    expect(items).toContain('＋ 作品を追加')
+    // 見える字は「＋ 追加」（何の追加かは画面の題が言う）。読み上げの名前は何を足すかまで言う
+    expect(items).toMatch(/aria-label="作品を追加">\s*＋ 追加\s*<\/a>/)
     const members = await (await signed('/admin/members')).text()
-    expect(members).toContain('＋ メンバーを追加')
+    expect(members).toMatch(/aria-label="メンバーを追加">\s*＋ 追加\s*<\/a>/)
     expect(items + members).not.toMatch(/Add (item|member)/)
     // 共通の既定の「この作品を削除…」は作品の言い方。メンバーに「作品」は合わない
     const edit = await (await signed(`/admin/members/${member.id}/edit`)).text()
@@ -192,13 +192,13 @@ describe('管理画面の並びと一覧', () => {
     expect(saved.headers.get('location')).toBe(`/admin/members/${member.id}/edit?saved=1`)
     const edit = await (await signed(`/admin/members/${member.id}/edit?saved=1`)).text()
     expect(edit).toContain('<p class="flash">保存しました</p>')
-    // 一覧を通らないので、2人目を足す手を編集画面に置く
-    expect(edit).toContain('<a class="btn btn--ghost" href="/admin/members/new">')
+    // 一覧を通らないので、2人目を足す手を編集画面（「設定」の足元）に置く
+    expect(edit).toContain('<a class="part-foot__link" href="/admin/members/new">')
     // 2人になったら一覧に戻り、編集画面には足す手を置かない
     await seedMember({ slug: 'second', name: '星野' })
     expect((await signed('/admin/members')).status).toBe(200)
     expect(await (await signed(`/admin/members/${member.id}/edit`)).text()).not.toContain(
-      '<a class="btn btn--ghost" href="/admin/members/new">',
+      '<a class="part-foot__link" href="/admin/members/new">',
     )
   })
 
@@ -606,7 +606,7 @@ describe('Items — 本文と画像', () => {
     expect(response.status).toBe(400)
 
     const html = await response.text()
-    expect(html).toContain('代替テキストが要ります')
+    expect(html).toContain('1枚ずつ説明が要ります（1 枚目）')
     expect(html).toContain('残ってほしい本文')
     // ファイルの欄は描き直せない。選んだ画像も保存された、と読ませない
     expect(html).toContain('画像はまだ保存していません')
@@ -636,7 +636,7 @@ describe('Items — 本文と画像', () => {
       }),
     })
     expect(kept.status).toBe(400)
-    expect(await kept.text()).toContain('代替テキストが要ります')
+    expect(await kept.text()).toContain('1枚ずつ説明が要ります（1 枚目）')
 
     const removed = await signed(`/admin/items/${item.id}`, {
       method: 'POST',
@@ -700,7 +700,7 @@ describe('Items — 本文と画像', () => {
     expect(await db().select().from(schema.items)).toHaveLength(0)
   })
 
-  it('「画像を外す」と作品のページから消え、KV からも消える', async () => {
+  it('画像を外すと作品のページから消え、KV からも消える', async () => {
     await env.MEDIA.put('items/gone-aaaa.png', 'bytes')
     const item = await seedItem({
       slug: 'gone',
@@ -708,7 +708,9 @@ describe('Items — 本文と画像', () => {
       imageAlt: '消える画像',
     })
     const signed = await signIn()
-    expect(await (await signed(`/admin/items/${item.id}/edit`)).text()).toContain('画像を外す')
+    expect(await (await signed(`/admin/items/${item.id}/edit`)).text()).toContain(
+      'name="removeImage" value="1" aria-label="1 枚目を外す"',
+    )
 
     const response = await signed(`/admin/items/${item.id}`, {
       method: 'POST',
@@ -787,10 +789,13 @@ describe('Items — 本文と画像', () => {
     const html = await (await signed('/admin/items/new?type=app')).text()
     expect(html).toContain('enctype="multipart/form-data"')
     expect(html).toContain('作品のページの「Story」')
-    expect(html).toContain('name="image"')
-    expect(html).toContain('name="imageAlt"')
-    // 外す画像が無い作品には「画像を外す」を出さない
-    expect(html).not.toContain('画像を外す')
+    // 画像の欄は、足す行の型が1つだけ（補助が動けば隠し、「＋ 画像・動画を足す」がこれを写す）
+    for (const name of ['newShot', 'newShotAlt', 'newShotOrder']) {
+      expect(html.match(new RegExp(`name="${name}"`, 'g')), name).toHaveLength(1)
+    }
+    // 画像の無い作品には、替える・外す行を出さない
+    expect(html).not.toContain('name="image"')
+    expect(html).not.toContain('name="removeImage"')
   })
 
   it('リンク欄はサイト内 URL も入力でき、リンクと実績値の各欄の目的が読み上げで分かる', async () => {
@@ -832,7 +837,7 @@ describe('Items — 本文と画像', () => {
 */
 describe('Items — 本文のテンプレート', () => {
   const storyFields = (html: string) =>
-    [...html.matchAll(/<textarea class="[^"]*" name="(story\w+)"/g)].map((match) => match[1])
+    [...html.matchAll(/<textarea [^>]*name="(story\w+)"/g)].map((match) => match[1])
 
   it('個人開発も業務も、同じテンプレートの欄と実績値の欄を同じ順で出す', async () => {
     const signed = await signIn()
@@ -842,7 +847,7 @@ describe('Items — 本文のテンプレート', () => {
       for (const section of STORY_SECTIONS) {
         // ラベルに作品のページの見出し（英語）を添え、何を書くかは欄の中の例で言う
         expect(html, type).toContain(
-          `<span class="field__label" id="field-${section.column}-label">${section.label}（${section.heading}）</span>`,
+          `id="field-${section.column}-label" for="write-${section.column}">${section.label}（${section.heading}）</label>`,
         )
         expect(html, type).toContain(`placeholder="${section.hint}"`)
       }
@@ -1029,6 +1034,14 @@ describe('Items — アイコンとほかの画像', () => {
       )
     await touch()
   }
+  // その作品の画像を並びのまま（先頭は items の image_*、残りが item_shots。item-images.ts）
+  const imagesOf = async (itemId: number) => {
+    const [item] = await db().select().from(schema.items).where(eq(schema.items.id, itemId))
+    const lead = item?.imageUrl ? [{ url: item.imageUrl, alt: item.imageAlt }] : []
+    return [...lead, ...(await shotsOf(itemId)).map(({ url, alt }) => ({ url, alt }))]
+  }
+  const keysOf = (images: { url: string }[]) =>
+    images.map(({ url }) => url.replace('/images/', '')).sort()
   // 作品のページのギャラリーの画像（src と代替テキスト）を並びのまま
   const galleryOf = (html: string) => {
     const from = html.indexOf('<section class="gallery"')
@@ -1060,14 +1073,12 @@ describe('Items — アイコンとほかの画像', () => {
     await touch()
     const signed = await signIn()
     for (const html of [await (await signed('/admin/items')).text()]) {
-      expect(html).toContain(
-        'class="row__thumb row__thumb--icon" src="/images/items/both-icon-bbbb2222.png"',
-      )
+      expect(html).toContain('class="row__thumb" src="/images/items/both-icon-bbbb2222.png"')
       expect(html).not.toContain('src="/images/items/both-aaaa1111.png"')
+      expect(html).toContain('class="row__thumb" src="/images/items/icon-cccc3333.png"')
       expect(html).toContain(
-        'class="row__thumb row__thumb--icon" src="/images/items/icon-cccc3333.png"',
+        'class="row__thumb row__thumb--picture" src="/images/items/image-dddd4444.png"',
       )
-      expect(html).toContain('class="row__thumb" src="/images/items/image-dddd4444.png"')
     }
   })
 
@@ -1132,7 +1143,7 @@ describe('Items — アイコンとほかの画像', () => {
     )
   })
 
-  it('ほかの画像も1枚ずつ代替テキストが要る（公開のとき）。何枚目かを言い、画像は書かない', async () => {
+  it('画像は1枚ずつ説明が要る（公開のとき）。何枚目かを言い、画像は書かない', async () => {
     const signed = await signIn()
     const values = {
       type: 'app',
@@ -1150,21 +1161,24 @@ describe('Items — アイコンとほかの画像', () => {
     })
     expect(blocked.status).toBe(400)
     const html = await blocked.text()
-    // どの欄かはフォームの呼び名で言う（足す欄は「足す画像（N）」）
-    expect(html).toContain('1枚ずつ代替テキストが要ります（足す画像（2））')
-    // ファイルの欄は描き直せない。打った代替テキストは残す
+    // どの画像かは、並びの番号で言う（行の頭に出ている数と同じ）
+    expect(html).toContain('1枚ずつ説明が要ります（2 枚目）')
+    // ファイルの欄は描き直せない。書いた説明は行ごと残す
     expect(html).toContain('画像はまだ保存していません')
-    expect(html).toContain('value="通話中の画面"')
+    expect(html).toContain('>通話中の画面</textarea>')
     expect(await itemKeys()).toEqual([])
     expect(await db().select().from(schema.items)).toHaveLength(0)
 
-    // 非公開なら通る（代替テキストは公開するときにだけ見る）
+    // 非公開なら通る（説明は公開するときにだけ見る）。1枚目はメインの画像になる
     const draft = await signed('/admin/items', { method: 'POST', body: withFiles(values, files()) })
     expect(draft.status).toBe(303)
-    expect(await db().select().from(schema.itemShots)).toHaveLength(2)
+    const [row] = await db().select().from(schema.items)
+    expect((await imagesOf(row?.id ?? 0)).map((image) => image.alt)).toEqual(['通話中の画面', ''])
+    expect(row?.imageAlt).toBe('通話中の画面')
+    expect([row?.imageWidth, row?.imageHeight]).toEqual([1200, 630])
   })
 
-  it('代替テキストだけを書いて画像を選んでいない欄は止める（書いた字を黙って捨てない）', async () => {
+  it('説明だけを書いて画像を選んでいない欄は止める（書いた字を黙って捨てない）', async () => {
     const signed = await signIn()
     const body = form({ type: 'app', title: 'AppMixer', newShotAlt: ['通話中の画面', ''] })
     // ブラウザは空のファイルの欄も送る（名前の無い 0 バイト）
@@ -1173,14 +1187,14 @@ describe('Items — アイコンとほかの画像', () => {
     const response = await signed('/admin/items', { method: 'POST', body })
     expect(response.status).toBe(400)
     const html = await response.text()
-    expect(html).toContain('1 番目の欄: 代替テキストがあるのに画像が選ばれていません')
-    // 2番目の欄（どちらも空）は数えない。書いた代替テキストは描き直す
-    expect(html).not.toContain('2 番目の欄')
-    expect(html).toContain('value="通話中の画面"')
+    expect(html).toContain('1 枚目: 画像を選んでください（説明だけがあります）')
+    // 2番目の欄（どちらも空）は数えない。書いた説明は描き直す
+    expect(html).not.toContain('2 枚目: ')
+    expect(html).toContain('>通話中の画面</textarea>')
     expect(await db().select().from(schema.items)).toHaveLength(0)
   })
 
-  it('並び順を書き換えると帯の並びが変わり、外した画像は行も KV も消える（全角の数字も読む）', async () => {
+  it('並び順を書き換えると並びが変わり、外した画像は行も KV も消える（全角の数字も読む）', async () => {
     const item = await seedItem({ slug: 'appmixer', summary: '説明。' })
     await seedShots(item.id, [
       { key: 'items/appmixer-aaaaaaaa.png', alt: '一枚目', sortOrder: 10 },
@@ -1191,7 +1205,7 @@ describe('Items — アイコンとほかの画像', () => {
     if (!a || !b || !c) throw new Error('ほかの画像を作れなかった')
     const signed = await signIn()
     const edit = await (await signed(`/admin/items/${item.id}/edit`)).text()
-    expect(edit).toContain(`name="shotAlt-${a.id}" value="一枚目"`)
+    expect(edit).toMatch(new RegExp(`name="shotAlt-${a.id}"[^>]*>一枚目</textarea>`))
     expect(edit).toContain(`name="shotRemove-${c.id}" value="1"`)
 
     const response = await signed(`/admin/items/${item.id}`, {
@@ -1211,11 +1225,17 @@ describe('Items — アイコンとほかの画像', () => {
         [`shotRemove-${c.id}`]: '1',
       }),
     })
-    // 外す画像の代替テキストは空でも公開を止めない（残らないので）
+    // 外す画像の説明は空でも公開を止めない（残らないので）
     expect(response.status).toBe(303)
+    // 先頭へ来た画像がメインの画像（items の image_*）になり、残りは 10 刻みに振り直す
+    const [row] = await db().select().from(schema.items)
+    expect([row?.imageUrl, row?.imageAlt, row?.imageWidth]).toEqual([
+      '/images/items/appmixer-bbbbbbbb.png',
+      '二枚目（直した）',
+      1440,
+    ])
     expect((await shotsOf(item.id)).map((shot) => [shot.alt, shot.sortOrder])).toEqual([
-      ['二枚目（直した）', 10],
-      ['一枚目', 30],
+      ['一枚目', 10],
     ])
     expect(await itemKeys()).toEqual(['items/appmixer-aaaaaaaa.png', 'items/appmixer-bbbbbbbb.png'])
     expect(galleryOf(await okText('/apps/item/appmixer'))).toEqual([
@@ -1247,7 +1267,79 @@ describe('Items — アイコンとほかの画像', () => {
     expect((await shotsOf(item.id)).map((shot) => shot.sortOrder)).toEqual([10])
   })
 
-  it('ほかの画像は 8 枚まで。足す欄は残りの数だけ出し、超えて足そうとすると止める', async () => {
+  it('先頭を入れ替えると、メインの画像とほかの画像の置き場が入れ替わる（選び直さなくてよい）', async () => {
+    // 「メインの画像」と「スクリーンショット」が別の欄だったころは、両方を選び直すしかなかった
+    await env.MEDIA.put('items/appmixer-aaaaaaaa.png', 'bytes')
+    const item = await seedItem({
+      slug: 'appmixer',
+      summary: '説明。',
+      imageUrl: '/images/items/appmixer-aaaaaaaa.png',
+      imageAlt: '前の先頭',
+      imageWidth: 800,
+      imageHeight: 600,
+    })
+    await seedShots(item.id, [{ key: 'items/appmixer-bbbbbbbb.png', alt: '二枚目', sortOrder: 10 }])
+    const [b] = await shotsOf(item.id)
+    const signed = await signIn()
+    const response = await signed(`/admin/items/${item.id}`, {
+      method: 'POST',
+      body: form({
+        type: 'app',
+        title: 'AppMixer',
+        slug: 'appmixer',
+        summary: '説明。',
+        published: '1',
+        imageAlt: '前の先頭',
+        imageOrder: '20',
+        [`shotAlt-${b?.id}`]: '二枚目',
+        [`shotOrder-${b?.id}`]: '10',
+      }),
+    })
+    expect(response.status).toBe(303)
+    expect(await imagesOf(item.id)).toEqual([
+      { url: '/images/items/appmixer-bbbbbbbb.png', alt: '二枚目' },
+      { url: '/images/items/appmixer-aaaaaaaa.png', alt: '前の先頭' },
+    ])
+    // 寸法も画像と一緒に移る（共有カードと枠に使う）
+    const [row] = await db().select().from(schema.items)
+    expect([row?.imageWidth, row?.imageHeight]).toEqual([1440, 900])
+    expect((await shotsOf(item.id)).map((shot) => [shot.width, shot.height])).toEqual([[800, 600]])
+    // どちらの画像も使っているので、控えへは移さない
+    expect(await itemKeys()).toEqual(['items/appmixer-aaaaaaaa.png', 'items/appmixer-bbbbbbbb.png'])
+  })
+
+  it('いまある画像を替えると、並びと説明はそのままで、前の画像だけが KV から消える', async () => {
+    const item = await seedItem({ slug: 'appmixer', summary: '説明。' })
+    await seedShots(item.id, [
+      { key: 'items/appmixer-aaaaaaaa.png', alt: '一枚目', sortOrder: 10 },
+      { key: 'items/appmixer-bbbbbbbb.png', alt: '二枚目', sortOrder: 20 },
+    ])
+    const [, b] = await shotsOf(item.id)
+    const signed = await signIn()
+    const response = await signed(`/admin/items/${item.id}`, {
+      method: 'POST',
+      body: withFiles(
+        {
+          type: 'app',
+          title: 'AppMixer',
+          slug: 'appmixer',
+          summary: '説明。',
+          published: '1',
+          [`shotAlt-${b?.id}`]: '二枚目',
+          // 替えるほうを採る（外す印も付いていたら、ファイルを選んだほうが強い）
+          [`shotRemove-${b?.id}`]: '1',
+        },
+        [[`shotFile-${b?.id}`, pngFile('new.png')]],
+      ),
+    })
+    expect(response.status).toBe(303)
+    const images = await imagesOf(item.id)
+    expect(images.map((image) => image.alt)).toEqual(['一枚目', '二枚目'])
+    expect(images[1]?.url).toMatch(/^\/images\/items\/appmixer-[0-9a-f]{32}\.png$/)
+    expect(await itemKeys()).toEqual(keysOf(images))
+  })
+
+  it('画像は先頭も数えて 9 枚まで。超えて足そうとすると、いまの枚数を言って止める', async () => {
     const item = await seedItem({ slug: 'many' })
     await seedShots(
       item.id,
@@ -1258,23 +1350,26 @@ describe('Items — アイコンとほかの画像', () => {
       })),
     )
     const signed = await signIn()
+    // 補助にも同じ上限を渡す（まとめて選んだときに、送る前に言う）
     const edit = await (await signed(`/admin/items/${item.id}/edit`)).text()
-    expect(edit.match(/name="newShot"/g)).toHaveLength(1)
+    expect(edit).toContain('data-shots="" data-max="9"')
 
-    const response = await signed(`/admin/items/${item.id}`, {
-      method: 'POST',
-      body: withFiles(
-        { type: 'app', title: 'AppMixer', slug: 'many', newShotAlt: ['八枚目', '九枚目'] },
-        [
-          ['newShot', pngFile('8.png')],
-          ['newShot', pngFile('9.png')],
-        ],
-      ),
-    })
-    expect(response.status).toBe(400)
-    expect(await response.text()).toContain('ほかの画像は 8 枚までです')
-    expect(await shotsOf(item.id)).toHaveLength(7)
+    const add = (alts: string[]) =>
+      signed(`/admin/items/${item.id}`, {
+        method: 'POST',
+        body: withFiles(
+          { type: 'app', title: 'AppMixer', slug: 'many', newShotAlt: alts },
+          alts.map((_, index) => ['newShot', pngFile(`${index}.png`)]),
+        ),
+      })
+    const refused = await add(['八枚目', '九枚目', '十枚目'])
+    expect(refused.status).toBe(400)
+    expect(await refused.text()).toContain('画像は 9 枚までです（いま 10 枚）')
+    expect(await imagesOf(item.id)).toHaveLength(7)
     expect(await itemKeys()).toHaveLength(7)
+
+    expect((await add(['八枚目', '九枚目'])).status).toBe(303)
+    expect(await imagesOf(item.id)).toHaveLength(9)
   })
 
   it('アイコンを差し替える・外すと、前のアイコンは KV から消える', async () => {
@@ -1334,17 +1429,25 @@ describe('Items — アイコンとほかの画像', () => {
       signed('/admin/items', {
         method: 'POST',
         body: withFiles(
-          { type: 'app', title: 'AppMixer', formKey: key, newShotAlt: ['通話中の画面'] },
-          [['newShot', pngFile('a.png')]],
+          {
+            type: 'app',
+            title: 'AppMixer',
+            formKey: key,
+            newShotAlt: ['通話中の画面', '機能の一覧'],
+          },
+          [
+            ['newShot', pngFile('a.png')],
+            ['newShot', pngFile('b.png')],
+          ],
         ),
       })
     expect((await send()).status).toBe(303)
     expect((await send()).status).toBe(303)
     const [row] = await db().select().from(schema.items)
-    const shots = await shotsOf(row?.id ?? 0)
-    expect(shots.map((shot) => shot.alt)).toEqual(['通話中の画面'])
-    // 1度目の画像は KV から消えている
-    expect(await itemKeys()).toEqual([(shots[0]?.url ?? '').replace('/images/', '')])
+    const images = await imagesOf(row?.id ?? 0)
+    expect(images.map((image) => image.alt)).toEqual(['通話中の画面', '機能の一覧'])
+    // どの行からも指されない画像を KV に残さない
+    expect(await itemKeys()).toEqual(keysOf(images))
   })
 
   it('追加のフォームを開き直して送っても、そのあと編集で足した画像は消えない', async () => {
@@ -1380,15 +1483,15 @@ describe('Items — アイコンとほかの画像', () => {
       ),
     })
     expect(edited.status).toBe(303)
-    const before = await shotsOf(id)
-    expect(before.map((shot) => shot.alt)).toEqual(['一枚目', '二枚目'])
+    const before = await imagesOf(id)
+    expect(before.map((image) => image.alt)).toEqual(['一枚目', '二枚目'])
 
     expect((await send()).status).toBe(303)
-    expect((await shotsOf(id)).map((shot) => shot.url)).toEqual(before.map((shot) => shot.url))
-    expect(await itemKeys()).toEqual(before.map((shot) => shot.url.replace('/images/', '')).sort())
+    expect(await imagesOf(id)).toEqual(before)
+    expect(await itemKeys()).toEqual(keysOf(before))
   })
 
-  it('代替テキストの不足は、フォームの行の呼び名で言う（外した行と並べ替えに左右されない）', async () => {
+  it('説明の不足は、描き直した行の番号で言う（外した行は数えず、並べ替えたあとの番号）', async () => {
     const item = await seedItem({ slug: 'appmixer', summary: '説明。' })
     await seedShots(item.id, [
       { key: 'items/appmixer-aaaaaaaa.png', alt: '一枚目', sortOrder: 10 },
@@ -1405,7 +1508,7 @@ describe('Items — アイコンとほかの画像', () => {
         slug: 'appmixer',
         summary: '説明。',
         published: '1',
-        // 1枚目を外し、2枚目の代替テキストを消し、3枚目を先頭へ並べ替える
+        // 1枚目を外し、2枚目の説明を消し、3枚目を先頭へ並べ替える
         [`shotAlt-${a?.id}`]: '一枚目',
         [`shotRemove-${a?.id}`]: '1',
         [`shotAlt-${b?.id}`]: '',
@@ -1416,11 +1519,14 @@ describe('Items — アイコンとほかの画像', () => {
     })
     expect(response.status).toBe(400)
     const html = await response.text()
-    // 行の読み上げの名前（「2 枚目の代替テキスト」）と同じ番号で言う
-    expect(html).toContain('1枚ずつ代替テキストが要ります（2 枚目）')
-    expect(html).toContain('aria-label="2 枚目の代替テキスト"')
-    // 外す印は行ごとに名前が違う
-    expect(html).toContain(`aria-label="1 枚目を外す"`)
+    // 行の読み上げの名前（「2 枚目の説明」）と同じ番号で言い、その欄に印を付ける
+    expect(html).toContain('1枚ずつ説明が要ります（2 枚目）')
+    expect(html).toMatch(
+      new RegExp(`name="shotAlt-${b?.id}"[^>]*aria-label="2 枚目の説明" aria-invalid="true"`),
+    )
+    expect(html).toMatch(new RegExp(`name="shotAlt-${c?.id}"[^>]*aria-label="1 枚目の説明"`))
+    // 外す印は付いたまま、番号を持たない行に残る
+    expect(html).toMatch(new RegExp(`name="shotRemove-${a?.id}"[^>]*checked`))
     // 何も書かない（1枚目も消えない）
     expect((await shotsOf(item.id)).map((shot) => shot.alt)).toEqual(['一枚目', '二枚目', '三枚目'])
     expect(await itemKeys()).toHaveLength(3)
@@ -1479,9 +1585,11 @@ describe('Items — アイコンとほかの画像', () => {
       const signed = await signIn()
       const response = await signed('/admin/items', {
         method: 'POST',
-        body: withFiles({ type: 'app', title: '落ちる', newShotAlt: ['一枚目'] }, [
+        // 2枚目が item_shots に入る（1枚目は items の列）
+        body: withFiles({ type: 'app', title: '落ちる', newShotAlt: ['一枚目', '二枚目'] }, [
           ['icon', pngFile('icon.png')],
           ['newShot', pngFile('a.png')],
+          ['newShot', pngFile('b.png')],
         ]),
       })
       expect(response.status).toBe(500)
@@ -1525,7 +1633,8 @@ describe('画像の受け入れ', () => {
     const html = await response.text()
     expect(html).toContain('SVG と HEIC は受け付けません')
     // 欄に印が付く（どの欄の話かを色だけでなく位置でも示す）
-    expect(html).toContain('input input--file input--error')
+    expect(html).toMatch(/<input [^>]*name="avatar"[^>]*aria-invalid="true"/)
+    expect(html).toContain('id="field-avatar-error"')
     expect(await keys('avatars/')).toEqual([])
     expect(await db().select().from(schema.members)).toHaveLength(0)
   })
@@ -1927,7 +2036,7 @@ describe('URL の検査（保存）', () => {
     expect(ok.status).toBe(303)
 
     const html = await (await signed('/admin/members/new')).text()
-    expect(html).toMatch(/<input class="input" type="text" inputmode="url" name="github"/)
+    expect(html).toMatch(/<input class="line__input" type="text" inputmode="url" name="github"/)
   })
 
   it('アバターを選んで別の欄で弾かれたら、画像はまだ保存していないと添える', async () => {
@@ -2249,10 +2358,10 @@ describe('大見出しの上限（公開の関門）', () => {
     const edit = await (await signed(`/admin/members/${saved?.id}/edit`)).text()
     expect(edit).toMatch(
       new RegExp(
-        `<textarea class="input input--area" name="headline"[^>]*>${half}\\n${half}</textarea>`,
+        `<textarea class="line__input line__input--area"[^>]*name="headline"[^>]*>${half}\\n${half}</textarea>`,
       ),
     )
-    expect(edit).toContain('Enter で改行した所で行が変わる')
+    expect(edit).toContain('改行した所で行が変わります')
   })
 
   it('非公開では長さを見ない（上限より前に書いた人を行き止まりにしない）', async () => {
@@ -2758,7 +2867,7 @@ describe('アバターの調整（ダイアログ）', () => {
     const signed = await signIn()
     const html = await (await signed(`/admin/members/${member.id}/edit`)).text()
     expect(html).toMatch(/<dialog class="crop"/)
-    expect(html).toMatch(/type="file" name="avatar" accept="[^"]*" data-crop=""/)
+    expect(html).toMatch(/<input [^>]*type="file" name="avatar" accept="[^"]*"[^>]* data-crop=""/)
     // ダイアログはフォームの外（中のボタンが編集のフォームを送らない）。ボタンはどれも type=button
     const form = /<form method="post" action="\/admin\/members\/\d+"[\s\S]*?<\/form>/.exec(html)
     expect(form?.[0]).not.toContain('class="crop"')
@@ -2767,7 +2876,7 @@ describe('アバターの調整（ダイアログ）', () => {
     expect(dialog.match(/<button type="button"/g)).toHaveLength(2)
     // 動くまで隠す（JavaScript が無いと、押しても何も起きないボタンになる）
     expect(html).toMatch(
-      /<button type="button" class="btn btn--ghost crop-open" data-crop-current="\/images\/avatars\/face.png" hidden/,
+      /<button type="button" class="swap" data-crop-current="\/images\/avatars\/face.png" hidden/,
     )
 
     // 画像の無い人・新しい人は、調整のボタンを持たない（ダイアログとファイル欄の印はある）
@@ -2826,7 +2935,7 @@ describe('恒久リンクの slug を変える', () => {
     const item = await seedItem({ title: 'AppMixer', slug: 'appmixer', published: 1 })
     const signed = await signIn()
     const edit = await (await signed(`/admin/items/${item.id}/edit`)).text()
-    expect(edit).toContain('変えても前の URL は転送する')
+    expect(edit).toContain('変えても、前の URL から転送します')
 
     const response = await signed(`/admin/items/${item.id}`, {
       method: 'POST',
@@ -2883,7 +2992,8 @@ describe('恒久リンクの slug を変える', () => {
       })
     await save(first.id, { slug: 'app-mixer' })
     const edit = await (await signed(`/admin/items/${first.id}/edit`)).text()
-    expect(edit).toContain('前の URL（いまの URL へ転送中）')
+    expect(edit).toContain('<legend class="sr-only">前の URL</legend>')
+    expect(edit).toContain('いまの URL へ転送しています')
     expect(edit).toContain('<input type="checkbox" name="dropRedirect" value="appmixer"/>')
     expect(edit).toContain('/apps/item/appmixer の転送をやめる')
     expect((await get('/apps/item/appmixer')).status).toBe(301)

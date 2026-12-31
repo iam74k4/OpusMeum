@@ -92,7 +92,9 @@ describe('動画を上げる', () => {
 
     const [row] = await db().select().from(schema.items)
     const shots = await shotsOf(row?.id ?? 0)
-    const video = shots[1]
+    // 1枚目の画像はメインの画像（items の image_*）で、動画は残りの並びに入る
+    expect(row?.imageAlt).toBe('設定の画面')
+    const video = shots[0]
     expect(video?.url).toMatch(/^\/images\/items\/demo-[0-9a-f]{32}\.mp4$/)
     // 寸法は表示の向き（縦の動画）
     expect([video?.width, video?.height]).toEqual([1080, 1920])
@@ -445,8 +447,7 @@ describe('全体の容量', () => {
     })
     const signed = await signIn()
     const html = await (await signed('/admin/media')).text()
-    expect(html).toContain('<h2 id="usage-title">容量</h2>')
-    expect(html).toContain('<strong>0.3MB</strong> / 300.0MB')
+    expect(html).toContain('<strong>0.3MB</strong> / 300MB')
   })
 
   it('「画像と容量」に使っている容量と、数えない控えを出す', async () => {
@@ -461,8 +462,10 @@ describe('全体の容量', () => {
     })
     const signed = await signIn()
     const html = await (await signed('/admin/media')).text()
-    expect(html).toContain('<strong>123.0MB</strong> / 300.0MB（41%）')
-    expect(html).toContain('外した画像の控えが 7.5MB')
+    expect(html).toContain('<strong>123.0MB</strong> / 300MB')
+    // 棒は同じ割合を絵で見せるだけ（読み上げには数だけ）
+    expect(html).toContain('aria-hidden="true"><span style="width: 41.0%"></span></span>')
+    expect(html).toContain('7.5MB')
     expect(html).not.toContain('残りわずか')
   })
 })
@@ -510,8 +513,8 @@ describe('動画を配る', () => {
     await touch()
     const signed = await signIn()
     const html = await (await signed(`/admin/items/${item.id}/edit`)).text()
-    expect(html).toContain(`<video class="shot-row__image" src="/images/${key}#t=0.1"`)
-    expect(html).not.toContain(`<img class="shot-row__image" src="/images/${key}"`)
+    expect(html).toContain(`<video src="/images/${key}#t=0.1"`)
+    expect(html).not.toContain(`<img src="/images/${key}"`)
     // 足す欄は動画も選べる（MP4 と、Mac の画面収録の MOV）
     expect(html).toMatch(/name="newShot" accept="[^"]*video\/mp4,video\/quicktime"/)
     // 一覧の見本に動画を <img> で出さない
@@ -559,6 +562,39 @@ describe('外した画像の控え', () => {
     for (const key of await archived()) await env.MEDIA.delete(key)
   })
 
+  it('控えは作品ごとに畳む。前の slug のときに置いた画像も同じ作品に入り、続きは押して見る', async () => {
+    const item = await seedItem({ title: 'AppMixer', slug: 'appmixer' })
+    await db().insert(schema.itemSlugRedirects).values({ itemId: item.id, oldSlug: 'app-mixer' })
+    const put = (name: string, at: string) =>
+      env.MEDIA.put(`archive/${name}`, 'x', {
+        metadata: { contentType: 'image/png', size: 100_000, archivedAt: at },
+      })
+    for (let index = 0; index < 6; index += 1) {
+      await put(`items/appmixer-0000000${index}.png`, `2026-12-2${index}T00:00:00.000Z`)
+    }
+    await put('items/app-mixer-aaaa1111.png', '2026-12-01T00:00:00.000Z')
+    await put('items/appmixer-icon-bbbb2222.png', '2026-12-02T00:00:00.000Z')
+    // もう無い作品の控えは、置いたときの slug のまま
+    await put('items/gone-cccc3333.png', '2026-11-01T00:00:00.000Z')
+    await put('avatars/okazaki-dddd4444.png', '2026-10-01T00:00:00.000Z')
+
+    const signed = await signIn()
+    const html = await (await signed('/admin/media')).text()
+    const heads = [
+      ...html.matchAll(
+        /<details class="kept-group"( open="")?>\s*<summary[^>]*><strong>([^<]*)<\/strong><span[^>]*>([^<]*)</g,
+      ),
+    ].map(([, open, name, facts]) => [name, facts, Boolean(open)])
+    // 初めは1つ目だけ開く
+    expect(heads).toEqual([
+      ['AppMixer', '8 件 · 0.8MB', true],
+      ['gone', '1 件 · 0.1MB', false],
+      ['プロフィール', '1 件 · 0.1MB', false],
+    ])
+    expect(html).toContain('<summary>あと 2 件を見る</summary>')
+    expect(html.match(/<li class="kept">/g)).toHaveLength(10)
+  })
+
   it('作品から外した画像が一覧に出て、ログインしていれば保存できる', async () => {
     const signed = await signIn()
     const created = await signed('/admin/items', {
@@ -581,13 +617,18 @@ describe('外した画像の控え', () => {
 
     const list = await (await signed('/admin/media')).text()
     expect(list).toContain('<h1>画像と容量</h1>')
-    expect(list).toContain('<h2 id="usage-archive-title">外した画像</h2>')
-    expect(list).toContain(`<strong>${name}</strong>`)
-    expect(list).toContain('作品の画像')
+    expect(list).toContain('<h2 id="usage-archive-title">外した画像の控え</h2>')
+    expect(list).toContain('90日で消えます')
+    // もとの作品の名前でまとめる。長いファイル名は出さない（電話で横にはみ出した）
+    expect(list).toMatch(
+      /<details class="kept-group" open="">\s*<summary[^>]*><strong>Demo<\/strong>/,
+    )
+    expect(list).not.toContain(`>${name}<`)
     expect(list).toContain(`src="/admin/media/file/items/${name}"`)
     expect(list).toContain(`href="/admin/media/file/items/${name}?download=1"`)
-    expect(list).toMatch(/\d{4}-\d{2}-\d{2} に外した/)
-    expect(list).toMatch(/\d{4}-\d{2}-\d{2} に消える/)
+    // いつ外したものかは、手の読み上げの名前が言う（見た目の字を含める）
+    expect(list).toMatch(/aria-label="Demo の画像（\d{2}\/\d{2} に外した）を保存する"/)
+    expect(list).toMatch(/\d{2}\/\d{2} に消える/)
     // サイト設定の足元と削除の確認から辿れる
     expect(await (await signed('/admin/site')).text()).toContain('href="/admin/media"')
     expect(await (await signed(`/admin/items/${item?.id}/delete`)).text()).not.toContain(

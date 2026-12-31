@@ -274,8 +274,11 @@ export const CROP_INIT = `(document) => {
     active = false;
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = null;
-    // 調整をやめたら、選んだ元の画像は送らない
-    if (fromInput && !applied) input.value = '';
+    // 調整をやめたら、選んだ元の画像は送らない（行の見本も、いまの画像に戻す）
+    if (fromInput && !applied) {
+      input.value = '';
+      sendChange();
+    }
     image.removeAttribute('src');
     pointers.clear();
     start = null;

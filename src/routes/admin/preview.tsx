@@ -47,17 +47,8 @@ import { itemDocumentPage, itemPage } from '../public/item'
 import { memberHref, memberPage } from '../public/member-page'
 import { nameWithLatin, pageTitle } from '../public/meta'
 import { type PickedImage, pickImage } from './images'
-import {
-  formContext,
-  imageColumns,
-  itemSlugTaken,
-  itemValueErrors,
-  readItemForm,
-  readLinks,
-  readNewShots,
-  readShotEdits,
-  shotPlan,
-} from './items'
+import { leadColumns, readItemImages } from './item-images'
+import { formContext, itemSlugTaken, itemValueErrors, readItemForm, readLinks } from './items'
 import { memberErrors, memberSlugTaken, readMemberForm } from './members'
 import { db, formKeyOf, mergeErrors, parseId } from './request'
 import { readSiteForm } from './site-settings'
@@ -94,7 +85,7 @@ async function snapshot(c: Context<AppEnv>) {
 type Snapshot = Awaited<ReturnType<typeof snapshot>>
 const PRIVATE_PROJECTS = '/admin/preview/projects'
 const SCREEN_LABELS: Record<BlockKey, string> = {
-  hero: '入口',
+  hero: 'トップ',
   team: 'Team',
   projects: 'Projects',
   contact: 'Contact',
@@ -308,6 +299,48 @@ function itemResponse(
   )
 }
 
+/*
+  作品の文書（規約・サポート）を、まだ保存していない内容で描く。「規約」の部品を書いているあいだの
+  完成形で、フォームの previewView（AdminForm.tsx の PreviewView）が文書の鍵を持つときだけ。空の
+  文書は公開ではページごと無い（404）ので、そのことを言う
+*/
+function draftDocumentResponse(
+  c: Context<AppEnv>,
+  saved: Snapshot,
+  item: ItemView,
+  doc: (typeof ITEM_DOCUMENTS)[number],
+  options: Pick<PreviewLayoutProps, 'editHref' | 'still'>,
+) {
+  const blocks = itemDocument(item, doc.key)
+  const page = itemDocumentPage(item, doc.key, blocks, {
+    site: saved.site,
+    href: options.editHref,
+    whole: true,
+  })
+  return c.html(
+    <PreviewLayout
+      title={page.title}
+      description={page.description}
+      label={`${item.title} ${doc.title}`}
+      draft={item.published !== 1}
+      nav={[]}
+      footer={<SiteSocials site={saved.site} contact={blocks.length > 0 && page.contact} />}
+      owner={soloMember(saved.members)}
+      unsaved
+      {...options}
+    >
+      {blocks.length ? (
+        page.node
+      ) : (
+        <Screen id={doc.key} label={doc.title}>
+          <SectionHead title={doc.title} note={item.title} h1 />
+          <Empty>{doc.label}はまだ空です。空のあいだ、このページはありません。</Empty>
+        </Screen>
+      )}
+    </PreviewLayout>,
+  )
+}
+
 previewRoutes.get('/preview/members/:id', async (c) => {
   const id = parseId(c.req.param('id'))
   if (!id) return c.notFound()
@@ -489,12 +522,14 @@ async function itemPreviewPost(c: Context<AppEnv>, askedId?: string) {
         orderBy: [asc(schema.itemShots.sortOrder), asc(schema.itemShots.id)],
       })
     : []
-  const picked = await pickImage(form, 'image')
+  const images = await readItemImages(
+    form,
+    existing ?? null,
+    existingShots,
+    // 追加のフォームの2度目の送信。保存と同じく、1度目が作った画像に重ねない
+    Boolean(twin),
+  )
   const icon = await pickImage(form, 'icon')
-  const shots = await readNewShots(form)
-  const read = readShotEdits(form, existingShots)
-  const added = twin && existingShots.length ? [] : shots.added
-  const plan = shotPlan(read.edits, added)
   const links = readLinks(form)
   const editHref = existing
     ? `/admin/items/${existing.id}/edit`
@@ -502,24 +537,23 @@ async function itemPreviewPost(c: Context<AppEnv>, askedId?: string) {
   const errors = mergeErrors(
     unreadable,
     itemValueErrors(values),
-    picked.error ? { image: picked.error } : null,
+    images.errors,
     icon.error ? { icon: icon.error } : null,
-    read.error,
-    shots.error,
-    plan.error,
     links.error ? { links: links.error } : null,
     await itemSlugTaken(database, values.slug, existing?.id ?? null),
   )
   if (errors) return validationFailure(c, errors, editHref)
-  const columns = picked.image
-    ? imageColumns(imageDataUrl(picked.image), picked.image)
-    : bool(form.get('removeImage')) === 1
-      ? imageColumns(null, null)
-      : {
-          imageUrl: existing?.imageUrl ?? null,
-          imageWidth: existing?.imageWidth ?? null,
-          imageHeight: existing?.imageHeight ?? null,
-        }
+  // 選んだ画像は、検査したバイトを応答に埋めて見せる（保存と同じ並びの行に URL を入れる）
+  const clips = images.picks.filter(({ image }) => image.type.startsWith('video/'))
+  for (const { row, image } of images.picks) {
+    /*
+      まだ保存していない動画は応答に埋めない（1本 10MB まで。base64 で 13MB の HTML になる）。
+      src を空にして、ギャラリーは枠と説明だけを出す（components.tsx の ItemShots）
+    */
+    row.url = image.type.startsWith('video/') ? '' : imageDataUrl(image)
+    row.width = image.width ?? null
+    row.height = image.height ?? null
+  }
   const member = context.members.find((one) => one.id === values.memberId && one.published === 1)
   const item: ItemView = {
     id: existing?.id ?? 0,
@@ -527,7 +561,7 @@ async function itemPreviewPost(c: Context<AppEnv>, askedId?: string) {
     createdAt: existing?.createdAt ?? '',
     ...values,
     yearFrom: yearFrom(values.year),
-    ...columns,
+    ...leadColumns(images),
     iconUrl: icon.image
       ? imageDataUrl(icon.image)
       : bool(form.get('removeIcon')) === 1
@@ -542,25 +576,25 @@ async function itemPreviewPost(c: Context<AppEnv>, askedId?: string) {
       null,
     memberName: member?.name ?? null,
     memberSlug: member?.slug ?? null,
-    shots: [
-      ...plan.kept.map((edit) => ({ ...edit.shot, alt: edit.alt })),
-      /*
-        まだ保存していない動画は応答に埋めない（1本 10MB まで。base64 で 13MB の HTML になる）。
-        src を空にして、ギャラリーは枠と説明だけを出す（components.tsx の ItemShots）
-      */
-      ...added.map((shot) => ({
-        url: shot.image.type.startsWith('video/') ? '' : imageDataUrl(shot.image),
-        alt: shot.alt,
-        width: shot.image.width ?? null,
-        height: shot.image.height ?? null,
-      })),
-    ],
+    shots: images.rest.map(({ url, alt, width, height }) => ({
+      url: url ?? '',
+      alt,
+      width,
+      height,
+    })),
+  }
+  const doc = ITEM_DOCUMENTS.find(({ key }) => key === str(form.get('previewView')))
+  if (doc) {
+    return draftDocumentResponse(c, await snapshot(c), item, doc, {
+      editHref,
+      still: livePreview(c),
+    })
   }
   return itemResponse(c, await snapshot(c), item, {
     editHref,
     unsaved: true,
     still: livePreview(c),
-    note: added.some((shot) => shot.image.type.startsWith('video/'))
+    note: clips.length
       ? '選んだ動画は、保存したあとで再生できます（ここでは枠だけを出します）。'
       : undefined,
     warnings: values.published
@@ -568,9 +602,7 @@ async function itemPreviewPost(c: Context<AppEnv>, askedId?: string) {
           kind: 'item',
           title: values.title,
           summary: values.summary,
-          imageAlt: values.imageAlt,
-          hasImage: columns.imageUrl !== null,
-          shots: plan.gate,
+          images: images.named,
         })
       : null,
   })
@@ -587,16 +619,16 @@ previewRoutes.post('/preview/site', async (c) => {
   const { site, errors } = readSiteForm(form)
   const screen = BLOCK_KEYS.find((one) => one === (str(form.get('previewScreen')) || 'hero'))
   const labels: Record<keyof SiteSettings, string> = {
-    heroLead: '入口の紹介文',
-    heroRoles: '入口で打ち替える言葉',
+    heroLead: 'トップの紹介文',
+    heroRoles: '大見出し',
     contactLead: 'Contact の案内文',
-    email: '公開するメールアドレス',
-    github: '公開する GitHub URL',
-    instagram: '公開する Instagram URL',
-    discord: '公開する Discord のユーザー名',
-    discordUrl: '公開する Discord URL',
-    x: '公開する X URL',
-    availability: '受付の状態',
+    email: 'メール',
+    github: 'GitHub',
+    instagram: 'Instagram',
+    discord: 'Discord',
+    discordUrl: 'Discord の開く先',
+    x: 'X',
+    availability: '受付',
     availabilityReply: '返信の目安',
     availabilityHours: '連絡のつく時間',
     availabilityFormat: '進め方',
