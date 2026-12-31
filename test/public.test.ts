@@ -3033,7 +3033,7 @@ describe('管理画面への入口', () => {
     for (const [path, href] of cases) {
       const response = await signed(path)
       expect(await response.text(), path).toContain(
-        `<a class="top__admin" href="${href}" aria-label="管理画面">`,
+        `<a class="top__admin" href="${href}" lang="en">Admin</a>`,
       )
       // 共有のキャッシュに置かれると、次の訪問者に入口が出る
       expect(response.headers.get('cache-control'), path).toBe('private, no-store')

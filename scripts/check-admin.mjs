@@ -136,6 +136,24 @@ try {
       })
       screens++
     }
+    /*
+      帯のロゴと「公開サイト ↗」は、どの幅でも同じ段。目次はその段か、すぐ下の段（600 のすぐ上で
+      「公開サイト ↗」だけが次の段に落ちた）
+    */
+    if (width === 768) {
+      for (const probe of [320, 360, 600, 640, 680, 768, 899]) {
+        await page.setViewportSize({ width: probe, height: 900 })
+        const middle = async (selector) => {
+          const box = await page.locator(selector).boundingBox()
+          return box.y + box.height / 2
+        }
+        const gap = Math.abs(
+          (await middle('.admin-nav__brand')) - (await middle('.admin-top__site')),
+        )
+        assert.ok(gap <= 1, `${probe}: 帯のロゴと「公開サイト ↗」が別の段 ${gap}px`)
+      }
+      await page.setViewportSize({ width, height: 900 })
+    }
     // 保存前プレビューは同じ画面で開き、ESC で入力とフォーカスを保持して戻る。
     await go(page, '/admin/members/1/edit')
     await page.locator('[name=name]').fill('プレビューだけの名前')

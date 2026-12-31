@@ -853,7 +853,7 @@ body[data-site] > .frame {
 
 /*
   後ろに管理画面への入口（.top__admin）が続くときは、右の余白へはみ出さない。はみ出すと
-  帯の箱が入口の手前の間（gap）を食い、溢れた行き先のぼかしが鉛筆に触れて、目次の続きの
+  帯の箱が入口の手前の間（gap）を食い、溢れた行き先のぼかしが入口の字に触れて、目次の続きの
   ように見えた。ぼかしの空き（padding）は残すので、溢れていなければ最後の行き先は薄まらない。
   :has を知らないブラウザはこの1本を捨てる（はみ出したまま）
 */
@@ -906,9 +906,9 @@ body[data-site] > .frame {
 }
 
 /*
-  管理画面への入口（AdminLink）。ログインしている人にだけ、目次の右に出る。
-  目次の行と同じ的の高さで、色だけアクセントに寄せる——目次（画面の移動）とは
-  別の行き先だと見分けるため。鉛筆の形も添えるので、色だけには頼っていない。
+  管理画面への入口（AdminLink）。ログインしている人にだけ、目次の右に出る。字は目次の行き先
+  （.toc a）と同じ段にそろえ、左の空きも同じだけ持つ（並ぶ間が目次の続きになる）。右の空きは
+  持たない——字の右端を版面の右の縦の線にそろえる。
   npm run check:fit はログインした姿でも測る。
 */
 .top__admin {
@@ -916,11 +916,13 @@ body[data-site] > .frame {
   align-items: center;
   justify-content: flex-end;
   flex-shrink: 0;
-  gap: var(--sp-2);
   min-width: var(--tap);
   min-height: var(--tap);
-  color: var(--accent);
-  font-size: var(--fs-sm);
+  padding-inline-start: var(--sp-4);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 500;
   transition: scale var(--dur-spring) var(--ease-spring);
 }
 
@@ -938,18 +940,9 @@ body[data-site] > .frame {
 }
 
 /*
-  600 未満は鉛筆だけ（名前はリンクの aria-label が読み上げに渡す）。電話の幅では
-  「管理画面」の4字が目次の幅を食っていた。的は --tap の四角のまま、鉛筆は的の右端に
-  寄せる（版面の右の縦の線にそろい、的の余りが目次のぼかしとの間になる）
-*/
-.top__admin-label {
-  display: none;
-}
-
-/*
   600 未満の目次（src/ui/Layout.tsx の SiteMenu）。帯の右端の3本線のボタンで、帯のすぐ下に行き先を
   縦に並べたパネルを開く。ボタンは線だけで字を持たない（名前「Menu」は aria-label が読み上げに渡す）。
-  的は --tap の四角で、線は鉛筆と同じく的の右端に寄せる（版面の右の縦の線にそろう）。電話の幅ではロゴ・行き先・管理画面の入口が1行に収まらず、横に送る
+  的は --tap の四角で、線は的の右端に寄せる（版面の右の縦の線にそろう）。電話の幅ではロゴ・行き先・管理画面の入口が1行に収まらず、横に送る
   帯の最後の行き先が切れていた。
 
   開け閉めは popover 属性だけ（script は無い。外を押す・Esc で閉じるのもブラウザが持つ）。
@@ -4541,11 +4534,6 @@ button.cta[aria-disabled] {
     gap: var(--sp-6);
   }
 
-  /* 管理画面への入口は、幅があれば鉛筆に名前を添える（600 未満で外す理由は素の規則に） */
-  .top__admin-label {
-    display: inline;
-  }
-
   /*
     幅があれば目次は帯の中に1行で並ぶ。ボタンとパネルは畳む（開いたまま窓を広げても、
     パネルが帯の目次と2組並ばない）
@@ -4807,7 +4795,6 @@ button.cta[aria-disabled] {
     color: var(--ink);
   }
 
-  /* 色はアクセントのまま（目次と見分ける印なので、ホバーで消さない）。下線で応える */
   .top__admin:hover {
     text-decoration: underline;
     text-underline-offset: var(--sp-1);

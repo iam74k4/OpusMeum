@@ -1300,19 +1300,30 @@ describe('部品の作法', () => {
     expect(name.body).not.toContain('min-height')
   })
 
-  it('管理画面への入口は目次のぼかしに触れず、電話の幅では鉛筆だけ', () => {
+  it('管理画面への入口は目次のぼかしに触れず、字は目次の行き先と同じ', () => {
     /*
       目次は右のぼかしのぶん負の margin で右の余白へはみ出す。後ろに入口が続くときも
-      はみ出すと、帯の箱が入口の手前の間を食い、溢れた行き先のぼかしが鉛筆に触れた
+      はみ出すと、帯の箱が入口の手前の間を食い、溢れた行き先のぼかしが入口の字に触れた
     */
     expect(bodyOf(sheet, '.toc {')).toContain('margin-inline-end: calc(var(--fade-w) * -1)')
     expect(bodyOf(sheet, '.toc:has(+ .top__admin) {')).toContain('margin-inline-end: 0')
-    // 600 未満は名前を畳み（読み上げは aria-label）、的は --tap の四角のまま
-    expect(bodyOf(sheet, '.top__admin-label {')).toContain('display: none')
-    expect(bodyOf(sheet, '.top__admin {')).toContain('min-width: var(--tap)')
-    expect(bodyOf(blockAt(sheet, '@media (min-width: 600px)'), '.top__admin-label {')).toContain(
-      'display: inline',
-    )
+    /*
+      鉛筆の印と小さな和文の札だったころは、目次の仲間に見えなかった。管理画面の帯の同じ
+      右端の「公開サイト ↗」も同じ字にする
+    */
+    const entry = bodyOf(sheet, '.top__admin {')
+    const back = bodyOf(adminSheet, '.admin-top__site {')
+    for (const same of [
+      'color: var(--ink);',
+      'font-family: var(--font-display);',
+      'font-size: var(--fs-md);',
+      'font-weight: 500;',
+    ]) {
+      expect(bodyOf(sheet, '.toc a {')).toContain(same)
+      expect(entry).toContain(same)
+      expect(back).toContain(same)
+    }
+    expect(entry).toContain('min-width: var(--tap)')
   })
 
   it('目次のいまのページは、帯の見えている幅の中で開く', () => {

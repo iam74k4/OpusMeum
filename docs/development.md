@@ -101,7 +101,7 @@ npm run check:media-restore # 削除画像の控えから戻せるか
 `check:fit` と `check:admin` の2つだけは毛色が違う。`npm test` は workerd の中で動くので版面を組む
 エンジンが居らず、レイアウトを1行も測れない。そこで `wrangler dev` を自分で立て、
 3ビューポート（390x844 / 768x1024 / 1440x900。電話と板の2つは指＝
-`pointer: coarse` で）× 訪問者とログインした姿（上の帯に「管理画面」が出る）×
+`pointer: coarse` で）× 訪問者とログインした姿（上の帯に「Admin」が出る）×
 `/sitemap.xml` に載った全 URL を Chromium で開いて測る。
 初回は実体のブラウザが要る（Node は 22.18 以降。名前の上限を `src/blocks.ts` から
 そのまま読むのに、Node の型の読み飛ばしを使う）。

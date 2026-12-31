@@ -48,7 +48,8 @@ body:has(> .admin-shell) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: var(--sp-5);
+  column-gap: var(--sp-2);
+  container: admin-top / inline-size;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
@@ -74,6 +75,14 @@ body:has(> .admin-shell) {
   font-size: var(--fs-sm);
 }
 
+/* 公開ページの帯で同じ右端に居る入口（app.css の .top__admin）と同じ字。左の空きも同じ理由 */
+.admin-top__site {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 500;
+}
+
 /*
   目次。公開ページの目次と同じ字と印（app.css の .pillar__nav）。電話では帯の2段目に置き、字の
   頭を左の軸にそろえる（的の余白ぶん外へ出す）。日本語の3つはロゴと1行に並ばない
@@ -88,6 +97,23 @@ body:has(> .admin-shell) {
   flex: 1 0 100%;
   margin-inline: calc(var(--sp-4) * -1);
   padding-bottom: var(--sp-3);
+}
+
+/*
+  帯に3つとも入る幅なら、目次もロゴと同じ1段に並ぶ（公開ページの帯と同じ）。画面の 600 で
+  分けると、650 あたりまで「公開サイト ↗」だけが次の段に落ちた
+*/
+@container admin-top (min-width: 620px) {
+  .admin-top > .admin-nav__links {
+    order: 0;
+    flex: none;
+    margin-inline: 0 var(--sp-4);
+    padding-bottom: 0;
+  }
+
+  .admin-top__site {
+    padding-inline-start: var(--sp-4);
+  }
 }
 
 /* 目次と、編集画面の部品の切り替え（.parts）は同じ形。押せる高さは --tap、塗る帯は --toc-chip-h */
@@ -510,7 +536,7 @@ a.crumbs {
 }
 
 /*
-  操作の手。箱に入れず、印と字だけの手にする（公開ページの帯の「管理画面」と同じ形）。字は折らない——
+  操作の手。箱に入れず、印と字だけの手にする。字は折らない——
   縮めて「プレビュ / ー」「非公開に / する」と語の途中で折れていた。入りきらなければ手ごと
   次の行へ送る（.row__actions の flex-wrap）。狭い画面では、見る手を左、公開のスイッチを右に分ける
 */
@@ -1508,14 +1534,6 @@ a.crumbs {
 /* ============================================================ 600px 以上 */
 
 @media (min-width: 600px) {
-  /* 幅があれば、目次もロゴと同じ1段に並ぶ（公開ページの帯と同じ） */
-  .admin-top > .admin-nav__links {
-    order: 0;
-    flex: none;
-    margin-inline: 0;
-    padding-bottom: 0;
-  }
-
   .admin-head > :is(.btn, .admin-head__actions) {
     flex: none;
   }
@@ -1828,9 +1846,13 @@ html:has(.admin-shell) {
     text-decoration-color: currentColor;
   }
 
-  /* 印と字の手は、字を墨に上げる（公開ページの帯の手と同じ） */
+  .admin-top__site:hover {
+    text-decoration: underline;
+    text-underline-offset: var(--sp-1);
+  }
+
+  /* 印と字の手は、字を墨に上げる */
   .icon-btn:not(.icon-btn--danger):hover,
-  .admin-top__site:hover,
   .admin-tools > *:hover {
     color: var(--ink);
   }

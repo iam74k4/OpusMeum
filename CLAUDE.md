@@ -555,7 +555,7 @@ URL を動かすなら前の URL は転送で残す（貼られたリンクを�
   Permissions-Policy は `src/lib/headers.ts` の値を両方に付ける
 - `/.well-known/security.txt` は Worker が出す（連絡先はサイト設定、期限は応答のたび。`crawl.ts`）
 
-**公開ページの「管理画面」の入口はログイン中だけ出る**（`src/routes/public/page.tsx` の
+**公開ページの管理画面の入口（「Admin」）はログイン中だけ出る**（`src/routes/public/page.tsx` の
 `adminHref`。クッキーが無ければ D1 に聞かない。行き先は `blockAdminPath`）。出したページは
 `private, no-store`——外すと、入口つきのページが共有のキャッシュから次の訪問者に出る。`check:fit` は
 ログインした姿も測る。

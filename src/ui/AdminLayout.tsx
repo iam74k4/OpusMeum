@@ -103,7 +103,7 @@ export const AdminLayout = (props: {
       </a>
       {/*
         上の帯。公開ページと同じ帯の、同じ右端に「公開サイト ↗」を置く（公開ページの帯では、ここが
-        「管理画面」の入口）。どの画面からも、直した結果をすぐ見に行けるように
+        「Admin」の入口）。どの画面からも、直した結果をすぐ見に行けるように
       */}
       <header class="admin-top">
         <span class="admin-nav__brand">
