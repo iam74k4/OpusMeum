@@ -116,9 +116,13 @@ body:has(> .admin-shell) {
   }
 }
 
-/* 目次と、編集画面の部品の切り替え（.parts）は同じ形。押せる高さは --tap、塗る帯は --toc-chip-h */
+/*
+  目次と、編集画面の部品の切り替え（.parts）と、横に並べて1つ選ぶ手（.pick）は同じ形。押せる高さは
+  --tap、塗る帯は --toc-chip-h
+*/
 .admin-nav__links a,
-.parts__tab {
+.parts__tab,
+.pick__text {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -138,7 +142,8 @@ body:has(> .admin-shell) {
   同じ chip-fill）。面の形が残るので色だけで分けない。強制色では下線（末尾の強制色の節）
 */
 .admin-nav__links a[aria-current='page'],
-.parts__tab[aria-selected='true'] {
+.parts__tab[aria-selected='true'],
+.pick__input:checked + .pick__text {
   color: var(--accent-ink);
   background:
     linear-gradient(var(--accent), var(--accent)) left center / 100% var(--toc-chip-h) no-repeat;
@@ -245,11 +250,32 @@ body:has(> .admin-shell) {
     background: var(--bg);
   }
 
-  .live__status {
+  .live__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--sp-4);
     border-bottom: 1px solid var(--line);
-    padding: var(--sp-3) var(--sp-4);
+    padding: 0 var(--sp-4) 0 0;
+  }
+
+  .live__views:not([hidden]) {
+    display: flex;
+  }
+
+  .live__status {
+    padding: var(--sp-3) 0 var(--sp-3) var(--sp-4);
     color: var(--ink-weak);
     font-size: var(--fs-meta);
+  }
+
+  /*
+    完成形が横に見えているあいだ、保存の帯の「プレビュー」は同じものをもう1つ開く手になるので畳む。
+    data-live は補助が付ける——補助が動かなければ完成形は空のままなので、押し手を残す
+  */
+  .form[data-live] > .form-actions--state > .btn--ghost {
+    display: none;
   }
 
   .live__preview iframe {
@@ -729,7 +755,7 @@ a.crumbs {
 }
 
 /*
-  部品に節が1つだけなら、節の名前は切り替えの名前と同じ（サイト設定の「入口」、メンバーの「名札」）。
+  部品に節が1つだけなら、節の名前は切り替えの名前と同じ（メンバーの「名札」）。
   切り替えが動いているあいだは、すぐ下にもう一度言わない。節の添えの文は残す
 */
 .form[data-parted] .part > .form-section:only-child .form-section__title {
@@ -1099,54 +1125,225 @@ a.crumbs {
 }
 
 /*
-  選ぶ欄を並べて見せる（AdminForm.tsx の AvailabilityFields。受付の状態）。1回押して保存
-  できるよう、選択肢を全部見せる（select は開くまで今の値しか見えない）。どの選択肢にも
-  公開ページに出る文を添える。選んだものは墨の線で囲む（:has は1本の規則に）
+  罫線の行（AdminForm.tsx の LineField・LineArea・AvailabilityLine。サイト設定）。公開ページの Contact の
+  表と同じく、行どうしを罫線で区切り、欄に枠を描かない。書いている行は下に墨の太い線を引く（輪郭の
+  代わり。強制色では影が消えるので、透明にしてある欄の輪郭がそのまま見える）。
+  名前と欄を横に並べるかは、画面ではなく並びの幅で決める——1行の欄は 320 から（それより狭いと
+  「instagram.com/名前」が右で切れる）、長く書く欄（--long）は 480 から。狭ければ名前を上に積む
 */
-.choices {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-2);
+.form--lines {
+  gap: var(--sp-7);
 }
 
-.choice {
+.lines {
+  container: lines / inline-size;
+  border-bottom: 1px solid var(--line);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-1) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.line--long {
+  grid-template: 'label count' auto 'value value' auto / minmax(0, 1fr) auto;
+}
+
+.line--long > .line__label {
+  grid-area: label;
+}
+
+.line--long > .line__value {
+  grid-area: value;
+}
+
+.line:focus-within {
+  box-shadow: inset 0 calc(var(--rule-bold) * -1) var(--ink);
+}
+
+.line--error {
+  box-shadow: inset 0 calc(var(--rule-bold) * -1) var(--danger);
+}
+
+.line__label {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  align-self: start;
   gap: var(--sp-3);
+  padding-top: var(--sp-3);
+  color: var(--ink-mid);
+  font-size: var(--fs-sm);
+}
+
+.line:focus-within > .line__label {
+  color: var(--ink);
+}
+
+.line__label svg {
+  flex: none;
+  width: var(--sp-5);
+  height: var(--sp-5);
+}
+
+/* 上の行の続き。印の無いぶん、名前の頭を上の行の名前にそろえる */
+.line__label--sub {
+  padding-inline-start: calc(var(--sp-5) + var(--sp-3));
+}
+
+.line__count {
+  grid-area: count;
+  align-self: start;
+  padding: var(--sp-3) 0 0 var(--sp-4);
+}
+
+@container lines (min-width: 320px) {
+  .line:not(.line--long) {
+    grid-template-columns: var(--admin-line-label) minmax(0, 1fr);
+  }
+
+  .line:not(.line--long) > .line__label {
+    min-height: var(--tap);
+    padding-top: 0;
+  }
+}
+
+@container lines (min-width: 480px) {
+  .line--long {
+    grid-template: 'label value count' auto / var(--admin-line-label) minmax(0, 1fr) auto;
+  }
+
+  .line--long > .line__label {
+    min-height: var(--tap);
+    padding-top: 0;
+  }
+
+  .line--long > .line__count {
+    padding-top: 0;
+    line-height: var(--tap);
+  }
+}
+
+.line__value {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.line__value > :is(.field__hint, .field__error) {
+  padding-bottom: var(--sp-3);
+}
+
+.line__write {
+  display: flex;
+  align-items: center;
+}
+
+.line__prefix {
+  flex: none;
+  color: var(--ink-weak);
+}
+
+.line__prefix,
+.line__input {
+  font-size: var(--fs-lg);
+}
+
+.line__input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
   min-height: var(--tap);
-  padding: var(--sp-3) var(--sp-4);
-  border: 1px solid var(--line);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: inherit;
+  scroll-margin-bottom: var(--admin-bar-space);
+}
+
+.line__input::placeholder {
+  color: var(--ink-weak);
+}
+
+.line__input:focus-visible {
+  outline-color: transparent;
+}
+
+/*
+  書いたぶんだけ高くなる。知らないブラウザでは rows の高さで、つまみで広げられる。上下の余白は、
+  1行だけのときに的の高さ（--tap）になる分——左の名前と1行目がどの幅でも同じ高さに並ぶ
+*/
+.line__input--area {
+  padding-block: calc((var(--tap) - 1.7em) / 2);
+  line-height: 1.7;
+  resize: vertical;
+}
+
+@supports (field-sizing: content) {
+  .line__input--area {
+    field-sizing: content;
+    resize: none;
+  }
+}
+
+/*
+  横に並べて1つ選ぶ手（AdminForm.tsx の Pick。受付と、横の完成形で見る画面）。形は目次と同じで、選んだ
+  ものは墨の四角（上の .admin-nav__links a と並べた規則）。ラジオは見せずに残す——矢印のキーで移れる。
+  選んだものの中身（.pick__shown）は選択肢の下に1つだけ出す。label は箱を作らず（contents）、選択肢を
+  先に並べてから中身を次の段へ送る（order）
+*/
+.picks {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: calc(var(--sp-4) * -1);
+}
+
+.live__views {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pick {
+  display: contents;
+}
+
+.pick__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.pick__text {
   cursor: pointer;
 }
 
-.choice:has(input:checked) {
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
+.pick__input:focus-visible + .pick__text {
+  outline: var(--focus-ring) solid var(--accent-ink);
+  outline-offset: calc(var(--focus-ring) * -4);
 }
 
-.choice input {
-  margin-top: var(--sp-1);
-  accent-color: var(--accent);
-}
-
-.choice__body {
-  display: flex;
+.pick__shown {
+  display: none;
+  flex: 1 0 100%;
   flex-direction: column;
   gap: var(--sp-1);
+  order: 1;
+  padding: var(--sp-2) var(--sp-4) var(--sp-3);
+  font-size: var(--fs-base);
+  line-height: 1.7;
 }
 
-.choice__label {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-
-.choice__note {
-  color: var(--ink-mid);
-  font-size: var(--fs-meta);
-  line-height: 1.6;
-  /* 1字だけ次の行へ落ちる折れ（「受け付けていま / す」）を避ける */
-  word-break: auto-phrase;
-  text-wrap: pretty;
+.pick__input:checked ~ .pick__shown {
+  display: flex;
 }
 
 /*
@@ -1305,7 +1502,8 @@ a.crumbs {
 }
 
 /*
-  保存の帯（.form-foot は公開の切り替えと押す手。サイト設定は切り替えを持たず .form-actions だけ）。
+  保存の帯（.form-foot は公開の切り替えと押す手。サイト設定は .form-actions だけで、切り替えの場所に
+  未保存の変更があるかを出す）。
   画面の底に貼り付き、どの幅でも1段——左に公開の切り替え、右に「保存前にプレビュー」と「保存」。
   帯に置くのはこれだけ（キャンセルと削除を並べていたころは、電話の幅で2段になり、入力欄を隠した）。
   それでも収まらない幅では、押す手が次の段へ折り返す
@@ -1342,6 +1540,30 @@ a.crumbs {
 .form-actions .btn--primary {
   flex: 1;
   order: 1;
+}
+
+/*
+  保存していない変更があるか（AdminForm.tsx の FormActions の state）。帯の左で残りの幅を取り、変更が
+  あるあいだは墨の太い字。保存の幅は字のぶんだけにする（この表示と押し手が2段に割れないように）
+*/
+.form-actions__state {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+}
+
+.form-actions__state[hidden] {
+  display: none;
+}
+
+.form-actions__state--on {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.form-actions--state .btn--primary {
+  flex: 0 0 auto;
 }
 
 /*
@@ -1551,13 +1773,6 @@ a.crumbs {
     grid-template-columns: 160px minmax(0, 1fr);
   }
 
-  /*
-    受付の状態の選択肢は2つずつ（4つを1列に並べると1つの幅が狭く、添えの文が細かく折れた）
-  */
-  .choices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .link-row + .link-row {
     margin-top: 0;
   }
@@ -1749,7 +1964,9 @@ html:has(.admin-shell) {
   border-inline: 1px solid var(--line);
 }
 @media (min-width: 600px) {
-  .input {
+  .input,
+  .line__prefix,
+  .line__input {
     font-size: var(--fs-base);
   }
   .row--project .row__main,
@@ -1835,6 +2052,7 @@ html:has(.admin-shell) {
 .icon-btn:active,
 .admin-nav__links a:active,
 .parts__tab:active,
+.pick__text:active,
 .tabs a:active {
   scale: var(--press);
 }
@@ -1893,10 +2111,11 @@ html:has(.admin-shell) {
 
   /*
     いまの画面の塗り（背景）は消えるので、公開ページの目次と同じく下線で示す。選んだ部品
-    （.parts__tab）と、プレビューの選んだ見る幅も同じ塗りなので、同じ下線
+    （.parts__tab）・横に並べて選んだ1つ（.pick）・プレビューの選んだ見る幅も同じ塗りなので、同じ下線
   */
   .admin-nav__links a[aria-current='page'],
   .parts__tab[aria-selected='true'],
+  .pick__input:checked + .pick__text,
   .editor-preview__views [aria-pressed='true'] {
     text-decoration: underline;
     text-underline-offset: var(--sp-3);

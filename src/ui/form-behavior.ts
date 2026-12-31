@@ -9,7 +9,6 @@
     - 弾かれて描き直した画面は、直す欄のある部品から開く
     - ブラウザが送信を止めた欄（required）が隠れた部品に居たら、その部品へ替える——隠れたままだと、
       ブラウザは欄へ移れず、保存を押しても何も起きないように見える
-    - 選んだ部品は onPick へ渡す（サイト設定の横の完成形を、その部品の画面へ替える）
   - 字数（AdminForm.tsx の FieldHead の data-count）: 「32 字まで」を、打つたびに「12 / 32」へ。
     数えるのはサーバーと同じコードポイント
   - 一覧をさがす（data-filter）: 打った語（空白で区切って全部）を含む行だけを残す。全角と半角・
@@ -28,7 +27,7 @@
   ユーザーの入力をコードへ埋め込まない。CSP は ADMIN_BEHAVIOR 全文の SHA-256 だけを許すので、
   ここを変えたら ADMIN_CSP も直す（test/headers.test.ts が突き合わせる）
 */
-export const FORM_INIT = `(document, onPick) => {
+export const FORM_INIT = `(document) => {
   const sets = new Map()
   document.querySelectorAll('[data-parts]').forEach((list) => {
     const form = list.closest('form')
@@ -44,7 +43,6 @@ export const FORM_INIT = `(document, onPick) => {
         panel(one).hidden = !on
       })
       if (by === 'key') tab.focus()
-      if (by) onPick(panel(tab))
     }
     tabs.forEach((tab, index) => {
       const part = panel(tab)
@@ -53,7 +51,7 @@ export const FORM_INIT = `(document, onPick) => {
       part.querySelectorAll(':scope > details').forEach((details) => {
         details.open = true
       })
-      tab.addEventListener('click', () => pick(tab, 'click'))
+      tab.addEventListener('click', () => pick(tab))
       tab.addEventListener('keydown', (event) => {
         const to = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key]
         if (to === undefined) return
@@ -72,7 +70,7 @@ export const FORM_INIT = `(document, onPick) => {
     sets.set(form, { tabs, pick, holding })
   })
   document.querySelectorAll('[data-count]').forEach((out) => {
-    const field = out.closest('.field')?.querySelector('input, textarea')
+    const field = out.closest('.field, .line')?.querySelector('input, textarea')
     const max = Number(out.dataset.count)
     if (!field || !max) return
     const show = () => {

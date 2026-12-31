@@ -118,6 +118,8 @@
   --admin-thumb-width: 64px;
   --admin-thumb-height: 40px;
   --admin-bar-space: 96px;
+  /* 罫線の行（サイト設定）の、左の名前の列。いちばん長い「連絡のつく時間」と、印の付いた Instagram が入る */
+  --admin-line-label: 120px;
 
   --font-sans:
     'OpusMeum Arrows', 'Helvetica Neue', 'Hiragino Sans', 'Noto Sans JP', system-ui, -apple-system,

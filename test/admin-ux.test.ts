@@ -195,21 +195,29 @@ describe('管理フォームの入力とプレビュー導線', () => {
     }
   })
 
-  it('サイト設定には保存前プレビューがあり、確かめる画面を頭で選べる', async () => {
+  it('サイト設定の確かめる画面は、完成形の頭で「トップ / Contact」から選ぶ。JS が無ければ欄で選べる', async () => {
+    /*
+      選ぶ手をフォームの頭に置いていたころは、見る先を選ぶだけの手が、直す欄の1つ目に見えた。
+      いまは完成形の頭にあり、form 属性でフォームに結ぶ（送る先のサーバーが同じ名前で読む）
+    */
     const signed = await signIn()
-    for (const name of ['site']) {
-      const response = await signed(`/admin/${name}`)
-      expect(response.status).toBe(200)
-      const html = await response.text()
-      expect(html).toContain(`action="/admin/${name}"`)
-      expect(html).toContain(`formaction="/admin/preview/${name}"`)
-      expect(html).toContain('formtarget="_blank"')
-      expect(html).toContain('formnovalidate')
-      expect(html).toContain('name="previewScreen"')
-      for (const screen of ['hero', 'projects', 'team', 'contact']) {
-        expect(html).toContain(`value="${screen}"`)
-      }
-    }
+    const html = await (await signed('/admin/site')).text()
+    expect(html).toContain('formaction="/admin/preview/site"')
+    expect(html).toContain('formtarget="_blank"')
+    expect(html).toContain('formnovalidate')
+    const id = html.match(/<form method="post" action="\/admin\/site"[^>]* id="([^"]+)"/)?.[1]
+    const aside = html.slice(html.indexOf('<aside class="live__preview"'))
+    const views = [...aside.matchAll(/<input[^>]* name="previewScreen"[^>]*>/g)].map((m) => m[0])
+    expect(views.map((view) => view.match(/ value="([^"]+)"/)?.[1])).toEqual(['hero', 'contact'])
+    for (const view of views) expect(view).toContain(` form="${id}"`)
+    expect(views[0]).toContain('checked')
+    // 補助が動くまで出さない。補助が無いと完成形も出ないので、欄のほうで選ぶ
+    expect(aside).toMatch(/<fieldset class="live__views" data-views="" hidden/)
+    const fallback = html.match(/<noscript>[\s\S]*?<\/noscript>/)?.[0]
+    expect(fallback).toContain('<select')
+    expect(fallback).toContain('name="previewScreen"')
+    // 保存の帯は、保存していない変更があるかを言う（言うのは補助なので、初めは出さない）
+    expect(html).toMatch(/<p class="form-actions__state" role="status" data-state="" hidden/)
   })
 
   it('アカウントには利用者の操作と公開連絡先への入口を示す', async () => {
@@ -300,8 +308,10 @@ describe('書きながら横に完成形を置く', () => {
     // 追加のフォームは一度きりの札を持つ。補助はそれを見て、枠の頭を「まだ保存されていません」にする
     expect(await (await signed('/admin/items/new?type=app')).text()).toContain('name="formKey"')
     expect(ADMIN_BEHAVIOR).toContain(
-      "document.querySelector('.form-errors')||form.elements.formKey",
+      "unsaved()||form.elements.formKey?'入力中の内容・まだ保存されていません'",
     )
+    // 弾かれて描き直した画面は、欄が読み込んだときのままでも保存していない
+    expect(ADMIN_BEHAVIOR).toContain("document.querySelector('.form-errors')")
   })
 })
 
@@ -315,7 +325,7 @@ describe('編集画面の部品と保存の帯', () => {
     [...html.matchAll(/<div class="part" id="part-([a-z]+)" data-part="\1">/g)].map((m) => m[1])
   const tabIds = (html: string) => [...html.matchAll(/data-tab="([a-z]+)"/g)].map((m) => m[1])
 
-  it('切り替えの並びと部品の並びは同じ。作品・メンバー・サイト設定のどれも', async () => {
+  it('切り替えの並びと部品の並びは同じ。作品とメンバーのどちらも', async () => {
     const member = await seedMember()
     const item = await seedItem({ memberId: member.id })
     const signed = await signIn()
@@ -329,21 +339,17 @@ describe('編集画面の部品と保存の帯', () => {
         ['basic', 'images', 'story', 'links', 'documents', 'settings'],
       ],
       [`/admin/members/${member.id}/edit`, ['basic', 'about', 'skills', 'career', 'settings']],
-      ['/admin/site', ['hero', 'contact', 'availability']],
     ] as const) {
       const html = await (await signed(path)).text()
       expect(tabIds(html), path).toEqual(ids)
       expect(partIds(html), path).toEqual(ids)
-      // 名前のある欄は、どれも部品の中（隠し欄と、完成形の画面を選ぶ欄は別）
+      // 名前のある欄は、どれも部品の中（隠し欄は別）
       const first = html.indexOf('<div class="part"')
       const foot = html.search(/<div class="form-(foot|actions)"/)
       const outside = `${html.slice(html.indexOf('<form'), first)}${html.slice(foot)}`
       const loose = [...outside.matchAll(/<(?:input|select|textarea)\b[^>]*\bname="([^"]+)"/g)]
         .map((m) => m[1])
-        .filter(
-          (name) =>
-            !['_version', 'formKey', 'type', 'previewScreen', 'published'].includes(name ?? ''),
-        )
+        .filter((name) => !['_version', 'formKey', 'type', 'published'].includes(name ?? ''))
       expect(loose, path).toEqual([])
     }
   })
@@ -432,7 +438,7 @@ describe('出ない欄は出さない', () => {
     const hidden = solo.match(/<input type="hidden" name="headline" value="([^"]*)"/)?.[1]
     expect(hidden).toBe('一文の1行目\n2行目')
     // 肩書きは、打ち替える言葉が空なら入口の大見出しになる
-    expect(solo).toContain('「入口で打ち替える言葉」が空なら、入口の大見出しになる')
+    expect(solo).toContain('サイト設定の「大見出し」が空なら、トップの大見出しになる')
 
     const send = (values: Record<string, string>) =>
       signed(`/admin/members/${member.id}`, {

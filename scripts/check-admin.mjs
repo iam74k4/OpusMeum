@@ -370,11 +370,40 @@ try {
     assert.ok(
       await page.locator('[name=title]').evaluate((field) => field === document.activeElement),
     )
-    // サイト設定は、部品を選ぶと横の完成形の画面も替わる
+    /*
+      サイト設定は、欄に触れると横の完成形の画面も替わる。見る画面を替えただけでは「未保存」と
+      言わず、書いて元に戻せば「ありません」に戻る（触ったかどうかで数えていたころは、切り替えた
+      だけで「まだ保存されていません」と出た）
+    */
     await go(page, '/admin/site')
-    await page.locator('#tab-availability').click()
-    assert.equal(await page.locator('[name=previewScreen]').inputValue(), 'contact')
-    assert.ok(await page.locator('[name=availabilityReply]').isVisible())
+    const viewed = () => page.locator('[name=previewScreen]:checked').getAttribute('value')
+    const unsaved = page.locator('[data-state]')
+    assert.equal(await viewed(), 'hero')
+    await page.locator('[name=availabilityReply]').focus()
+    assert.equal(await viewed(), 'contact')
+    if (width === 1440) {
+      const beside = page.frameLocator('iframe[name=live-preview]')
+      await beside.locator('#contact').waitFor()
+      await page.locator('.live__views .pick__text').first().click()
+      await beside.locator('.hero').waitFor()
+      assert.equal(await page.locator('.live__status').textContent(), '保存済みの内容')
+    }
+    assert.ok(await unsaved.isVisible())
+    assert.equal(await unsaved.textContent(), '未保存の変更はありません')
+    const reply = await page.locator('[name=availabilityReply]').inputValue()
+    await page.locator('[name=availabilityReply]').fill(`${reply}。`)
+    assert.equal(await unsaved.textContent(), '未保存の変更があります')
+    await page.locator('[name=availabilityReply]').fill(reply)
+    assert.equal(await unsaved.textContent(), '未保存の変更はありません')
+    // 受付は押した所の文だけが出る。ユーザー名だけを書いて保存でき、戻っても同じ字が見える
+    await page.locator('.pick__text', { hasText: '停止中' }).click()
+    assert.equal(await page.locator('.picks .pick__shown').filter({ visible: true }).count(), 1)
+    assert.ok(await page.getByText('Contact の送る欄も消えます').isVisible())
+    await page.locator('.pick__text', { hasText: '受付中' }).click()
+    await page.locator('[name=github]').fill(`github.com/check-${width}`)
+    await submit(page)
+    assert.equal(await page.locator('[name=github]').inputValue(), `check-${width}`)
+    assert.equal(await unsaved.textContent(), '未保存の変更はありません')
     // 一覧をさがす欄（行が多いときだけ出る）。行に出していない技術の名前でも当たる
     await go(page, '/admin/items')
     const rows = page.locator('.row--project')
@@ -440,6 +469,7 @@ try {
         const mark = form.querySelector('[name=leadLink]')
         mark.click() // 横の完成形が送る
         mark.click() // 送っている最中なので、次の描き直しを待たせる
+        mark.click() // 奇数回にして、変えたままで終える（元に戻すと「保存済みの内容」になる）
         form.querySelector('button[formaction]').click() // 押して開く
         document.querySelector('iframe[name=live-preview]').dispatchEvent(new Event('load'))
       })

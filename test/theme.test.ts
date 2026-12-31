@@ -167,7 +167,7 @@ describe('スタイルシートの分け方', () => {
     const parts = bodyOf(adminSheet, '.parts {')
     expect(parts).toContain('overflow-x: auto')
     expect(parts).not.toContain('flex-wrap')
-    const tab = bodyOf(adminSheet, '.parts__tab {')
+    const tab = bodyOf(adminSheet, '.parts__tab,\n.pick__text {')
     expect(tab).toContain('min-height: var(--tap)')
     expect(tab).toContain('flex: none')
     // 選んだ部品は墨の四角（色だけでなく aria-selected で言う）
@@ -1405,11 +1405,48 @@ describe('Profile と Contact の並べ方', () => {
     expect(sheet).toMatch(/\n\.draft \{[^}]*flex: 3 1 var\(--contact-form\)/)
   })
 
-  it('受付の状態の選択肢は 600 以上で2つずつ。添えの文は1字だけ落とさない', () => {
-    expect(bodyOf(blockAt(adminSheet, '@media (min-width: 600px) {'), '.choices {')).toContain(
-      'grid-template-columns: repeat(2, minmax(0, 1fr))',
+  it('サイト設定は罫線の行。欄に枠を描かず、書いている行の下に太い線を引く', () => {
+    /*
+      枠の箱を並べていたころは、13 の欄が 13 の箱に見えて、どこに何を書いてあるかを拾い読み
+      できなかった。枠が無いので、どの行を書いているかは行の下の線が言う
+    */
+    expect(bodyOf(adminSheet, '.line {')).toContain('border-top: 1px solid var(--line)')
+    expect(adminSheet).toMatch(
+      /\n\.line__input \{\s*flex: 1;[^}]*\bborder: 0;[^}]*background: none;/,
     )
-    expect(bodyOf(adminSheet, '.choice__note {')).toContain('text-wrap: pretty')
+    expect(bodyOf(adminSheet, '.line:focus-within {')).toContain('var(--rule-bold)')
+    // 欄の輪郭は透明にして残す（強制色では影が消え、透明の輪郭が見える色になる）
+    expect(bodyOf(adminSheet, '.line__input:focus-visible {')).toBe('outline-color: transparent;')
+    // 名前と欄を横に並べるかは、画面ではなく並びの幅で決める
+    expect(bodyOf(adminSheet, '.lines {')).toContain('container: lines / inline-size')
+    expect(bodyOf(adminSheet, '.line {')).toContain('grid-template-columns: minmax(0, 1fr)')
+    expect(blockAt(adminSheet, '@container lines (min-width: 320px) {')).toContain(
+      'var(--admin-line-label) minmax(0, 1fr)',
+    )
+  })
+
+  it('横に並べて1つ選ぶ手は、選んだものだけ墨の四角で、その中身だけを下に出す', () => {
+    const chip = ruleWith(adminSheet, 'linear-gradient(var(--accent), var(--accent))')
+    expect(chip.selector).toContain('.pick__input:checked + .pick__text')
+    // 出し分けは CSS だけ（JS が無くても、選んだものの文だけが出る）
+    expect(bodyOf(adminSheet, '.pick__shown {')).toContain('display: none')
+    expect(bodyOf(adminSheet, '.pick__input:checked ~ .pick__shown {')).toBe('display: flex;')
+    // ラジオは見せないだけで消さない（矢印のキーで移れる）
+    expect(bodyOf(adminSheet, '.pick__input {')).toContain('opacity: 0')
+    expect(bodyOf(adminSheet, '.pick__input {')).not.toContain('display: none')
+    expect(blockAt(adminSheet, '@media (forced-colors: active)')).toContain(
+      '.pick__input:checked + .pick__text',
+    )
+  })
+
+  it('「プレビュー」を畳むのは、完成形が横に見えていて、補助が動いているときだけ', () => {
+    // 補助が無いと完成形は空のまま——畳むと、保存前に確かめる手が1つも無くなる
+    const beside = blockAt(adminSheet, '@container editor (min-width: 1080px) {')
+    expect(bodyOf(beside, '.form[data-live] > .form-actions--state > .btn--ghost {')).toBe(
+      'display: none;',
+    )
+    expect(ADMIN_BEHAVIOR).toContain("form.dataset.live=''")
+    expect(bodyOf(adminSheet, '.form-actions__state[hidden] {')).toBe('display: none;')
   })
 })
 

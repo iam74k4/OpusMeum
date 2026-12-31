@@ -225,16 +225,6 @@ describe('保存前のサイト設定・見た目', () => {
     },
   )
 
-  it('サイト設定の確かめる画面に Profile / Team を選べる', async () => {
-    const fetch = await signIn()
-    for (const path of ['/admin/site']) {
-      const response = await fetch(path)
-      expect(response.status).toBe(200)
-      const html = await response.text()
-      expect(html).toContain('<option value="team">Profile / Team</option>')
-    }
-  })
-
   const previewValues = (_target: string): Record<string, string> => ({
     ...TEST_SITE,
     instagram: 'https://www.instagram.com/preview.profile',

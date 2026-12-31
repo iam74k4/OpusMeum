@@ -1,6 +1,6 @@
 import { raw } from 'hono/html'
 import type { Child } from 'hono/jsx'
-import { FormErrors } from './AdminForm'
+import { FormErrors, Pick } from './AdminForm'
 import { ADMIN_BEHAVIOR } from './admin-behavior'
 import { ColorSchemeMeta, FaviconLinks, HtmlDocument, Stylesheets } from './components'
 import { Wordmark } from './icons'
@@ -93,6 +93,12 @@ export const AdminLayout = (props: {
     送り先はフォームの「保存前にプレビュー」と同じ）。狭いときは今までどおりダイアログで見る
   */
   live?: boolean
+  /*
+    横の完成形で見る画面の切り替え（サイト設定。トップと Contact）。フォームの欄の1つ（previewScreen）
+    だが、見る先を選ぶ手なので、フォームではなく完成形の頭に置く（form 属性で結ぶ。form はその id）。
+    補助が動くまで hidden
+  */
+  views?: { form: string; options: readonly { value: string; label: string }[] }
   children?: Child
 }) => (
   <HtmlDocument>
@@ -133,9 +139,26 @@ export const AdminLayout = (props: {
                 {props.children}
               </div>
               <aside class="live__preview" aria-label="入力中の内容の完成形">
-                <p class="live__status" role="status">
-                  入力中の内容・まだ保存されていません
-                </p>
+                <div class="live__head">
+                  {props.views ? (
+                    <fieldset class="live__views" data-views="" hidden>
+                      <legend class="sr-only">プレビューする画面</legend>
+                      {props.views.options.map((view, index) => (
+                        <Pick
+                          name="previewScreen"
+                          form={props.views?.form}
+                          value={view.value}
+                          label={view.label}
+                          checked={index === 0}
+                          key={view.value}
+                        />
+                      ))}
+                    </fieldset>
+                  ) : null}
+                  <p class="live__status" role="status">
+                    入力中の内容・まだ保存されていません
+                  </p>
+                </div>
                 <iframe
                   name="live-preview"
                   title="入力中の内容の完成形（保存前）"

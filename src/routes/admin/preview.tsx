@@ -94,7 +94,7 @@ async function snapshot(c: Context<AppEnv>) {
 type Snapshot = Awaited<ReturnType<typeof snapshot>>
 const PRIVATE_PROJECTS = '/admin/preview/projects'
 const SCREEN_LABELS: Record<BlockKey, string> = {
-  hero: '入口',
+  hero: 'トップ',
   team: 'Team',
   projects: 'Projects',
   contact: 'Contact',
@@ -587,16 +587,16 @@ previewRoutes.post('/preview/site', async (c) => {
   const { site, errors } = readSiteForm(form)
   const screen = BLOCK_KEYS.find((one) => one === (str(form.get('previewScreen')) || 'hero'))
   const labels: Record<keyof SiteSettings, string> = {
-    heroLead: '入口の紹介文',
-    heroRoles: '入口で打ち替える言葉',
+    heroLead: 'トップの紹介文',
+    heroRoles: '大見出し',
     contactLead: 'Contact の案内文',
-    email: '公開するメールアドレス',
-    github: '公開する GitHub URL',
-    instagram: '公開する Instagram URL',
-    discord: '公開する Discord のユーザー名',
-    discordUrl: '公開する Discord URL',
-    x: '公開する X URL',
-    availability: '受付の状態',
+    email: 'メール',
+    github: 'GitHub',
+    instagram: 'Instagram',
+    discord: 'Discord',
+    discordUrl: 'Discord の開く先',
+    x: 'X',
+    availability: '受付',
     availabilityReply: '返信の目安',
     availabilityHours: '連絡のつく時間',
     availabilityFormat: '進め方',

@@ -292,7 +292,7 @@ const MemberForm = (props: {
               value={value('role')}
               hint={
                 props.onTop
-                  ? `${plates}で、氏名の下に出る。サイト設定の「入口で打ち替える言葉」が空なら、入口の大見出しになる`
+                  ? `${plates}で、氏名の下に出る。サイト設定の「大見出し」が空なら、トップの大見出しになる`
                   : `${plates}と Team のカードで、氏名の下に出る`
               }
             />
