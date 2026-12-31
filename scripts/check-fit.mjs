@@ -504,9 +504,13 @@ const tocMark = ([slack]) => {
 /*
   (12) 電話の帯。ロゴと行き先の全部が1行に見えているか——横に送らないと見えない行き先が無く、
   ロゴに触れず、字の右端が版面の右端（ロゴの左の余白と同じ幅）にそろう。設計サイズの 390 だけでは
-  足りないので、狭い電話（320）から大きい電話（430）まで測る
+  足りないので、狭い電話（320）から大きい電話（430）まで測る。
+
+  字の描き方も2つとも測る。字の幅を1字ずつ整数に丸める環境（full）では、3つの行き先が合わせて
+  約10px 広くなる。どちらになるかは機械の設定しだいで、手元では収まり CI でだけ溢れた
 */
 const PHONE_WIDTHS = [320, 344, 360, 375, 390, 412, 430]
+const HINTINGS = { none: '字の幅そのまま', full: '字の幅を整数に丸める' }
 
 const phoneBand = ([slack]) => {
   const brand = document.querySelector('.top > .brand')
@@ -531,20 +535,28 @@ const phoneBand = ([slack]) => {
   return problems
 }
 
-async function phonePass(browser, base, paths) {
+async function phonePass(base, paths) {
   const failures = []
-  const context = await browser.newContext({ hasTouch: true })
-  const page = await context.newPage()
   // 帯はどのページも同じ部品なので、1ページで測る
-  await page.goto(base + (paths.find((path) => path !== '/') ?? '/'), { waitUntil: 'load' })
-  await page.evaluate(() => document.fonts.ready.then(() => true))
-  for (const width of PHONE_WIDTHS) {
-    await page.setViewportSize({ width, height: 800 })
-    for (const problem of await page.evaluate(phoneBand, [SLACK])) {
-      failures.push(`電話の帯 ${width}px — ${problem}`)
+  const url = base + (paths.find((path) => path !== '/') ?? '/')
+  for (const [hinting, name] of Object.entries(HINTINGS)) {
+    // 字の描き方は起動のときにしか選べない
+    const browser = await chromium.launch({ args: [`--font-render-hinting=${hinting}`] })
+    try {
+      const context = await browser.newContext({ hasTouch: true })
+      const page = await context.newPage()
+      await page.goto(url, { waitUntil: 'load' })
+      await page.evaluate(() => document.fonts.ready.then(() => true))
+      for (const width of PHONE_WIDTHS) {
+        await page.setViewportSize({ width, height: 800 })
+        for (const problem of await page.evaluate(phoneBand, [SLACK])) {
+          failures.push(`電話の帯 ${width}px（${name}） — ${problem}`)
+        }
+      }
+    } finally {
+      await browser.close()
     }
   }
-  await context.close()
   return failures
 }
 
@@ -687,7 +699,7 @@ async function measureRun(browser, base, run, typefaces) {
   }
 
   const toc = await tocPass(browser, base, paths)
-  failures.push(...toc.failures, ...(await phonePass(browser, base, paths)))
+  failures.push(...toc.failures, ...(await phonePass(base, paths)))
 
   return {
     failures,
