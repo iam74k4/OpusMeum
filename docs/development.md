@@ -18,7 +18,7 @@
 | 管理画面の検査 | Playwright（`npm run check:admin`） | 実フォームの入力・競合・プレビュー・スマホ表示を実際に操作して測る |
 
 ランタイム依存は Hono と Drizzle だけ。
-開発ツールの間接依存（undici・sharp・旧 esbuild loader）は、セキュリティ修正版へ
+開発ツールの間接依存（undici・ws・sharp・旧 esbuild loader）は、セキュリティ修正版へ
 `package.json` の overrides で固定し、型・テスト・ビルドと Drizzle の schema export を確認する。**文・作品・連絡先はサーバーが描き、JavaScript は操作を良くするところに使う**。
 動き（入口の読み込みの幕と
 幕開け・画面に入るときの現れ方・ページの切り替え）は CSS だけで付ける（読み込みの幕は
