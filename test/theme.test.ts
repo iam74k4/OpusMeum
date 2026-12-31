@@ -999,6 +999,29 @@ describe('部品の作法', () => {
     expect(bodyOf(sheet, ':root {')).toContain('--skill-note: 4em')
   })
 
+  it('技術のロゴは墨の1色で、枠からはみ出す形を切らない。小見出しは1段目のロゴの高さ', () => {
+    const logo = bodyOf(sheet, '.tech__logo {')
+    expect(logo).toContain('fill: currentColor')
+    // 横に長い形（.NET・Oracle）は枠から右へ出る（src/ui/tech-logos.ts の box）
+    expect(logo).toContain('overflow: visible')
+    // 強制色の黒い地で、墨のまま沈まない
+    const forced = blockAt(sheet, '@media (forced-colors: active) {')
+    expect(bodyOf(forced, '.tech__logo {')).toContain('color: CanvasText')
+    const wide = blockAt(sheet, '@media (min-width: 600px)')
+    expect(bodyOf(wide, '.skill-group:has(> .tech) > .side-head {')).toContain(
+      'line-height: var(--tech-logo)',
+    )
+  })
+
+  it('経歴の塊が3つなら、3つ目は1つ目のすぐ下（2つ目の長さぶん白く空けない）', () => {
+    expect(bodyOf(sheet, '.career-groups:has(> :nth-child(3)) {')).toContain(
+      'grid-template-rows: auto 1fr',
+    )
+    expect(bodyOf(sheet, '.career-group:nth-child(2):not(:last-child) {')).toContain(
+      'grid-row: span 2',
+    )
+  })
+
   it('Story のテンプレートの欄は、技術の塊と同じ間隔で縦に積む（小見出しは同じ .side-head）', () => {
     const parts = bodyOf(sheet, '.story-parts {')
     expect(parts).toContain('flex-direction: column')
