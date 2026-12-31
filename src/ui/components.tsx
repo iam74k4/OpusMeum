@@ -33,7 +33,6 @@ import {
   isHttpsUrl,
   isSafeUrl,
   lineJoint,
-  type Pair,
   type SkillGroup,
   skillRows,
 } from '../lib/format'
@@ -1356,32 +1355,6 @@ const SideHeading = ({ text }: { text: string }) => (
 )
 
 /*
-  見出しと説明の組の並び（Contact の相談の流れ。src/lib/format.ts の parsePairs）。
-  組は並べる幅があれば横に並べ（1列が --pair-col 以上入るとき）、無ければ縦に積む。組ごとに
-  上へ1本の罫線を引く——列が折り返しても、どの組も同じ形で始まる（組と組のあいだに縦の線を
-  引くと、折り返した行の頭にだけ線が残った）。見出しの無い組は出さない（管理画面は保存させない。
-  その前に入った行を落とす）。numbered は並び順に意味がある組（相談の流れ）で、<ol> と番号
-*/
-const PairList = ({ pairs, numbered }: { pairs: Pair[]; numbered?: boolean }) => {
-  const items = pairs
-    .filter((pair) => pair.title)
-    .map((pair, index) => (
-      <li class="pairs__item" key={index}>
-        {numbered ? (
-          <span class="pairs__number" aria-hidden="true">
-            {String(index + 1).padStart(2, '0')}
-          </span>
-        ) : null}
-        <strong class="pairs__title">{pair.title}</strong>
-        {pair.text ? <span class="pairs__text">{pair.text}</span> : null}
-      </li>
-    ))
-  return numbered ? <ol class="pairs pairs--numbered">{items}</ol> : <ul class="pairs">{items}</ul>
-}
-
-const shownPairs = (pairs: Pair[]) => pairs.some((pair) => pair.title)
-
-/*
   個人ページの About。紹介の段落（小見出しの無い頭の
   塊）→ 小見出しの塊（Work / Personal …）の順に積み、小見出しの塊は
   並べる幅があれば横に並べる（経歴の Experience / Education と同じ決め方。.story-parts--columns）。
@@ -2287,8 +2260,9 @@ export const OwnSocials = ({
 /*
   連絡先のページ。サイトの並びの最後で、入口と対になる締め。
 
-  見える h1「Contact」の下に、誘いの1文（サイト設定の contactLead）と連絡先の表
-  （Email / GitHub / X / Instagram / Discord）を置く。HTML に絵は置かない。
+  見える h1「Contact」の下に、誘いの1文（サイト設定の contactLead）、送る欄（MailForm）、
+  受付状況（Availability）、連絡先の表（Email / GitHub / X / Instagram / Discord）を置く。
+  HTML に絵は置かない。
 
   - 誘いの1文は入口のリード文と同じ段（大見出しにしない）。表だけだと、何の相談なら送って
     よいかを言うものが無く、住所録に見えた。受付状況のような2文目は足さない（同じことを
@@ -2481,43 +2455,44 @@ export const Availability = ({ site }: { site: AvailabilityValues }) => {
 }
 
 /*
-  相談のメール。1通のメールの姿（To・From・Subject・本文）をそのまま紙に見せ、Send で持ち主へ届ける
-  （POST /contact。src/routes/public/contact.ts）。選んだ種類で、件名・書き出しの例・手がかりが替わる。
+  相談のメール。種類を選び、返信先と本文を書いて Send で持ち主へ届ける（POST /contact。
+  src/routes/public/contact.ts）。件名は選んだ種類で決まる（宛先と件名は紙に出さない——宛先は
+  連絡先の表に、件名は選んだ札に、もう書いてある）。種類を替えると、書き出しの例・手がかりも替わる。
   手がかり（.draft__cue）を押すと「いまの手順：」の行が本文に足される。
 
   送るのも組むのも補助（site-behavior.ts の CONTACT_INIT）なので、動かないところでは出さない（hidden の
-  まま。連絡先の表のメールがいつもの手）。送れなかったときのために、文面を写す手を添える。
-  MAIL_TRAP は人には見えない欄——埋まっていたら自動の送信とみなして届けない
+  まま。連絡先の表のメールがいつもの手）。MAIL_TRAP は人には見えない欄——埋まっていたら自動の送信と
+  みなして届けない。
+
+  結果は、押した手のある所に出す: 届いたら欄ごと「お送りしました」（data-draft-done）に替え、届かなければ
+  Send のすぐ上に理由（data-draft-help）と、文面を写す手を出す。Send の下に1行で出していたころは、
+  電話で押した所の下に隠れ、送れなかったことに気づけなかった
 */
 const MailForm = ({ email }: { email: string }) => (
   <form class="draft" method="post" action="/contact" data-draft={email} hidden>
     <SideHeading text="Write an email" />
-    <fieldset class="draft__topics">
-      <legend class="sr-only">ご相談の種類</legend>
-      {MAIL_TOPICS.map((topic, index) => (
-        <label class="draft__topic" key={topic.label}>
-          <input
-            type="radio"
-            name="topic"
-            value={topic.subject}
-            data-example={topic.example}
-            checked={index === 0}
-          />
-          <span>{topic.label}</span>
-        </label>
-      ))}
-    </fieldset>
-    <div class="draft__paper">
-      <dl class="draft__head">
-        <dt lang="en">To</dt>
-        <dd>{email}</dd>
-        <dt>
-          <label for="draft-from">
-            <span lang="en">From</span>
+    <div class="draft__form" data-draft-form="">
+      <fieldset class="draft__topics">
+        <legend class="sr-only">ご相談の種類</legend>
+        {MAIL_TOPICS.map((topic, index) => (
+          <label class="draft__topic" key={topic.label}>
+            <input
+              type="radio"
+              name="topic"
+              value={topic.subject}
+              data-example={topic.example}
+              checked={index === 0}
+            />
+            <span>{topic.label}</span>
+          </label>
+        ))}
+      </fieldset>
+      <div class="draft__paper">
+        <div class="draft__head">
+          <label class="draft__label" for="draft-from">
+            <span lang="en">Reply to</span>
             <span class="sr-only">（返信先のメールアドレス）</span>
           </label>
-        </dt>
-        <dd>
           <input
             class="draft__from"
             id="draft-from"
@@ -2526,112 +2501,108 @@ const MailForm = ({ email }: { email: string }) => (
             required
             maxlength={254}
             autocomplete="email"
-            placeholder="返信先のアドレス"
+            placeholder="メールアドレス"
           />
-        </dd>
-        <dt lang="en">Subject</dt>
-        <dd data-draft-subject="" aria-live="polite">
-          {MAIL_TOPICS[0].subject}
-        </dd>
-      </dl>
-      <div class="draft__body">
-        <textarea
-          class="draft__text"
-          name="message"
-          rows={5}
-          required
-          maxlength={MAIL_TEXT_MAX}
-          aria-label="本文"
-          placeholder={MAIL_TOPICS[0].example}
-        />
-        <div class="draft__count" aria-hidden="true">
-          <span data-draft-count="">0</span> / {MAIL_TEXT_MAX}
         </div>
+        <div class="draft__body">
+          <textarea
+            class="draft__text"
+            name="message"
+            rows={5}
+            required
+            maxlength={MAIL_TEXT_MAX}
+            aria-label="本文"
+            placeholder={MAIL_TOPICS[0].example}
+          />
+          <div class="draft__count" aria-hidden="true">
+            <span data-draft-count="">0</span> / {MAIL_TEXT_MAX}
+          </div>
+        </div>
+        {MAIL_TOPICS.map((topic, index) => (
+          <ul
+            class="draft__cues"
+            key={topic.label}
+            data-cues={topic.subject}
+            aria-label="本文に足せる項目"
+            hidden={index > 0}
+          >
+            {topic.cues.map((cue) => (
+              <li key={cue.label}>
+                <button class="draft__cue" type="button" data-cue={cue.label}>
+                  <span>{cue.label}</span>
+                  <span class="draft__hint">{cue.hint}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ))}
       </div>
-      {MAIL_TOPICS.map((topic, index) => (
-        <ul
-          class="draft__cues"
-          key={topic.label}
-          data-cues={topic.subject}
-          aria-label="本文に足せる項目"
-          hidden={index > 0}
-        >
-          {topic.cues.map((cue) => (
-            <li key={cue.label}>
-              <button class="draft__cue" type="button" data-cue={cue.label}>
-                <span>{cue.label}</span>
-                <span class="draft__hint">{cue.hint}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ))}
+      <div class="draft__trap" aria-hidden="true">
+        <input type="text" name={MAIL_TRAP} tabindex={-1} autocomplete="off" />
+      </div>
+      <p class="draft__help" role="status" data-draft-help="" />
+      <div class="draft__send">
+        <button class="cta" type="submit" data-draft-send="" lang="en">
+          <span data-send-text="">Send</span>
+          <span class="cta__arrow" aria-hidden="true">
+            →
+          </span>
+        </button>
+        <button class="draft__copy" type="button" data-copy={email} lang="en" hidden>
+          <span data-copy-text="" aria-live="polite">
+            Copy text
+          </span>
+        </button>
+        <p class="draft__note">内容は返信のためだけに使い、このサイトには残しません。</p>
+      </div>
     </div>
-    <div class="draft__trap" aria-hidden="true">
-      <input type="text" name={MAIL_TRAP} tabindex={-1} autocomplete="off" />
-    </div>
-    <div class="draft__send">
-      <button class="cta" type="submit" data-draft-send="" lang="en">
-        <span data-send-text="">Send</span>
-        <span class="cta__arrow" aria-hidden="true">
-          →
-        </span>
+    <div class="draft__done" data-draft-done="" tabindex={-1} hidden>
+      <p class="draft__answer" data-draft-answer="" />
+      <button class="draft__again" type="button" data-draft-again="" lang="en">
+        Write another
       </button>
-      <button class="draft__copy" type="button" data-copy={email} lang="en" hidden>
-        <span data-copy-text="" aria-live="polite">
-          Copy text
-        </span>
-      </button>
-      <p class="draft__note">内容は返信のためだけに使い、このサイトには残しません。</p>
     </div>
-    <p class="draft__help" role="status" data-draft-help="" />
   </form>
 )
 
-// 相談の流れ（How it works。サイト設定の contactSteps）。上から順に番号を付けて横に並べる
-const Steps = ({ pairs }: { pairs: Pair[] }) =>
-  shownPairs(pairs) ? (
-    <div class="steps">
-      <SideHeading text="How it works" />
-      <PairList pairs={pairs} numbered />
-    </div>
-  ) : null
-
 /*
-  締めのページ。誘いの1文と連絡先の表（.contact__main）の横に受付状況を置き、並べる幅が
-  無ければ表の下へ回す（.contact__body。幅の括りを持たず、箱の幅で決まる）。相談の流れは
-  その下に横いっぱい。受付状況と相談の流れは書いたときだけ出す。小見出しはこのページの
-  h1 の下の h2
+  締めのページ。誘いの1文の下に、送る欄と、受付状況・連絡先の表の列（.contact__side）を置く。
+  送る欄が先——表を先に置いていたころは、電話で欄まで1画面ぶん送らせた。並べる幅があれば2列、
+  無ければ列が欄の下へ回る（.contact__body。幅の括りを持たず、箱の幅で決まる）。
+
+  送る欄が無いとき（受付を止めている・補助が動かない・紙）は、受付状況と表だけで立つ。表の見出しは
+  そのときも通る名前にする（「ほかの手」では、比べる相手が居ない）。受付状況は書いたときだけ出す。
+  小見出しはこのページの h1 の下の h2
 */
 export const Contact = ({
   lead,
   availability,
-  steps,
   form,
   ...links
 }: ContactLinks & {
   lead: string
   availability: AvailabilityValues
-  steps: Pair[]
   // 送る欄を出すか（src/routes/public/contact.ts の takesMail）
   form?: boolean
 }) => (
   <Screen id="contact" label="Contact">
     <SectionHead title="Contact" h1 />
     <div class="contact">
+      {lead ? (
+        <p class="contact__lead">
+          <Phrases text={lead} />
+        </p>
+      ) : null}
       <div class="contact__body">
-        <div class="contact__main">
-          {lead ? (
-            <p class="contact__lead">
-              <Phrases text={lead} />
-            </p>
-          ) : null}
-          <ContactList {...links} copy />
+        {form ? <MailForm email={links.email} /> : null}
+        <div class="contact__side">
+          <Availability site={availability} />
+          <div class="contact__ways">
+            <SideHeading text="Links" />
+            <ContactList {...links} copy />
+          </div>
         </div>
-        <Availability site={availability} />
       </div>
-      {form ? <MailForm email={links.email} /> : null}
-      <Steps pairs={steps} />
     </div>
   </Screen>
 )

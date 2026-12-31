@@ -26,13 +26,12 @@ import {
   （Turnstile など）は、公開ページの CSP（自分の補助1本だけ）を緩めるので、迷惑な送信が実際に
   来てから考える。
 
-  返すのは1文の字だけ。補助（site-behavior.ts の CONTACT_INIT）がそのまま欄の下に出す。
+  返すのは字だけ。補助（site-behavior.ts の CONTACT_INIT）がそのまま出す。届いたときの1行目は、
+  欄に替わって出る結果の見出しになる（app.css の .draft__answer::first-line）。
 */
 
 // 本文（1字は % 付きで最大 9 バイト）とほかの欄が入り、それより大きいものは読まずに断る
 const BODY_MAX = 16 * 1024
-
-const RETRY = 'Copy text で文面を写して、上のメールのアドレスへお送りください。'
 
 // 送る欄を出すか。受付を止めているあいだと、送る口の無い環境では出さない
 export const takesMail = (env: Env, site: Pick<SiteSettings, 'availability' | 'email'>) =>
@@ -58,7 +57,8 @@ export async function receiveMail(c: Context<AppEnv>) {
   const raw = await c.req.arrayBuffer()
   if (raw.byteLength > BODY_MAX) return c.text('文が長すぎます', 413)
   const form = new URLSearchParams(new TextDecoder().decode(raw))
-  if (form.get(MAIL_TRAP)) return c.text(`送れませんでした。${RETRY}`, 400)
+  if (form.get(MAIL_TRAP))
+    return c.text('送れませんでした。Copy text で文面を写して、メールでお送りください。', 400)
 
   const topic = MAIL_TOPICS.find(({ subject }) => subject === form.get('topic'))
   const email = (form.get('email') ?? '').trim()
@@ -87,8 +87,11 @@ export async function receiveMail(c: Context<AppEnv>) {
     // 書いた文やアドレスが理由の文に混ざることがあるので、符号だけを残す
     const code = error instanceof Error && 'code' in error ? String(error.code) : 'unknown'
     console.error(`contact: 送れなかった（${code}）`)
-    return c.text(`いま送れませんでした。${RETRY}`, 502)
+    return c.text(
+      `いま送れませんでした。書いた文は残っています。\nCopy text で写して、${site.email} へお送りください。`,
+      502,
+    )
   }
   const reply = site.availabilityReply ? `\n返信の目安は${site.availabilityReply}です。` : ''
-  return c.text(`お送りしました。${email} へ返信します。${reply}`)
+  return c.text(`お送りしました\n${email} へ返信します。${reply}`)
 }

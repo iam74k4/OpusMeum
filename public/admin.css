@@ -975,7 +975,6 @@ a.crumbs {
 }
 
 .link-row,
-.pair-row,
 .metric-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -995,24 +994,6 @@ a.crumbs {
 
 .link-row + .link-row {
   margin-top: var(--sp-4);
-}
-
-/*
-  見出しと説明の組の1行（AdminForm.tsx の PairRows。相談の流れ）。
-  リンクの組と同じ形: 600 未満は見出しと説明を積んで組と組のあいだを空け、600 以上は横1行
-  （見出しは短いので説明に幅を譲る）
-*/
-.pair-row {
-  row-gap: var(--sp-1);
-}
-
-.pair-row + .pair-row {
-  margin-top: var(--sp-4);
-}
-
-/* 説明の欄は2行ぶん（rows）の高さ。ほかの複数行の欄の下限（.input--area）は持たない */
-.pair-row .input--area {
-  min-height: 0;
 }
 
 /*
@@ -1475,13 +1456,7 @@ a.crumbs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* 見出しは説明の欄の1行目にそろえる（説明は2行の欄） */
-  .pair-row {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
-    align-items: start;
-  }
-
-  :is(.link-row, .pair-row) + :is(.link-row, .pair-row) {
+  .link-row + .link-row {
     margin-top: 0;
   }
 

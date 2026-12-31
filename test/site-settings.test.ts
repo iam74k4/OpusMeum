@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { loadSiteSettings, saveSiteSettings } from '../src/db/queries'
 import * as schema from '../src/db/schema'
-import { parsePairs } from '../src/lib/format'
 import { AVAILABILITY, SITE, SITE_SETTING_LIMITS, type SiteSettings } from '../src/site'
 import { ADMIN_BEHAVIOR } from '../src/ui/admin-behavior'
 import {
@@ -33,8 +32,6 @@ const configured: SiteSettings = {
   availabilityReply: '2日以内',
   availabilityHours: '平日の夜と土日',
   availabilityFormat: 'オンライン',
-  contactSteps:
-    'ご連絡 | メールで一言いただければ十分です。\nお話し | オンラインで30分ほど伺います。',
 }
 
 const plain = (html: string) => html.replace(/<[^>]*>/g, '')
@@ -44,16 +41,6 @@ const emptyAvailability = {
   availabilityReply: '',
   availabilityHours: '',
   availabilityFormat: '',
-}
-
-// サイト設定のフォームの形。相談の流れは組ごとの欄で送る（src/routes/admin/site-settings.tsx の readSiteForm）
-const siteForm = ({ contactSteps, ...rest }: SiteSettings) => {
-  const steps = parsePairs(contactSteps)
-  return form({
-    ...rest,
-    stepTitle: steps.map((step) => step.title),
-    stepText: steps.map((step) => step.text),
-  })
 }
 
 describe('サイト設定', () => {
@@ -74,7 +61,6 @@ describe('サイト設定', () => {
       availabilityReply: '',
       availabilityHours: '',
       availabilityFormat: '',
-      contactSteps: '',
     })
     await seedItem()
     for (const path of ['/', '/projects']) {
@@ -91,9 +77,7 @@ describe('サイト設定', () => {
 
   it('ログインと送信元の検査を通ってから編集できる', async () => {
     expect((await get('/admin/site')).status).toBe(303)
-    expect((await get('/admin/site', { method: 'POST', body: siteForm(configured) })).status).toBe(
-      303,
-    )
+    expect((await get('/admin/site', { method: 'POST', body: form(configured) })).status).toBe(303)
     const signed = await signIn()
     expect((await signed('/admin/site')).status).toBe(200)
     expect(await (await signed('/')).text()).toContain('class="top__admin" href="/admin/site"')
@@ -101,7 +85,7 @@ describe('サイト設定', () => {
       (
         await signed('/admin/site', {
           method: 'POST',
-          body: siteForm(configured),
+          body: form(configured),
           headers: { origin: 'https://other.example' },
         })
       ).status,
@@ -111,7 +95,7 @@ describe('サイト設定', () => {
 
   it('保存した文言と連絡先をすべての公開ページ・メタデータに反映する', async () => {
     const signed = await signIn()
-    const response = await signed('/admin/site', { method: 'POST', body: siteForm(configured) })
+    const response = await signed('/admin/site', { method: 'POST', body: form(configured) })
     expect(response.status).toBe(303)
     expect(response.headers.get('location')).toBe('/admin/site?saved=1')
     expect(await loadSiteSettings(db())).toEqual(configured)
@@ -161,7 +145,7 @@ describe('サイト設定', () => {
       (
         await signed('/admin/site', {
           method: 'POST',
-          body: siteForm({
+          body: form({
             ...configured,
             email: '',
             github: '',
@@ -189,7 +173,7 @@ describe('サイト設定', () => {
     const signed = await signIn()
     const response = await signed('/admin/site', {
       method: 'POST',
-      body: siteForm({ ...configured, heroLead: '' }),
+      body: form({ ...configured, heroLead: '' }),
     })
     expect(response.status).toBe(303)
     expect((await loadSiteSettings(db())).heroLead).toBe('')
@@ -395,7 +379,7 @@ describe('Discord', () => {
     for (const discord of ['@iam74k4', 'iam74k4#1234', 'https://discord.com/users/1', 'a']) {
       const response = await signed('/admin/site', {
         method: 'POST',
-        body: siteForm({ ...configured, discord }),
+        body: form({ ...configured, discord }),
       })
       expect(response.status, discord).toBe(400)
       expect(await response.text(), discord).toContain('Discord のユーザー名を入れてください')
@@ -439,7 +423,7 @@ describe('Discord', () => {
     ]) {
       const response = await signed('/admin/site', {
         method: 'POST',
-        body: siteForm({ ...configured, discordUrl }),
+        body: form({ ...configured, discordUrl }),
       })
       expect(response.status, discordUrl).toBe(400)
       expect(await response.text(), discordUrl).toContain('Discord のプロフィール')
@@ -451,7 +435,7 @@ describe('Discord', () => {
     ]) {
       const response = await signed('/admin/site', {
         method: 'POST',
-        body: siteForm({ ...configured, discordUrl }),
+        body: form({ ...configured, discordUrl }),
       })
       expect(response.status, discordUrl).toBe(303)
     }
@@ -459,12 +443,12 @@ describe('Discord', () => {
 })
 
 /*
-  Contact の受付状況（Availability）と相談の流れ（How it works）。どちらもサイト設定で書いた
-  ときだけ出す。受付の状態は選ぶだけで、文は src/site.ts の AVAILABILITY が決める。書く口は
+  Contact の受付状況（Availability）。サイト設定で書いたときだけ出す。受付の状態は選ぶだけで、
+  文は src/site.ts の AVAILABILITY が決める。書く口は
   サイト設定の1つだけ（概要にあった受付状況だけの保存は、概要ごと外した）
 */
-describe('受付状況と相談の流れ', () => {
-  it('書いた行だけを、連絡先の表の横（受付状況）と下（相談の流れ）に出す', async () => {
+describe('受付状況', () => {
+  it('書いた行だけを、連絡先の表の前に出す', async () => {
     await saveSiteSettings(db(), configured)
     await touch()
     const html = await okText('/contact')
@@ -476,18 +460,8 @@ describe('受付状況と相談の流れ', () => {
     expect(html).toContain('<dt lang="en">Response</dt><dd>2日以内</dd>')
     expect(html).toContain('<dt lang="en">Hours</dt><dd>平日の夜と土日</dd>')
     expect(html).toContain('<dt lang="en">Format</dt><dd>オンライン</dd>')
-    // 並びに意味がある組なので <ol>。番号は見た目だけ（読み上げは ol が渡す）
-    expect(html).toContain(
-      '<h2 class="side-head" lang="en">How it works</h2><ol class="pairs pairs--numbered">',
-    )
-    expect(html).toContain(
-      '<li class="pairs__item"><span class="pairs__number" aria-hidden="true">01</span><strong class="pairs__title">ご連絡</strong><span class="pairs__text">メールで一言いただければ十分です。</span></li>',
-    )
-    expect(html).toContain('<span class="pairs__number" aria-hidden="true">02</span>')
-    // 表 → 受付状況（同じ段の横）→ 相談の流れ（下の段）
-    expect(at('class="contact-list"')).toBeLessThan(at('class="availability"'))
-    expect(at('class="availability"')).toBeLessThan(at('class="steps"'))
-    expect(at('class="contact__body"')).toBeLessThan(at('class="availability"'))
+    expect(at('class="contact__side"')).toBeLessThan(at('class="availability"'))
+    expect(at('class="availability"')).toBeLessThan(at('class="contact-list"'))
     // ページの h1 は1つのまま
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1)
   })
@@ -498,14 +472,12 @@ describe('受付状況と相談の流れ', () => {
       availability: '',
       availabilityHours: '',
       availabilityFormat: '',
-      contactSteps: '',
     })
     await touch()
     const some = await okText('/contact')
     expect(some).toContain('<dt lang="en">Response</dt>')
     expect(some).not.toContain('<dt lang="en">Status</dt>')
     expect(some).not.toContain('<dt lang="en">Hours</dt>')
-    expect(some).not.toContain('class="steps"')
 
     await saveSiteSettings(db(), { ...configured, ...emptyAvailability })
     await touch()
@@ -523,53 +495,37 @@ describe('受付状況と相談の流れ', () => {
     const signed = await signIn()
     const response = await signed('/admin/site', {
       method: 'POST',
-      body: siteForm({ ...configured, availability: 'busy' }),
+      body: form({ ...configured, availability: 'busy' }),
     })
     expect(response.status).toBe(400)
     expect(await response.text()).toContain('受付の状態を選び直してください')
   })
 
-  it('相談の流れは見出しと説明の組の欄で受け、説明だけの行と見出しの「|」は何行目かを言って止める', async () => {
+  it('相談の流れ（How it works）は外した。前に入れた行が D1 に残っていても、出さず、保存も止めない', async () => {
+    await saveSiteSettings(db(), configured)
+    await db()
+      .insert(schema.settings)
+      .values({ key: 'site.contactSteps', value: 'ご連絡 | メールで。' })
+    await touch()
+    const html = await okText('/contact')
+    expect(html).not.toContain('How it works')
+    expect(html).not.toContain('ご連絡')
     const signed = await signIn()
-    const sent = await signed('/admin/site', {
+    const page = await (await signed('/admin/site')).text()
+    expect(page).not.toContain('相談の流れ')
+    const saved = await signed('/admin/site', {
       method: 'POST',
-      body: form({
-        ...configured,
-        contactSteps: '',
-        stepTitle: ['ご連絡', '', 'お話し'],
-        stepText: ['メールで。', '', 'オンラインで。'],
-      }),
+      body: form({ ...configured, availabilityReply: '3日以内' }),
     })
-    expect(sent.status).toBe(303)
-    // 空いた行は畳み、1行1件の形で持つ
-    expect((await loadSiteSettings(db())).contactSteps).toBe(
-      'ご連絡 | メールで。\nお話し | オンラインで。',
-    )
-
-    const before = await loadSiteSettings(db())
-    const broken = await signed('/admin/site', {
-      method: 'POST',
-      body: form({
-        ...configured,
-        contactSteps: '',
-        stepTitle: ['ご連絡', '', 'a|b'],
-        stepText: ['メールで。', '説明だけ', 'x'],
-      }),
-    })
-    expect(broken.status).toBe(400)
-    const page = await broken.text()
-    expect(page).toContain('2 行目は見出しを入れてください')
-    expect(page).toContain('3 行目の見出しに「|」は使えません')
-    // 打った説明は欄に残して返す
-    expect(page).toMatch(/<textarea[^>]*>説明だけ<\/textarea>/)
-    expect(await loadSiteSettings(db())).toEqual(before)
+    expect(saved.status).toBe(303)
+    expect((await loadSiteSettings(db())).availabilityReply).toBe('3日以内')
   })
 
   it('サイト設定の節は、触れると横の完成形をその欄が出る画面へ替える', async () => {
     const signed = await signIn()
     const page = await (await signed('/admin/site')).text()
     expect(page).toContain('<section class="form-section" data-preview-screen="hero">')
-    expect(page.match(/data-preview-screen="contact"/g)).toHaveLength(3)
+    expect(page.match(/data-preview-screen="contact"/g)).toHaveLength(2)
     // 替えるのは管理画面の補助（許可したハッシュの1本）。補助が動かなければ頭の選択で選ぶ
     expect(ADMIN_BEHAVIOR).toContain("document.querySelectorAll('[data-preview-screen]')")
     // 画面を自分のことで説明する箱（「表示される場所」）と、公開サイトへの重ねた押し手は置かない
@@ -578,25 +534,6 @@ describe('受付状況と相談の流れ', () => {
     // たまにしか開かない画面は、ナビではなく足元から
     expect(page).toContain('<a href="/admin/media">画像と容量 →</a>')
     expect(page).toContain('<a href="/admin/account">アカウント →</a>')
-  })
-
-  it('組の説明の欄は2行。打った改行は文の継ぎ目に畳んで1組1行で持つ', async () => {
-    const signed = await signIn()
-    const sent = await signed('/admin/site', {
-      method: 'POST',
-      body: form({
-        ...configured,
-        contactSteps: '',
-        stepTitle: ['ご連絡'],
-        stepText: ['メールで、\r\nやりたいことを一言。\r\nDiscord\r\nでも。'],
-      }),
-    })
-    expect(sent.status).toBe(303)
-    expect((await loadSiteSettings(db())).contactSteps).toBe(
-      'ご連絡 | メールで、やりたいことを一言。 Discord でも。',
-    )
-    const page = await (await signed('/admin/site')).text()
-    expect(page).toMatch(/<textarea class="input input--area" name="stepText" rows="2"/)
   })
 
   it('受付状況だけを書く口は無い（書くのはサイト設定の1か所）', async () => {

@@ -149,7 +149,7 @@
     英大文字の見出しと札の書体（上の @font-face の OpusMeum Display。ロゴの OPUS・MEUM と同じ字で、
     A は横棒の無い Λ）。大文字・数字といくつかの記号だけを持ち、小文字も大文字の形で出す。
     掛けるのは字を大文字にして字間を取る札（節と章の見出し・On repeat・名前のローマ字・
-    連絡先と受付の札・技術の英字の小見出し・ADMIN）と、数字だけの札（件数・相談の流れの番号）
+    連絡先と受付の札・技術の英字の小見出し・ADMIN）と、数字だけの札（件数）
     だけ——目次・押し手・作品名のように大文字と小文字で組むものは --font-display のまま。
     持たない字（& など）は後ろの Poppins に落ちる。読み上げと検索には書いた字のまま渡る
   */
@@ -378,26 +378,17 @@
   /* 足元の行き先のアイコンの大きさ（.socials。字を添えずアイコンだけで並べる。連絡先の表の札の印も同じ） */
   --social-icon: 18px;
   /*
-    Contact の連絡先の表（.contact-list）の札の列。印と「INSTAGRAM」（字間込みで約 123px）が1行に
-    入り、電話の幅（375）でもメールのアドレス（約 194px）を折らずに残せる幅。広げるとアドレスが
-    「gmail.co / m」と折れた
+    連絡先の表（.contact-list）の札の列。印と「INSTAGRAM」（字間込みで約 123px）が1行に入る幅
   */
   --contact-label: 126px;
   /*
-    Contact の上の段（.contact__body）。誘いの1文と表（.contact__main）と受付状況
-    （.availability）は、2つの下限の和が入る幅なら横に並び、入らなければ受付状況が表の下へ回る
-    （1180 以上の画面で横、それより狭い幅では縦）。表の下限は、メールの行（札・アドレス・矢印・
-    写す手）が折れずに入る幅。400px のころは、横に並んだ iPad の幅でアドレスが「gmail.c / om」と
-    折れた。受付状況の札の列は Response が1行に入る幅
+    Contact の2つの列（.contact__body）の下限。送る欄（.draft）と、受付状況・連絡先の表の列
+    （.contact__side）は、和が入る幅なら横に並び、入らなければ列が欄の下へ回る。列の下限は、
+    メールの行（札・アドレス・写す手）が折れずに入る幅。受付状況の札の列は Response が1行に入る幅
   */
-  --contact-main: 456px;
-  --availability-col: 304px;
+  --contact-form: 440px;
+  --contact-side: 336px;
   --availability-label: 104px;
-  /*
-    見出しと説明の組（.pairs。相談の流れ）の1列の幅の下限。1440 の本文の
-    列で相談の流れの4つが1行に並び、900 前後で2列、電話で1列
-  */
-  --pair-col: 200px;
   /*
     個人ページの About の小見出しの塊（Work / Personal。.story-parts--columns）の1列の幅の下限。
     1280 以上の本文の列で2列に並び、900 前後と電話では縦に積む。1列は1行約24字以上
@@ -1548,8 +1539,8 @@ body[data-site] > .frame {
   .doc__head,
   .gallery__description,
   .career :is(.title, .org, .career__item),
-  .pairs :is(.pairs__title, .pairs__text),
-  .availability dd
+  .availability dd,
+  .draft :is(.draft__help, .draft__note)
 ) {
   word-break: auto-phrase;
   text-wrap: pretty;
@@ -3586,61 +3577,6 @@ body[data-site] > .frame {
 }
 
 /*
-  見出しと説明の組の並び（components.tsx の PairList。相談の流れ）。並べる
-  幅があれば横に並べ（1列が --pair-col 以上入るとき）、無ければ縦に積む。組ごとに上へ1本の
-  罫線（一覧の行と同じ --line）——折り返しても、どの組も同じ形で始まる。箱（枠・面）には
-  入れない。見出しは本文の字の太字、説明は一段小さく淡い字
-*/
-.pairs {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--pair-col)), 1fr));
-  gap: var(--sp-5) var(--sp-7);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* 組が4つのときは、3つと1つに分けない（4列に足りない幅では2列） */
-@container contact (min-width: 440px) and (max-width: 895px) {
-  .pairs:has(> :nth-child(4):last-child) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.pairs__item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  padding-top: var(--sp-5);
-  border-top: 1px solid var(--line);
-}
-
-.pairs__title {
-  font-size: var(--fs-md);
-  font-weight: 600;
-  line-height: 1.5;
-}
-
-.pairs__text {
-  color: var(--ink-mid);
-  font-size: var(--fs-sm);
-  line-height: 1.8;
-}
-
-/*
-  相談の流れ（components.tsx の Steps）。組の頭に番号（01・02 …。並びは <ol> が読み上げに
-  渡すので、番号は見た目だけ）。番号は数字の札と同じ --font-caps
-*/
-.pairs__number {
-  color: var(--ink-mid);
-  font-family: var(--font-caps);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  letter-spacing: var(--track-caption);
-  font-variant-numeric: tabular-nums;
-}
-
-/*
   段落の中の小さな Markdown（components.tsx の Note の rich。src/lib/markdown.ts）。紹介文・
   作品の本文・メモだけが持つ。
 
@@ -4024,22 +3960,24 @@ body[data-site] > .frame {
 /* --- Contact --- */
 
 /*
-  サイトの並びの最後のページ（components.tsx の Contact）。見出し（Contact）の下に、
-  誘いの1文と連絡先の表を置く。ほかのページと同じ節で、見出しの錨を持つ（「ページの外枠」）。
-  箱（枠・面・影）には入れない。
+  サイトの並びの最後のページ（components.tsx の Contact）。見出し（Contact）の下に誘いの1文、
+  続けて送る欄（.draft）と、受付状況・連絡先の表の列（.contact__side）。ほかのページと同じ節で、
+  見出しの錨を持つ（「ページの外枠」）。箱（枠・面・影）には入れない——枠を持つのは書く欄だけ。
 */
 .contact {
-  container: contact / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--sp-7);
   min-width: 0;
 }
 
+.contact__lead {
+  max-width: var(--measure);
+}
+
 /*
-  上の段: 誘いの1文と表（.contact__main）の横に受付状況（.availability）。2つの下限
-  （--contact-main・--availability-col）の和が入る幅なら横に並べ、入らなければ受付状況が
-  表の下へ回る（折り返し。幅の括りを持たない）。横に並ぶときの幅は 3 : 2
+  2つの列。下限（--contact-form・--contact-side）の和が入る幅なら横に並べ、入らなければ列が
+  欄の下へ回る（折り返し。幅の括りを持たない）。横に並ぶときの幅は 3 : 2
 */
 .contact__body {
   display: flex;
@@ -4048,44 +3986,51 @@ body[data-site] > .frame {
   gap: var(--sp-7);
 }
 
-.contact__main {
+/*
+  受付状況と連絡先の表。列が細ければ縦に積み、広ければ（欄の下へ回った iPad の幅・送る欄の無い
+  とき）横に並ぶ
+*/
+.contact__side {
   display: flex;
-  flex: 3 1 var(--contact-main);
-  flex-direction: column;
+  flex: 2 1 var(--contact-side);
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--sp-6);
+  gap: var(--sp-7);
   min-width: 0;
 }
 
-.contact__lead {
-  margin: 0;
+.contact__side > * {
+  flex: 1 1 var(--contact-side);
+  min-width: 0;
 }
 
 /*
-  受付状況（components.tsx の Availability）。札（Status・Response・Hours・Format）と中身の
-  行を罫線で区切る（連絡先の表と同じ --line と札の字）。中身は本文の字——行き先の表より
-  一段静かにして、表を主役のままにする
+  受付状況（components.tsx の Availability）と連絡先の表（ContactList）。どちらも札と中身の行を罫線で
+  区切った同じ形の表で、札は節の見出しと同じ英大文字の書体（--font-caps）、中身は本文の字。行き先を
+  一覧の行の題の大きさで見せていたころは、同じ名前が大きな字で5つ並び、電話では送る欄が
+  1画面ぶん下へ押されていた
 */
-.availability {
-  flex: 2 1 var(--availability-col);
-  min-width: 0;
-}
-
-.availability__list {
+.availability__list,
+.contact-list {
   margin: 0;
   border-top: 1px solid var(--line);
 }
 
-.availability__row {
+.availability__row,
+.contact-list__row {
   display: grid;
-  grid-template-columns: var(--availability-label) minmax(0, 1fr);
-  align-items: baseline;
   gap: var(--sp-3);
   padding-block: var(--sp-4);
   border-bottom: 1px solid var(--line);
 }
 
-.availability dt {
+.availability__row {
+  grid-template-columns: var(--availability-label) minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.availability dt,
+.contact-list dt {
   color: var(--ink-mid);
   font-family: var(--font-caps);
   font-size: var(--fs-meta);
@@ -4094,7 +4039,9 @@ body[data-site] > .frame {
   text-transform: uppercase;
 }
 
-.availability dd {
+.availability dd,
+.contact-list dd {
+  min-width: 0;
   margin: 0;
   font-size: var(--fs-base);
   line-height: 1.7;
@@ -4123,86 +4070,39 @@ body[data-site] > .frame {
 }
 
 /*
-  表と受付状況が横に並ぶ幅（--contact-main + --availability-col + 間 --sp-7 = 792px。クエリの
-  条件には段を書けないので、和をここに書く）では、2つの表の上の罫線を同じ高さにそろえる。
-  上の段に誘いの1文と受付状況の見出し、下の段に連絡先の表と受付状況の行を置く格子にする
-  （.contact__main と .availability の箱を外して、中身を格子に並べる）。並ばない幅は上の
-  折り返しのまま
+  連絡先の表の行。行き先は字で見せる（アドレスと @名前。紙に刷っても残る）。行の面ごと押せる——
+  リンクの ::before を行いっぱいに被せる（一覧の行の題の覆いと同じ）。矢印は行の右端で、メールは →、
+  外のサイト（別タブ）は ↗。札の頭に足元と同じ印（大きさも足元と同じ --social-icon）。札は1行なので
+  行の縦の真ん中に置く（印は字のベースラインを持たず、ベースラインでそろえると札が下へずれる）。
+  サポートのページ（.doc-contact）も同じ表を置くので、幅は表を入れる箱が自分で持つ（ways）
 */
-@container contact (min-width: 792px) {
-  .contact__body {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: var(--sp-6) var(--sp-7);
-  }
-
-  .contact__main,
-  .availability {
-    display: contents;
-  }
-
-  .contact__lead {
-    grid-area: 1 / 1;
-  }
-
-  .contact-list {
-    grid-area: 2 / 1;
-  }
-
-  .availability > .side-head {
-    grid-area: 1 / 2;
-    align-self: end;
-    margin-bottom: 0;
-  }
-
-  .availability__list {
-    grid-area: 2 / 2;
-  }
+.contact__ways,
+.doc-contact {
+  container: ways / inline-size;
 }
 
-/*
-  連絡先の表（components.tsx の Contact）。600 以上は行が「札（Email・GitHub …）| 行き先」の
-  2列で、600 未満は札の下に行き先を積む（行き先の字が大きいので、札の列と並べると電話の幅で
-  メールのアドレスが途中で折れる）。行と行のあいだは罫線（一覧の行と同じ --line）。札は節の
-  見出しと同じ英大文字の書体（--font-caps）。行き先は字で見せ（アドレスと @名前。紙に刷っても残る）、
-  一覧の行の題と同じ段・同じ書体で組む——このページの主役は表で、本文の字の大きさのままでは
-  下に空いた白に負けた。行の面ごと押せる——リンクの ::before を行いっぱいに被せる（一覧の行の
-  題の覆いと同じ）。矢印は行の右端で、メールは →、外のサイト（別タブ）は ↗。札の列の幅は
-  :root の --contact-label。札の頭に足元と同じ印（大きさも足元と同じ --social-icon）。
-  2列のときの札は1行なので、行の縦の真ん中に置く（印は字のベースラインを持たず、
-  ベースラインでそろえると札が下へずれる）
-*/
 .contact-list {
-  width: min(100%, 40em);
-  border-top: 1px solid var(--line);
-}
-
-/* Contact のページでは、下に続く受付状況・下書きと右端をそろえる */
-.contact__main > .contact-list {
-  width: 100%;
+  max-width: var(--measure);
 }
 
 .contact-list__row {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: baseline;
-  gap: var(--sp-3);
+  grid-template-columns: var(--contact-label) minmax(0, 1fr);
+  align-items: center;
   min-height: var(--tap);
-  padding-block: var(--sp-5);
-  border-bottom: 1px solid var(--line);
+}
+
+/* いちばん狭い電話（320）では札の下に行き先を積む（札の横では、アドレスが途中で折れる） */
+@container ways (max-width: 310px) {
+  .contact-list__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .contact-list dt {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  color: var(--ink-mid);
-  font-family: var(--font-caps);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  letter-spacing: var(--track-caption);
-  text-transform: uppercase;
 }
 
 .contact-list dt svg {
@@ -4212,12 +4112,6 @@ body[data-site] > .frame {
 }
 
 .contact-list dd {
-  min-width: 0;
-  font-family: var(--font-display);
-  font-size: var(--fs-display-xs);
-  font-weight: 500;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 
@@ -4248,9 +4142,6 @@ body[data-site] > .frame {
   content: '↗';
   flex-shrink: 0;
   color: var(--ink-weak);
-  font-family: var(--font-sans);
-  font-size: var(--fs-lg);
-  font-weight: 400;
   transition:
     color var(--dur-fast) var(--ease),
     translate var(--dur-spring) var(--ease-spring);
@@ -4273,7 +4164,7 @@ body[data-site] > .frame {
 .contact-list dd:has(> .contact-list__copy) {
   display: flex;
   align-items: center;
-  gap: var(--sp-5);
+  gap: var(--sp-3);
 }
 
 .contact-list dd:has(> .contact-list__copy) > .contact-list__link {
@@ -4281,8 +4172,8 @@ body[data-site] > .frame {
   min-width: 0;
 }
 
-/* いちばん狭い電話（320）では、アドレスを1行に残すために矢印を外す（写す手は残す） */
-@container contact (max-width: 310px) {
+/* 狭い列では、アドレスを1行に残すために矢印を外す（写す手は残す） */
+@container ways (max-width: 356px) {
   .contact-list__link[href^='mailto:']::after {
     display: none;
   }
@@ -4294,7 +4185,7 @@ body[data-site] > .frame {
   flex: none;
   min-width: var(--copy-w);
   min-height: var(--tap);
-  margin-block: calc(var(--sp-3) * -1);
+  margin-block: calc(var(--sp-4) * -1);
   padding: 0;
   border: 0;
   background: none;
@@ -4308,27 +4199,41 @@ body[data-site] > .frame {
 }
 
 /*
-  相談のメール（components.tsx の MailForm）。種類は角の立った札で、選んだ1つを墨で塗る。その下は
-  1通のメールの姿をした紙（.draft__paper）——頭に To・From・Subject、続けて本文を書く。枠は紙の1本だけで、
-  返信先と本文の欄は自分の枠を持たない（書いているあいだは、紙の枠が濃くなる）。手がかり（.draft__cue）は、狭い画面では紙の足元に並ぶ語、広い画面では
-  紙の右の列に説明つきで縦に並ぶ（列の幅は上の段の表と受付状況と同じ 3 : 2。下の @container）。
-  出し入れは hidden（補助が動くときだけ現れる）
+  相談のメール（components.tsx の MailForm）。種類は角の立った札で、選んだ1つを墨で塗る。その下の紙
+  （.draft__paper）に、返信先と本文を書く。枠は紙の1本だけで、返信先と本文の欄は自分の枠を持たない
+  （書いているあいだは、紙の枠が濃くなる）。手がかり（.draft__cue）は紙の足元に2列で並び、紙が広ければ
+  説明を添える（下の @container）。出し入れは hidden（補助が動くときだけ現れる）
 */
 .contact-list__copy[hidden],
 .draft[hidden],
+.draft__form[hidden],
 .draft__cues[hidden],
-.draft__copy[hidden] {
+.draft__copy[hidden],
+.draft__done[hidden] {
   display: none;
 }
 
 .draft {
+  container: draft / inline-size;
+  flex: 3 1 var(--contact-form);
+  min-width: 0;
+}
+
+/*
+  補助が欄を出すまでのあいだ、欄の場所だけを空けておく——欄はページの頭にあるので、空けておかないと、
+  出た瞬間に下の受付状況と表が1画面ぶん押し下げられる。補助が動かない（scripting: none）なら空けない
+*/
+@media (scripting: enabled) {
+  .draft[hidden] {
+    display: block;
+    visibility: hidden;
+  }
+}
+
+.draft__form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-4);
-}
-
-.draft > .side-head {
-  margin-bottom: 0;
 }
 
 .draft__topics {
@@ -4394,25 +4299,15 @@ body[data-site] > .frame {
 }
 
 .draft__head {
-  --draft-row: 53px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  margin: 0;
-  padding-inline: var(--sp-5);
-}
-
-/* どの行も同じ高さ（和文の件名と欧文のアドレスでは、字の高さが違う） */
-.draft__head > * {
   display: flex;
   align-items: center;
-  min-height: var(--draft-row);
-  margin: 0;
-  padding-block: var(--sp-4);
+  gap: var(--sp-5);
+  margin-inline: var(--sp-5);
   border-bottom: 1px solid var(--line);
 }
 
-.draft__head dt {
-  padding-inline-end: var(--sp-5);
+.draft__label {
+  flex: none;
   color: var(--ink-mid);
   font-family: var(--font-caps);
   font-size: var(--fs-meta);
@@ -4421,26 +4316,19 @@ body[data-site] > .frame {
   text-transform: uppercase;
 }
 
-.draft__head dd {
-  font-size: var(--fs-md);
-  overflow-wrap: anywhere;
-}
-
 /* 返信先の欄。行いっぱいを押せるように、行の上下の余白は欄が持つ */
-.draft__head dd:has(> .draft__from) {
-  padding-block: 0;
-}
-
 .draft__from {
-  width: 100%;
-  min-height: calc(var(--draft-row) - 1px);
-  padding: 0;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: var(--sp-4) 0;
   border: 0;
   border-radius: 0;
   outline: none;
   background: none;
   color: var(--ink);
   font: inherit;
+  font-size: var(--fs-md);
 }
 
 /* 欄は書いた行数だけ伸びる（field-sizing を知らないブラウザでは、角をつまんで広げる） */
@@ -4480,8 +4368,8 @@ body[data-site] > .frame {
 }
 
 .draft__cues {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: var(--sp-5);
   margin: 0 var(--sp-5);
   padding: var(--sp-3) 0;
@@ -4533,9 +4421,10 @@ body[data-site] > .frame {
   gap: var(--sp-4);
 }
 
-.draft__copy {
+.draft__copy,
+.draft__again {
   min-height: var(--tap);
-  padding: 0 var(--sp-3);
+  padding: 0;
   border: 0;
   background: none;
   color: var(--ink-mid);
@@ -4572,8 +4461,11 @@ button.cta[aria-disabled] {
   clip-path: inset(50%);
 }
 
+/* 届かなかった理由。押した Send のすぐ上に出す（下に出すと、電話では画面の外に落ちて気づけない） */
 .draft__help {
   margin: 0;
+  padding-inline-start: var(--sp-5);
+  border-inline-start: var(--rule-bold) solid var(--ink);
   white-space: pre-line;
   font-size: var(--fs-base);
   line-height: 1.7;
@@ -4583,44 +4475,37 @@ button.cta[aria-disabled] {
   display: none;
 }
 
-/* 手がかりの説明が2行に折れずに入る幅で、手がかりを紙の右の列へ */
-@container contact (min-width: 692px) {
-  .draft__paper {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    grid-template-rows: auto 1fr;
-    column-gap: var(--sp-7);
-  }
+/* 届いたときは、欄がこの紙に替わる（フォーカスもここへ移る）。1行目が見出し */
+.draft__done {
+  padding: var(--sp-6) var(--sp-5) var(--sp-4);
+  border: 1px solid var(--line-strong);
+}
 
+.draft__answer {
+  margin: 0 0 var(--sp-4);
+  white-space: pre-line;
+  font-size: var(--fs-base);
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.draft__answer::first-line {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+/* 種類の札の4つが1行に入る幅（狭ければ2つずつ） */
+@container draft (min-width: 420px) {
   .draft__topics {
     display: flex;
     flex-wrap: wrap;
   }
+}
 
-  .draft__head,
-  .draft__text,
-  .draft__count {
-    padding-inline-end: 0;
-  }
-
-  .draft__cues {
-    display: grid;
-    grid-area: 1 / 2 / span 2;
-    align-content: start;
-    margin: 0;
-    padding: 0 var(--sp-5) 0 0;
-    border: 0;
-  }
-
-  .draft__cues > li {
-    border-bottom: 1px solid var(--line);
-  }
-
-  .draft__cues > li:last-child {
-    border-bottom: 0;
-  }
-
+/* 手がかりの説明が2行に折れずに入る幅で、説明を添える */
+@container draft (min-width: 520px) {
   .draft__cue {
-    padding-block: var(--sp-4);
+    padding-block: var(--sp-3);
   }
 
   .draft__hint {
@@ -4682,16 +4567,6 @@ button.cta[aria-disabled] {
   /* さがす欄は絞り込みの右に、決まった幅で（600 未満は次の行で幅いっぱい） */
   .finder {
     max-width: var(--finder-w);
-  }
-
-  /* 連絡先の表: 札の列を左に立て、行き先をその右に並べる（600 未満は札の下に積む） */
-  .contact-list__row {
-    grid-template-columns: var(--contact-label) minmax(0, 1fr);
-    gap: var(--sp-4);
-  }
-
-  .contact-list dt {
-    align-self: center;
   }
 
   /*
@@ -4810,6 +4685,7 @@ button.cta[aria-disabled] {
 .member:active,
 .back:active,
 .draft__topic:active,
+.draft__again:active,
 .draft__cue:active:enabled {
   scale: var(--press);
 }
@@ -4904,7 +4780,8 @@ button.cta[aria-disabled] {
   }
 
   .draft__cue:enabled:hover::before,
-  .draft__copy:hover {
+  .draft__copy:hover,
+  .draft__again:hover {
     color: var(--ink);
   }
 
@@ -5008,7 +4885,7 @@ button.cta[aria-disabled] {
   }
 
   .finder__input,
-  .draft__head dd,
+  .draft__from,
   .draft__text {
     font-size: var(--touch-field);
   }
@@ -5313,46 +5190,26 @@ button.cta[aria-disabled] {
 }
 
 /*
-  締めの幕開け。Contact は入口と対のページなので、同じ rise と同じ間で、誘いの1文 → 表の行
-  （受付状況は表の最後の行と一緒）→ 相談の流れの順に1回だけ下から入る。表は最初の画面に収まるので、一覧の行のような画面に入るときの動き
-  （view()）では動かない。サポートのページの表（.doc-contact）は本文の続きなので動かさない
+  締めの幕開け。Contact は入口と対のページなので、同じ rise と同じ間で、誘いの1文 → 送る欄 →
+  受付状況 → 連絡先の表の順に1回だけ下から入る。一覧の行のような画面に入るときの動き（view()）では
+  動かない。サポートのページの表（.doc-contact）は本文の続きなので動かさない
 */
-.contact__main > .contact__lead,
-.contact .contact-list__row,
-.contact :is(.availability > *, .draft, .steps) {
+.contact__lead,
+.contact__body > .draft,
+.contact__side > * {
   animation: rise var(--dur-reveal) var(--ease) both;
 }
 
-/*
-  受付状況は表の最後の行と一緒に、相談の流れはそのあと。表の途中と一緒にすると、狭い画面
-  （受付状況が表の下に回る）で、まだ現れていない表の行より下の受付状況が先に入った
-*/
-.contact .availability > * {
-  animation-delay: calc(var(--stagger) * 5);
-}
-
-.contact :is(.draft, .steps) {
-  animation-delay: calc(var(--stagger) * 6);
-}
-
-.contact .contact-list__row:nth-child(1) {
+.contact__body > .draft {
   animation-delay: var(--stagger);
 }
 
-.contact .contact-list__row:nth-child(2) {
+.contact__side > .availability {
   animation-delay: calc(var(--stagger) * 2);
 }
 
-.contact .contact-list__row:nth-child(3) {
+.contact__side > .contact__ways {
   animation-delay: calc(var(--stagger) * 3);
-}
-
-.contact .contact-list__row:nth-child(4) {
-  animation-delay: calc(var(--stagger) * 4);
-}
-
-.contact .contact-list__row:nth-child(n + 5) {
-  animation-delay: calc(var(--stagger) * 5);
 }
 
 /*
@@ -6177,6 +6034,11 @@ body[data-opening] .top > .brand {
   この節はファイルの末尾に置く（素の規則より後ろに書いて上書きする）
 */
 @media (forced-colors: active) {
+  /* 押し手の縁は影で描いてあり、強制色では消える（押せる面の形が分からない）。枠線に替える */
+  .cta {
+    border: 1px solid;
+  }
+
   /* SVG は自分に掛けた色を強制色でも持ち続ける（黒い地に墨のロゴが沈んだ） */
   .tech__logo {
     color: CanvasText;

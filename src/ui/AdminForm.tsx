@@ -1,5 +1,4 @@
 import type { Child } from 'hono/jsx'
-import { headlineText, type Pair, pairsText, str } from '../lib/format'
 import { AVAILABILITY, SITE_SETTING_LIMITS, type SiteSettings } from '../site'
 
 /*
@@ -373,92 +372,6 @@ export const SlugRedirects = (props: {
       </span>
     </fieldset>
   ) : null
-
-/*
-  見出しと説明の組を1行ずつ受ける欄（Contact の「相談の流れ」）。「見出し | 説明」の書き方を覚えなくても直せるように、組ごとに2つの欄を並べる
-  （作品のリンクの欄と同じ形。行を足すのは AddRow）。保存する形は1行1件のテキスト
-  （src/lib/format.ts の pairsText）で、読むのは readPairRows。
-
-  持っている組を全部と、空いた行を足して出す（rows まで。持っている組が rows 以上なら空いた
-  行を1つ）——持っている組を切って出すと、出なかった組が保存で黙って消える。name は保存する
-  欄の名前（知らせの鍵）、field は送る欄の名前の頭（step → stepTitle / stepText）
-*/
-export const PairRows = (props: {
-  legend: string
-  name: string
-  field: string
-  pairs: Pair[]
-  rows: number
-  titlePlaceholder?: string
-  textPlaceholder?: string
-  hint?: string
-  error?: string
-}) => {
-  const blank = { title: '', text: '' }
-  const rows = [
-    ...props.pairs,
-    ...Array.from({ length: Math.max(1, props.rows - props.pairs.length) }, () => blank),
-  ]
-  return (
-    <fieldset class="field field--wide fieldset" aria-describedby={describedBy(props)}>
-      <legend class="field__label">{props.legend}</legend>
-      {rows.map((pair, index) => {
-        // 弾いたあとの描き直しでだけ、通らなかった行に印を付ける（説明だけで見出しの無い行）
-        const bad = Boolean(props.error) && (!pair.title || pair.title.includes('|')) && pair.text
-        return (
-          <div class="pair-row" key={index}>
-            <input
-              class={bad ? 'input input--error' : 'input'}
-              type="text"
-              name={`${props.field}Title`}
-              value={pair.title}
-              placeholder={props.titlePlaceholder}
-              aria-label={`${props.legend} ${index + 1} の見出し`}
-            />
-            {/*
-              説明は2行の欄（1行の欄では、長い説明が欄の幅で切れて全文が見えなかった）。保存の形は
-              1組1行なので、打った改行は readPairRows が文の継ぎ目に畳む
-            */}
-            <textarea
-              class="input input--area"
-              name={`${props.field}Text`}
-              rows={2}
-              placeholder={props.textPlaceholder}
-              aria-label={`${props.legend} ${index + 1} の説明`}
-            >
-              {pair.text}
-            </textarea>
-          </div>
-        )
-      })}
-      <AddRow rows=".pair-row" />
-      <Feedback name={props.name} error={props.error} hint={props.hint} />
-    </fieldset>
-  )
-}
-
-/*
-  PairRows の欄を読む。空いた行は畳み、見出しの無い行（説明だけ）と見出しに「|」のある行は
-  何行目かを言って返す——「|」は保存の形の区切りなので、見出しに入ると説明が黙って割れる。
-  返す text は弾いたときもそのまま描き直せる形（見出しの無い行も「| 説明」で残す）
-*/
-export function readPairRows(form: FormData, field: string): { text: string; error?: string } {
-  const titles = form.getAll(`${field}Title`).map((value) => str(value))
-  // 説明の欄は複数行。改行は継ぎ目に畳む（和文どうしは詰め、欧文が隣なら半角の空き。headlineText）
-  const texts = form.getAll(`${field}Text`).map((value) => headlineText(str(value)))
-  const pairs: Pair[] = []
-  const problems: string[] = []
-  for (let index = 0; index < Math.max(titles.length, texts.length); index += 1) {
-    const title = titles[index] ?? ''
-    const text = texts[index] ?? ''
-    if (!title && !text) continue
-    if (!title) problems.push(`${index + 1} 行目は見出しを入れてください`)
-    else if (title.includes('|')) problems.push(`${index + 1} 行目の見出しに「|」は使えません`)
-    pairs.push({ title, text })
-  }
-  const text = pairsText(pairs)
-  return problems.length ? { text, error: `${problems.join('。')}。` } : { text }
-}
 
 /*
   受付状況の4つの欄（Contact の Availability。サイト設定に置く）。
