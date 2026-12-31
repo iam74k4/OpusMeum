@@ -330,26 +330,41 @@ describe('名乗り', () => {
       （実際にそう書いて通ってしまった）。ファイルの中身は
       vitest.config.ts の assetPlugin が渡す。
 
-      どちらも輪郭の path と塗り（favicon の地のグラデーション）だけで、絵も外のものも抱えない（public/_headers の CSP は
+      どちらも輪郭の path と塗り（favicon の地と輪のグラデーション）だけで、絵も外のものも抱えない（public/_headers の CSP は
       何も読み込ませない）
     */
     expect(wordmarkFile).toBe(wordmarkSvg())
-    expect(faviconFile).toBe(iconSvg())
+    expect(faviconFile).toBe(iconSvg('tab'))
     for (const file of [wordmarkFile, faviconFile]) {
       expect(file).not.toMatch(/<image|data:|href=/)
     }
-    // favicon は Projects の OpusMeum のアイコンと同じく角を丸め、iPhone のホーム画面は丸めない
+    // favicon は角を丸め、iPhone のホーム画面は丸めない
     // （iOS が同じ角丸で切り抜き、透明の角は黒く塗る。src/ui/logo.ts の iconSvg）
     expect(faviconFile).toContain(` rx="${ICON.radius}"`)
-    expect(iconSvg('square')).not.toContain(' rx=')
-    // 印は壁に掛けた額と落款の絵。直線（額・紐・落款）と、釘の正円1つだけで描く（弧も曲線も持たない）
-    for (const [, d = ''] of faviconFile.matchAll(/<path d="([^"]+)"/g)) {
-      expect(d).toMatch(/^[MLHVZ0-9 .-]+$/)
+    expect(iconSvg('home')).not.toContain(' rx=')
+    // 印は三日月1枚と、それを 180度まわした1枚だけ。光（塗り）も同じ1つを一緒にまわす
+    for (const [use, ring] of [
+      ['tab', ICON.rings.small],
+      ['home', ICON.rings.large],
+    ] as const) {
+      const pieces = [
+        ...iconSvg(use).matchAll(
+          /<path d="([^"]+)" transform="rotate\((-?\d+)\)" fill="([^"]+)"\/>/g,
+        ),
+      ]
+      expect(pieces).toHaveLength(2)
+      const [[, shape, turn, fill], [, other, back, same]] = pieces as [
+        RegExpExecArray,
+        RegExpExecArray,
+      ]
+      expect([other, same]).toEqual([shape, fill])
+      expect(Number(back) - Number(turn)).toBe(180)
+      // 三日月の両端は円周の上（楕円の長い半径 = 円の半径）で、輪は四角の内側に収まる
+      const { radius: r, inner } = ring
+      expect(shape).toBe(`M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${inner} ${r} 0 0 0 0 ${-r}Z`)
+      expect(inner).toBeLessThan(r)
+      expect(r).toBeLessThan(ICON.edge / 2)
     }
-    expect(faviconFile.match(/<circle /g)).toHaveLength(1)
-    // 紐は額の幅より狭い（幅いっぱいに張ると屋根に見えて、家の絵になる）。落款は額の内側に収まる
-    expect(ICON.wire.half * 2).toBeLessThan(ICON.frame.width / 2)
-    expect(ICON.seal.size + ICON.seal.gap).toBeLessThan(ICON.frame.width / 2 - ICON.frame.border)
     // 書き出した PNG も同じ。左上の角の画素が、favicon は透明・ホーム画面は塗り
     expect(await cornerAlpha(favicon96)).toBe(0)
     expect(await cornerAlpha(appleTouchIcon)).toBe(255)

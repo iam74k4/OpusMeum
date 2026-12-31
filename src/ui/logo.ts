@@ -83,31 +83,33 @@ export const WORDMARK = {
 } as const
 
 /*
-  印だけのとき（favicon・iPhone のホーム画面・Projects の OpusMeum のアイコン）は、壁に掛けた額と
-  落款の絵。Opus meum（私の作品）をそのまま描く——額が作品、右下の小さな四角が落款（私の印）で、
-  釘と紐で壁に掛けてある（このサイトは、つくったものを置いておく場所）。字からは作らない
-  （M の1字は名前の頭文字でしかなく、持ち主が外した）。
-
-  直線と、釘の正円だけ。額の角は尖らせ、落款は角の立った四角。紐を額の幅より狭く取るのは、
-  額の幅いっぱいに張ると屋根に見えて家の絵になるから。16px のタブでも額と落款が見分けられる
-  太さにする。
+  印だけのとき（favicon・iPhone のホーム画面・README）は、ロゴの頭の O をねじれた輪にした絵。
+  三日月1枚を 180度まわしてもう1枚置くだけで、2枚が正円を作り、あいだに傾いた楕円が抜ける。
+  光も三日月と一緒にまわるので、明るい先と暗い先が出会う2か所で、1本の帯がねじれて見える。
+  左右を白と灰色で塗り分けると、ただの平らな輪に戻る（持ち主が見比べて、こちらを選んだ）。
 
   数は 1024px の作図の単位（角を丸めた四角の辺 824・角の半径 184。原点は四角の真ん中）。
-  額は外形（左上と幅・高さ）と縁の太さ、落款は額の内側の右下から間（gap）を空けて置く。
-  紐は釘の芯から額の上辺へ（half は上辺での半幅）。地は上から下へ暗くなる墨（上 #3a3a3c・
-  下 #0e0e10。四角の上端から下端まで）
+  三日月の外の辺は半径 radius の円弧、内の辺は短い半径 inner・長い半径 radius の楕円の弧。
+  長い半径が円と同じなので、両端は太さ0で円周に触れる。tilt は輪の傾き。light は三日月の
+  明るい先から暗い先への色で、fade はその落ち方（1 なら一定、大きいほど明るい側が長く残る）。
+  地は上から下へ暗くなる墨（四角の上端から下端まで）。
+
+  絵は2つ。大きく出すもの（large）は光を深く落とす。タブ（small）は 16px まで縮むので、輪を
+  大きく三日月を太く取り、暗い先も地に沈まない灰に留める——large をそのまま縮めると、輪の
+  両わきが消えて、離れた2つのかけらに見える
 */
 export const ICON = {
   edge: 824,
   radius: 184,
   ground: [
-    { offset: 0, color: '#3a3a3c' },
-    { offset: 1, color: '#0e0e10' },
+    { offset: 0, color: '#232327' },
+    { offset: 1, color: '#0c0c0e' },
   ],
-  frame: { x: -232, y: -136, width: 464, height: 430, border: 58 },
-  seal: { size: 84, gap: 44 },
-  nail: { y: -268, radius: 30 },
-  wire: { half: 104, width: 24 },
+  tilt: -40,
+  rings: {
+    large: { radius: 288, inner: 160, light: ['#ffffff', '#38383e'], fade: 1.7 },
+    small: { radius: 308, inner: 148, light: ['#ffffff', '#b4b4bb'], fade: 2.2 },
+  },
 } as const
 
 /*
@@ -128,34 +130,46 @@ const wordmarkPaths = (ink: string) =>
 // ワードマークのファイル。暗い地に貼る素材
 export const wordmarkSvg = () => svg(WORDMARK.viewBox, wordmarkPaths(LOGO_COLORS.ink))
 
+// 2つの色のあいだ（#rrggbb どうし）。at は 0〜1
+const between = (from: string, to: string, at: number) => {
+  const mixed = [1, 3, 5].map((start) => {
+    const [a = 0, b = 0] = [from, to].map((hex) => Number.parseInt(hex.slice(start, start + 2), 16))
+    return Math.round(a + (b - a) * at)
+      .toString(16)
+      .padStart(2, '0')
+  })
+  return `#${mixed.join('')}`
+}
+
+const stop = (offset: number, color: string) => `<stop offset="${offset}" stop-color="${color}"/>`
+
 /*
-  アイコン（favicon.svg と、favicon・iPhone のホーム画面の PNG）。墨の地（ICON）に白い線で額と
-  落款を載せる——地を敷くのは、線が白いから（透明のままだと明るいタブの帯で消える）。
-  - favicon（rounded）は角を丸め、角の外は透明。枠いっぱいに描く（作図のアイコンの
-    まわりの透明な余白は持たない。16px のタブでは絵が細るだけ）
-  - iPhone のホーム画面（square）は角を丸めない。iOS が同じ角丸で切り抜き、透明の角は
-    黒く塗るので、こちらで丸めると黒い角が覗く
+  アイコン（favicon.svg と、favicon・iPhone のホーム画面の PNG）。墨の地（ICON）に輪を載せる
+  ——地を敷くのは、輪が白いから（透明のままだと明るいタブの帯で消える）。
+  - tab（favicon）は角を丸め、角の外は透明。枠いっぱいに描く（作図のアイコンのまわりの
+    透明な余白は持たない。16px のタブでは絵が細るだけ）。輪は small
+  - home（iPhone のホーム画面）は角を丸めない。iOS が同じ角丸で切り抜き、透明の角は
+    黒く塗るので、こちらで丸めると黒い角が覗く。輪は large
+  - large（README）は角を丸めた large
 */
-export const iconSvg = (shape: 'rounded' | 'square' = 'rounded') => {
+export const iconSvg = (use: 'tab' | 'home' | 'large' = 'tab') => {
   const half = round(ICON.edge / 2)
-  const corner = shape === 'rounded' ? ` rx="${ICON.radius}"` : ''
-  const stops = ICON.ground
-    .map((stop) => `<stop offset="${stop.offset}" stop-color="${stop.color}"/>`)
-    .join('')
-  const { frame, seal, nail, wire } = ICON
-  const ink = LOGO_COLORS.ink
-  // 額の縁は、外形から縁の太さの半分だけ内に芯を置いた線
-  const inset = frame.border / 2
-  const right = frame.x + frame.width - frame.border - seal.gap
-  const bottom = frame.y + frame.height - frame.border - seal.gap
+  const corner = use === 'home' ? '' : ` rx="${ICON.radius}"`
+  const { radius: r, inner, light, fade } = ICON.rings[use === 'tab' ? 'small' : 'large']
+  const ground = ICON.ground.map(({ offset, color }) => stop(offset, color)).join('')
+  // 落ち方（fade）は直線でないので、8つに刻んで近づける
+  const shade = Array.from({ length: 9 }, (_, step) =>
+    stop(step / 8, between(light[0], light[1], (step / 8) ** fade)),
+  ).join('')
+  const crescent = `M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${inner} ${r} 0 0 0 0 ${-r}Z`
   return svg(
     `${-half} ${-half} ${ICON.edge} ${ICON.edge}`,
-    `<defs><linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">${stops}</linearGradient></defs>` +
+    `<defs><linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">${ground}</linearGradient>` +
+      `<linearGradient id="light" x1="0" y1="0" x2="0" y2="1">${shade}</linearGradient></defs>` +
       `<rect x="${-half}" y="${-half}" width="${ICON.edge}" height="${ICON.edge}"${corner} fill="url(#ground)"/>` +
-      `<path d="M${-wire.half} ${frame.y + inset}L0 ${nail.y}L${wire.half} ${frame.y + inset}" fill="none" stroke="${ink}" stroke-width="${wire.width}"/>` +
-      `<circle cy="${nail.y}" r="${nail.radius}" fill="${ink}"/>` +
-      `<path d="M${frame.x + inset} ${frame.y + inset}H${frame.x + frame.width - inset}V${frame.y + frame.height - inset}H${frame.x + inset}Z" fill="none" stroke="${ink}" stroke-width="${frame.border}"/>` +
-      `<path d="M${right - seal.size} ${bottom - seal.size}H${right}V${bottom}H${right - seal.size}Z" fill="${ink}"/>`,
+      [ICON.tilt, ICON.tilt + 180]
+        .map((turn) => `<path d="${crescent}" transform="rotate(${turn})" fill="url(#light)"/>`)
+        .join(''),
   )
 }
 

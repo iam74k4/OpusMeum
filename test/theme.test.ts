@@ -1837,16 +1837,19 @@ describe('配色（白い地と墨）', () => {
     expect(value('--accent-ink')).toBe(LOGO_COLORS.ink)
     expect(value('--mono')).toBe(LOGO_COLORS.ground)
     /*
-      アイコン（favicon・iPhone のホーム画面）の地は墨のグラデーション（ICON）。色相を持たない
-      灰の並びで、青だけ --mono と同じくわずか（4 まで）に寄せてよい。上が明るく下が暗い
+      アイコン（favicon・iPhone のホーム画面）の地は墨のグラデーション（ICON）で、輪の光も
+      色相を持たない灰。青だけわずかに寄せてよい（地は --mono と同じ 4 まで、明るい灰は 7 まで）。
+      地は上が明るく下が暗い
     */
     const rgb = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16))
-    for (const { color } of ICON.ground) {
+    const grey = (color: string, limit: number) => {
       const [r = 0, g = 0, b = 0] = rgb(color)
       expect(g, color).toBe(r)
       expect(b - r, color).toBeGreaterThanOrEqual(0)
-      expect(b - r, color).toBeLessThanOrEqual(4)
+      expect(b - r, color).toBeLessThanOrEqual(limit)
     }
+    for (const { color } of ICON.ground) grey(color, 4)
+    for (const { light } of Object.values(ICON.rings)) for (const color of light) grey(color, 7)
     const [top, bottom] = ICON.ground.map(({ color }) => rgb(color)[0] ?? 0)
     expect(top).toBeGreaterThan(bottom ?? 0)
   })
