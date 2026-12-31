@@ -6,10 +6,12 @@ import { db, form, get, resetDb, seedItem, seedMember, signIn } from './helpers'
 
 beforeEach(resetDb)
 
+// 題で選んだ畳んだ欄。中に「書き方」の details が入れ子で居るので、次の畳んだ欄の手前までを取る
 const details = (html: string, title: string) =>
-  (html.match(/<details\b[^>]*>[\s\S]*?<\/details>/g) ?? []).find((block) =>
-    block.includes(`>${title}<`),
-  ) ?? ''
+  html
+    .slice(0, html.indexOf('<div class="form-foot"'))
+    .split(/(?=<details class="form-details")/)
+    .find((block) => new RegExp(`^<details[^>]*><summary[^>]*>${title}<`).test(block)) ?? ''
 
 describe('管理フォームの入力とプレビュー導線', () => {
   it('共通ナビを飛ばし、管理内容へキーボードのフォーカスを移せる入口を先頭に置く', async () => {
@@ -60,7 +62,9 @@ describe('管理フォームの入力とプレビュー導線', () => {
           expect(input).toContain(`inputmode="${mode}"`)
         }
       }
-      expect(html).toContain('保存前にプレビュー')
+      expect(html).toMatch(
+        /<button class="btn btn--ghost" type="submit"[^>]*>\s*プレビュー\s*<\/button>/,
+      )
       expect(html).toContain(
         `formaction="/admin/preview/${firstField === 'name' ? 'members' : 'items'}"`,
       )
@@ -73,7 +77,7 @@ describe('管理フォームの入力とプレビュー導線', () => {
   /*
     見る手は1つにする。一覧の行は、公開中なら公開ページ、非公開なら保存済みのプレビュー（2つ並べると、
     公開中の行では同じものが2回開いた）。編集画面は公開ページだけ——保存済みの内容は、開いた直後の
-    横の完成形と「保存前にプレビュー」が同じものを描く
+    横の完成形と「プレビュー」が同じものを描く
   */
   it('一覧の「見る」は、公開中は公開ページ・非公開は保存済みのプレビュー。編集画面は保存前プレビュー', async () => {
     const member = await seedMember({ published: 0, slug: 'draft-member' })
@@ -190,8 +194,8 @@ describe('管理フォームの入力とプレビュー導線', () => {
       const response = await signed(path, { method: 'POST', body: form(values) })
       expect(response.status).toBe(400)
       const section = details(await response.text(), title)
-      expect(section).toMatch(/^<details[^>]*\bopen\b/)
-      expect(section).toContain('field__error')
+      expect(section, title).toMatch(/^<details[^>]*\bopen\b/)
+      expect(section, title).toContain('field__error')
     }
   })
 
@@ -236,11 +240,11 @@ describe('管理フォームの入力とプレビュー導線', () => {
 
 /*
   書くそばから横で完成形が変わる編集画面（AdminLayout の live）。編集の枠が広いときだけ右に
-  完成形の枠を出し、admin-behavior.ts が入力の止まるたびに「保存前にプレビュー」と同じ送り先へ
+  完成形の枠を出し、admin-behavior.ts が入力の止まるたびに「プレビュー」と同じ送り先へ
   ?live=1 を付けて送り直す。?live=1 の完成形は動きを止めて描く（書くたびに幕開けが動かない）
 */
 describe('書きながら横に完成形を置く', () => {
-  it('保存前にプレビューできるフォームの画面にだけ、完成形の枠を置く', async () => {
+  it('保存の前にプレビューできるフォームの画面にだけ、完成形の枠を置く', async () => {
     const member = await seedMember()
     await seedMember({ slug: 'second', name: '星野' })
     const item = await seedItem()
@@ -254,7 +258,7 @@ describe('書きながら横に完成形を置く', () => {
       const html = await (await signed(path)).text()
       expect(html, path).toContain('<main class="admin-main admin-main--live"')
       expect(html, path).toContain('<iframe name="live-preview"')
-      // 送り先はフォームの「保存前にプレビュー」（その画面のプレビューの口）
+      // 送り先はフォームの「プレビュー」（その画面のプレビューの口）
       expect(html, path).toMatch(/formaction="\/admin\/preview\//)
     }
     for (const path of ['/admin', '/admin/members', '/admin/items', '/admin/media']) {
@@ -308,10 +312,10 @@ describe('書きながら横に完成形を置く', () => {
     // 追加のフォームは一度きりの札を持つ。補助はそれを見て、枠の頭を「まだ保存されていません」にする
     expect(await (await signed('/admin/items/new?type=app')).text()).toContain('name="formKey"')
     expect(ADMIN_BEHAVIOR).toContain(
-      "unsaved()||form.elements.formKey?'入力中の内容・まだ保存されていません'",
+      "unsaved() || form.elements.formKey ? '入力中の内容・まだ保存されていません'",
     )
     // 弾かれて描き直した画面は、欄が読み込んだときのままでも保存していない
-    expect(ADMIN_BEHAVIOR).toContain("document.querySelector('.form-errors')")
+    expect(ADMIN_BEHAVIOR).toContain("document.querySelector('.form-errors, .banner--error')")
   })
 })
 
@@ -349,12 +353,15 @@ describe('編集画面の部品と保存の帯', () => {
       const outside = `${html.slice(html.indexOf('<form'), first)}${html.slice(foot)}`
       const loose = [...outside.matchAll(/<(?:input|select|textarea)\b[^>]*\bname="([^"]+)"/g)]
         .map((m) => m[1])
-        .filter((name) => !['_version', 'formKey', 'type', 'published'].includes(name ?? ''))
+        .filter(
+          (name) =>
+            !['_version', 'formKey', 'type', 'published', 'previewView'].includes(name ?? ''),
+        )
       expect(loose, path).toEqual([])
     }
   })
 
-  it('保存の帯に居るのは公開の切り替え・保存・保存前にプレビューだけ。削除は最後の部品の足元', async () => {
+  it('保存の帯に居るのは公開の切り替え・保存・プレビューだけ。削除は最後の部品の足元', async () => {
     const member = await seedMember()
     const item = await seedItem({ memberId: member.id })
     const signed = await signIn()
@@ -401,7 +408,7 @@ describe('編集画面の部品と保存の帯', () => {
     expect(settings).toMatch(/<details[^>]*\bopen\b/)
     expect(settings).toMatch(/name="sortOrder"[^>]*aria-invalid="true"/)
     expect(html.slice(0, html.indexOf('id="part-settings"'))).not.toContain('aria-invalid="true"')
-    expect(ADMIN_BEHAVIOR).toContain('[aria-invalid="true"], .input--error, .field__error')
+    expect(ADMIN_BEHAVIOR).toContain('[aria-invalid="true"], .field__error:not(:empty)')
   })
 })
 
@@ -438,7 +445,7 @@ describe('出ない欄は出さない', () => {
     const hidden = solo.match(/<input type="hidden" name="headline" value="([^"]*)"/)?.[1]
     expect(hidden).toBe('一文の1行目\n2行目')
     // 肩書きは、打ち替える言葉が空なら入口の大見出しになる
-    expect(solo).toContain('サイト設定の「大見出し」が空なら、トップの大見出しになる')
+    expect(solo).toContain('サイト設定の「大見出し」が空なら、トップの大見出しにもなります')
 
     const send = (values: Record<string, string>) =>
       signed(`/admin/members/${member.id}`, {
@@ -503,14 +510,16 @@ describe('出ない欄は出さない', () => {
     })
     expect(refused.status).toBe(400)
     const stopped = await refused.text()
-    expect(stopped).toMatch(/<input class="input input--error" type="text"[^>]*name="github"/)
+    expect(stopped).toMatch(/<input [^>]*name="github"[^>]*aria-invalid="true"/)
     expect(stopped).toContain(kept[1])
 
     await seedMember({ slug: 'second', name: '星野' })
     const team = await read(`/admin/members/${member.id}/edit`)
     expect(team).toContain('個人の連絡先')
     for (const name of ['github', 'email', 'sortOrder']) {
-      expect(team, name).toMatch(new RegExp(`<input class="input" type="text"[^>]*name="${name}"`))
+      expect(team, name).toMatch(
+        new RegExp(`<input class="line__input" type="text"[^>]*name="${name}"`),
+      )
     }
     expect(await read(`/admin/items/${item.id}/edit`)).toMatch(/<select[^>]*name="memberId"/)
   })
@@ -534,15 +543,12 @@ describe('出ない欄は出さない', () => {
     const member = await seedMember()
     const signed = await signIn()
     const solo = await (await signed(`/admin/members/${member.id}/edit`)).text()
-    expect(solo).toContain('氏名（ローマ字）')
-    expect(solo).toContain('左の柱と個人ページの名札で、氏名のすぐ下に出る')
-    expect(solo).toContain('役割 / 肩書き')
-    expect(solo).toContain('左の柱と個人ページの名札で、氏名の下に出る。')
+    expect(solo).toContain('左の柱と個人ページの名札で、氏名のすぐ下に出ます')
 
     await seedMember({ slug: 'second', name: '星野' })
     const team = await (await signed(`/admin/members/${member.id}/edit`)).text()
     expect(team).not.toContain('左の柱')
-    expect(team).toContain('個人ページの名札で、氏名のすぐ下に出る')
-    expect(team).toContain('個人ページの名札と Team のカードで、氏名の下に出る')
+    expect(team).toContain('個人ページの名札で、氏名のすぐ下に出ます')
+    expect(team).toContain('個人ページの名札と Team のカードで、氏名の下に出ます')
   })
 })

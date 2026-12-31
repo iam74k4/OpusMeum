@@ -362,18 +362,18 @@ describe('管理画面の欄', () => {
     expect(html).toContain('規約とサポート')
     expect(html).toMatch(/<textarea[^>]*name="privacy"[^>]*>最終更新日/)
     expect(html).toMatch(/<textarea[^>]*name="support"[^>]*><\/textarea>/)
-    expect(html).toContain(`${SITE.origin}/apps/item/appmixer/privacy に出る`)
-    expect(html).toContain(`${SITE.origin}/apps/item/appmixer/support に出る`)
-    expect(html).toContain(`サイト設定の連絡先（${SITE.email} など）が必ず出る`)
+    expect(html).toContain(`${SITE.origin}/apps/item/appmixer/privacy に出ます`)
+    expect(html).toContain(`${SITE.origin}/apps/item/appmixer/support に出ます`)
+    expect(html).toContain(`サイト設定の連絡先（${SITE.email} など）が本文の下に出る`)
     // 書いた文書の数
     expect(html).toContain('<span class="form-details__status">1 ページ</span>')
 
     const work = await seedItem({ type: 'work', title: '業務', slug: 'job', sortOrder: 20 })
     const workHtml = await (await signed(`/admin/items/${work.id}/edit`)).text()
-    expect(workHtml).toContain(`${SITE.origin}/works/item/job/privacy に出る`)
+    expect(workHtml).toContain(`${SITE.origin}/works/item/job/privacy に出ます`)
     // 新しい作品は slug がまだ無い
     const fresh = await (await signed('/admin/items/new?type=app')).text()
-    expect(fresh).toContain(`${SITE.origin}/apps/item/&lt;slug&gt;/privacy に出る`)
+    expect(fresh).toContain(`${SITE.origin}/apps/item/&lt;slug&gt;/privacy に出ます`)
   })
 
   it('保存すると文書のページができる。前に 404 を見ていても、保存の日から出る', async () => {

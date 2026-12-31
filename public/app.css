@@ -115,8 +115,8 @@
   /* プレビューのダイアログで「スマホ」を選んだときの枠の幅（check:fit の設計サイズの電話と同じ） */
   --admin-phone-width: 390px;
   --admin-crop-width: 360px;
-  --admin-thumb-width: 64px;
-  --admin-thumb-height: 40px;
+  --admin-thumb: 40px;
+  --admin-shot-width: 120px;
   --admin-bar-space: 96px;
   /* 罫線の行（サイト設定）の、左の名前の列。いちばん長い「連絡のつく時間」と、印の付いた Instagram が入る */
   --admin-line-label: 120px;

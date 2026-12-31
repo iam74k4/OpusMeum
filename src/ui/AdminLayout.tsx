@@ -56,14 +56,12 @@ const AdminLinks = ({ active }: { active: Active }) => (
 )
 
 /*
-  底の手。直した結果を見に行く手と、いま誰として入っているか（そのままアカウントの画面への
-  入口）、ログアウト。目次とは役割が違うので、柱の底（900 未満は足元）に置く。目次と同じく2組
+  底の手。いま誰として入っているか（そのままアカウントの画面への入口）とログアウト。目次とは役割が
+  違うので、柱の底（900 未満は足元）に置く。目次と同じく2組。サイトを見る手は上の帯の
+  「公開サイト ↗」1つだけ（保存済みのプレビューをここにも置いていたが、出る中身が同じだった）
 */
 const AdminTools = ({ active, account }: { active: Active; account: string }) => (
   <div class="admin-tools">
-    <a href="/admin/preview" target="_blank" rel="noreferrer">
-      サイトのプレビュー ↗
-    </a>
     <a
       class="admin-nav__account"
       href="/admin/account"
@@ -78,6 +76,40 @@ const AdminTools = ({ active, account }: { active: Active; account: string }) =>
   </div>
 )
 
+/*
+  中身を1つ開いた画面の頭（作品・メンバーの編集・画像と容量・プラットフォーム）。戻る手と、公開ページを
+  見る手を字のリンクで1行に置き、その下に大きな題。1人のサイトのプロフィールは一覧を通らないので
+  戻る手が無く、題と見る手が1行に並ぶ
+*/
+export const EditHead = (props: {
+  title: string
+  back?: { href: string; label: string }
+  publicHref?: string | null
+}) => (
+  <div
+    class={
+      props.back ? 'admin-head admin-head--item' : 'admin-head admin-head--item admin-head--top'
+    }
+  >
+    {props.back ? (
+      <a class="admin-head__link" href={props.back.href}>
+        ← {props.back.label}
+      </a>
+    ) : null}
+    {props.publicHref ? (
+      <a
+        class="admin-head__link admin-head__see"
+        href={props.publicHref}
+        target="_blank"
+        rel="noreferrer"
+      >
+        公開ページを見る ↗
+      </a>
+    ) : null}
+    <h1>{props.title}</h1>
+  </div>
+)
+
 export const AdminLayout = (props: {
   title: string
   // 目次のどの行にも印を付けない画面（管理画面の中の 404）は 'none'
@@ -88,9 +120,10 @@ export const AdminLayout = (props: {
   errors?: Record<string, string> | null
   latestHref?: string
   /*
-    書くそばから横で完成形が変わる編集画面（保存前にプレビューできるフォームの画面）。
+    書くそばから横で完成形が変わる編集画面（保存の前に完成形を見られるフォームの画面）。
     編集の枠が広いときだけ右に完成形を置き、入力が止まるたびに描き直す（admin-behavior.ts。
-    送り先はフォームの「保存前にプレビュー」と同じ）。狭いときは今までどおりダイアログで見る
+    送り先はフォームの「プレビュー」と同じ）。狭いときはダイアログで見る。枠の頭の左は、いま出して
+    いる所の名前（部品を選ぶと変わる。AdminForm.tsx の See）か、下の views の切り替え
   */
   live?: boolean
   /*
@@ -154,7 +187,9 @@ export const AdminLayout = (props: {
                         />
                       ))}
                     </fieldset>
-                  ) : null}
+                  ) : (
+                    <strong class="live__where" data-where="" />
+                  )}
                   <p class="live__status" role="status">
                     入力中の内容・まだ保存されていません
                   </p>

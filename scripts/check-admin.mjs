@@ -124,7 +124,7 @@ try {
         const box = await field.boundingBox()
         const bar = await page.locator('.form-foot').boundingBox()
         assert.ok(box.y + box.height <= bar.y + 1, `${width}: 入力欄が保存バーに隠れる`)
-        // 保存の帯はどの幅でも1段（公開の切り替え・保存・保存前にプレビュー）
+        // 保存の帯はどの幅でも1段（公開の切り替え・保存・プレビュー）
         assert.ok(bar.height <= 72, `${width}: 保存バーが2段になっている ${bar.height}px`)
         // 部品の切り替えは横に送る1行で、的は指の大きさ
         const tabs = await page.locator('[data-parts]').boundingBox()
@@ -154,8 +154,15 @@ try {
       }
       await page.setViewportSize({ width, height: 900 })
     }
-    // 保存前プレビューは同じ画面で開き、ESC で入力とフォーカスを保持して戻る。
+    /*
+      保存前プレビューは同じ画面で開き、ESC で入力とフォーカスを保持して戻る。横に完成形が見えている
+      広い窓では「プレビュー」を畳むので（同じものをもう1つ開く手になる）、窓を狭めて押す
+    */
+    const narrow = () => page.setViewportSize({ width: Math.min(width, 1024), height: 900 })
+    const widen = () => page.setViewportSize({ width, height: 900 })
     await go(page, '/admin/members/1/edit')
+    assert.equal(await page.locator('button[formaction]').isVisible(), width < 1440)
+    await narrow()
     await page.locator('[name=name]').fill('プレビューだけの名前')
     const beforeVersion = await page.locator('[name=_version]').inputValue()
     await page.locator('button[formaction]').click()
@@ -200,6 +207,7 @@ try {
     assert.ok(
       await page.locator('button[formaction]').evaluate((node) => node === document.activeElement),
     )
+    await widen()
     await go(page, '/admin/members/1/edit')
     assert.notEqual(await page.locator('[name=name]').inputValue(), 'プレビューだけの名前')
     /*
@@ -257,23 +265,29 @@ try {
     )
     // 保存前の完成形はこの画像で描き直される（見ている人の「適用した」の手応え）
     await go(page, '/admin/members/1/edit')
-    // 一覧の「見る」は、非公開の行では保存済みのプレビュー。同じ画面のダイアログで開く（別タブを開かない）。
+    /*
+      一覧の「見る」は、非公開の行では保存済みのプレビュー。同じ画面のダイアログで開く（別タブを
+      開かない）。電話では行を2段に収めるので出さない（編集画面の頭と保存の帯に同じ手がある）
+    */
     await go(page, '/admin/items')
     const savedLink = page.locator('[data-saved-preview]').first()
-    const savedTitle = await savedLink.evaluate(
-      (node) => node.closest('li').querySelector('.row__title').textContent,
-    )
-    await savedLink.click()
     const modal = page.frameLocator('#editor-preview iframe')
-    await modal.locator('h1').filter({ hasText: savedTitle.trim() }).waitFor()
-    assert.equal(context.pages().length, 1)
-    assert.equal(
-      await page.locator('#editor-preview [role=status]').textContent(),
-      '保存済みの内容',
-    )
-    await page.keyboard.press('Escape')
-    await page.locator('#editor-preview[open]').waitFor({ state: 'hidden' })
-    assert.ok(await savedLink.evaluate((node) => node === document.activeElement))
+    assert.equal(await savedLink.isVisible(), width >= 600, `${width}: 一覧の「見る」の出方`)
+    if (width >= 600) {
+      const savedTitle = await savedLink.evaluate(
+        (node) => node.closest('li').querySelector('.row__title').textContent,
+      )
+      await savedLink.click()
+      await modal.locator('h1').filter({ hasText: savedTitle.trim() }).waitFor()
+      assert.equal(context.pages().length, 1)
+      assert.equal(
+        await page.locator('#editor-preview [role=status]').textContent(),
+        '保存済みの内容',
+      )
+      await page.keyboard.press('Escape')
+      await page.locator('#editor-preview[open]').waitFor({ state: 'hidden' })
+      assert.ok(await savedLink.evaluate((node) => node === document.activeElement))
+    }
     // 保存前のプレビューと横の完成形は、公開と同じショーケースで操作できる。
     await go(page, '/admin/items/1/edit')
     const itemVersion = await page.locator('[name=_version]').inputValue()
@@ -285,15 +299,62 @@ try {
       await live.getByText('ショーケースの保存前検査。', { exact: true }).waitFor()
       assert.equal(await live.locator('[data-gallery-count]').textContent(), '03 / 05')
     }
-    await reveal(page, '[name^="shotAlt-"]')
-    await page.locator('[name^="shotAlt-"]').nth(1).fill('保存前に変えた画像の説明')
-    await page.locator('[name^="shotOrder-"]').nth(1).fill('1')
-    await page.locator('[name^="shotRemove-"]').first().check()
-    await page.locator('[name=newShotAlt]').first().fill('保存前に追加した画像')
+    /*
+      画像の並び（shots-behavior.ts）。↑↓ で動かすと番号と並び順の欄が付いてきて、押した手に
+      フォーカスが残る。まとめて選ぶと選んだ数だけ行が増え、受け取れないものはその場で名前を挙げて断る
+    */
+    await page.locator('#tab-images').click()
+    const shots = page.locator('[data-shot]:not([data-blank])')
+    const alts = () => shots.locator('[data-alt]').evaluateAll((all) => all.map((one) => one.value))
+    const [one, two, three, ...others] = await alts()
+    const down = shots.first().locator('[data-step="1"]')
+    await down.click()
+    assert.deepEqual(await alts(), [two, one, three, ...others], `${width}: ↓ で入れ替わらない`)
+    assert.ok(
+      await shots
+        .nth(1)
+        .locator('[data-step="1"]')
+        .evaluate((node) => node === document.activeElement),
+      '動かした行の手からフォーカスが外れる',
+    )
+    assert.deepEqual(
+      await shots.locator('[data-order]').evaluateAll((all) => all.map((node) => node.value)),
+      ['10', '20', '30', '40', '50'],
+    )
+    assert.match(await shots.first().locator('[data-no]').textContent(), /^1 · /)
+    assert.ok(await shots.first().locator('[data-step="-1"]').isDisabled())
+    await shots.nth(1).locator('[data-alt]').fill('保存前に変えた画像の説明')
+    // 外す印は、押し間違えても戻せる
+    const drop = shots.nth(2).locator('.drop')
+    await drop.click()
+    assert.equal(await shots.nth(2).locator('[data-no]').textContent(), '保存すると外れます')
+    assert.equal(await shots.nth(3).locator('[data-no]').textContent(), '3')
+    await drop.click()
+    assert.equal(await shots.nth(2).locator('[data-no]').textContent(), '3')
+    await drop.click()
+    const sample = async (name, mimeType) => ({
+      name,
+      mimeType,
+      buffer: await readFile(join(ROOT, 'scripts/fixtures/media', name)),
+    })
     await page
-      .locator('[name=newShot]')
-      .first()
-      .setInputFiles(join(ROOT, 'scripts/fixtures/media/sample-icon-mixer.png'))
+      .locator('[data-pick]')
+      .setInputFiles([
+        { name: 'bad.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') },
+        await sample('sample-icon-mixer.png', 'image/png'),
+        await sample('sample-screen-01.jpg', 'image/jpeg'),
+      ])
+    assert.equal(await shots.count(), 7, `${width}: まとめて選んだ数だけ行が増えない`)
+    assert.match(await page.locator('[data-refused]').textContent(), /bad\.svg は受け取れない種類/)
+    await shots.nth(6).locator('[data-cut]').click()
+    assert.equal(await shots.count(), 6)
+    await shots.nth(5).locator('[data-alt]').fill('保存前に追加した画像')
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      `${width}: 画像の行が横にはみ出す`,
+    )
+    await page.screenshot({ path: join(screenshotDir, `${width}-images.png`), fullPage: true })
+    await narrow()
     await page.locator('button[formaction]').click()
     await modal.locator('.shots--showcase').waitFor()
     await modal.locator('.gallery__thumb').nth(1).click()
@@ -323,12 +384,55 @@ try {
     assert.ok(
       await page.locator('button[formaction]').evaluate((node) => node === document.activeElement),
     )
+    await widen()
+    /*
+      書きかけのまま別の画面へ移ろうとしたら確かめる。やめれば書いたものは残り、変更が無ければ
+      何も訊かない
+    */
+    const back = page.getByRole('link', { name: '← 作品' })
+    const asked = []
+    const answer = (yes) =>
+      page.once('dialog', async (dialog) => {
+        asked.push(dialog.message())
+        await (yes ? dialog.accept() : dialog.dismiss())
+      })
+    answer(false)
+    await back.click()
+    assert.match(asked[0] ?? '', /保存していない変更は消えます/, `${width}: 移る前に確かめない`)
+    assert.match(page.url(), /\/admin\/items\/1\/edit$/)
+    assert.deepEqual((await alts()).slice(0, 2), [two, '保存前に変えた画像の説明'])
+    answer(true)
+    await back.click()
+    await page.waitForURL('**/admin/items#item-row-1')
+    assert.equal(asked.length, 2, '移ると決めたあとに、もう一度訊く')
     await go(page, '/admin/items/1/edit')
     assert.equal(await page.locator('[name=_version]').inputValue(), itemVersion)
-    assert.notEqual(
-      await page.locator('[name^="shotAlt-"]').nth(1).inputValue(),
-      '保存前に変えた画像の説明',
-    )
+    assert.deepEqual(await alts(), [one, two, three, ...others])
+    await back.click()
+    await page.waitForURL('**/admin/items#item-row-1')
+    /*
+      横の完成形は、選んだ部品の出る所を見せ、その名前を頭に言う。規約は別のページなので、その
+      ページに替える
+    */
+    await go(page, '/admin/items/1/edit')
+    if (width === 1440) {
+      const where = page.locator('[data-where]')
+      const scrolled = () =>
+        page.locator('iframe[name=live-preview]').evaluate((frame) => frame.contentWindow.scrollY)
+      await live.locator('.shots--showcase').waitFor()
+      assert.equal(await where.textContent(), '作品のページ')
+      await page.locator('#tab-images').click()
+      assert.equal(await where.textContent(), 'Screenshots')
+      assert.ok((await scrolled()) > 0, '完成形が画像の所へ動かない')
+      await page.locator('#tab-documents').click()
+      await live.locator('h1').filter({ hasText: 'Privacy Policy' }).waitFor()
+      assert.equal(await where.textContent(), 'Privacy Policy')
+      await page.locator('#tab-basic').click()
+      await live.locator('.shots--showcase').waitFor()
+      // 部品を見て回っただけでは、未保存と言わない
+      assert.equal(await page.locator('[data-state]').textContent(), '未保存の変更はありません')
+      await go(page, '/admin/items/1/edit')
+    }
     /*
       部品の切り替え（form-behavior.ts）。選んだ部品だけが出て、矢印でも移れる。字数は打つたびに
       変わる。保存して戻ってきたら、選んでいた部品のまま（基本に戻されて探し直さない）。
@@ -424,17 +528,24 @@ try {
     const shownRows = rows.filter({ visible: true })
     const row = page.locator(`#${await shownRows.first().getAttribute('id')}`)
     const publish = row.getByRole('switch')
-    const [see, toggle] = await row
+    const heights = await row
       .locator('.icon-btn')
+      .filter({ visible: true })
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height))
-    assert.equal(see, toggle, `${width}: スイッチと隣の押し手の高さが違う`)
+    assert.equal(heights.length, width >= 600 ? 2 : 1)
+    assert.equal(new Set(heights).size, 1, `${width}: スイッチと隣の押し手の高さが違う`)
     const counted = await page.locator('.crumbs').textContent()
     const address = page.url()
     assert.equal(await publish.getAttribute('aria-checked'), 'true')
     await publish.click()
-    await row.getByText('プレビュー').waitFor()
+    await row.getByText('プレビュー').waitFor({ state: 'attached' })
     assert.equal(await publish.getAttribute('aria-checked'), 'false')
-    assert.ok(await publish.getByText('非公開', { exact: true }).isVisible())
+    // 電話の行は字を出さず、つまみの位置と塗りで言う（読み上げは aria-checked）
+    assert.equal(
+      await publish.getByText('非公開', { exact: true }).isVisible(),
+      width >= 600,
+      `${width}: スイッチの字の出方`,
+    )
     assert.notEqual(await page.locator('.crumbs').textContent(), counted)
     assert.equal(await page.locator('.list-search input').inputValue(), 'swift')
     assert.equal(await shownRows.count(), hits)
@@ -446,7 +557,7 @@ try {
     await publish.evaluate((node) => {
       for (let press = 0; press < 3; press++) node.click()
     })
-    await row.getByText('公開ページ').waitFor()
+    await row.getByText('公開ページ').waitFor({ state: 'attached' })
     await page.reload({ waitUntil: 'networkidle' })
     assert.equal(await publish.getAttribute('aria-checked'), 'true')
     assert.equal(await page.locator('.crumbs').textContent(), counted)
@@ -460,7 +571,8 @@ try {
         送り、フォームが予定している送信は1つだけなので、後から送ったほうが前の予定を取り消す。
         「印を変える（横が送る）→ 押す → 横の枠の読み込みが届いて、待たせていた描き直しを送る」の順に
         なると、ダイアログへの送信が取り消されて空のまま開いた（CI でだけ時々落ちた。本番前の検査が
-        これで止まった）。同じ並びをここで必ず起こす——読み込みの知らせは、届く順をこちらで決める
+        これで止まった）。横が見えている広い窓では押し手を畳んだが、窓の幅を変えれば両方が動くので、
+        同じ並びをここで必ず起こす——読み込みの知らせは、届く順をこちらで決める
       */
       await go(page, '/admin/items/1/edit')
       await live.locator('.shots--showcase').waitFor()

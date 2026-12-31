@@ -1,10 +1,12 @@
 import { Hono } from 'hono'
+import * as schema from '../../db/schema'
 import type { AppEnv } from '../../env'
 import { timeInJapan } from '../../lib/format'
 import { isMediaType } from '../../lib/image'
 import { MEDIA_ARCHIVE_PREFIX, MEDIA_RETENTION_SECONDS } from '../../lib/media-retention'
 import { MEDIA_QUOTA_BYTES, mediaUsage, megabytes } from '../../lib/media-usage'
-import { AdminLayout } from '../../ui/AdminLayout'
+import { AdminLayout, EditHead } from '../../ui/AdminLayout'
+import { db } from './request'
 
 /*
   外した画像の控え（KV の archive/。src/lib/media-retention.ts）を、管理画面から見て取り出す。
@@ -22,12 +24,10 @@ export const mediaRoutes = new Hono<AppEnv>()
 // 控えのキー。公開の置き場のキー（images.ts の IMAGE_KEY）の頭に archive/ を付けた形だけ
 const ARCHIVE_KEY = /^archive\/(avatars|items)\/([A-Za-z0-9][A-Za-z0-9._-]{0,120})$/
 
-const PLACE_LABEL = { avatars: 'アバター', items: '作品の画像' } as const
-
 type ArchiveMeta = { contentType?: string; size?: number; archivedAt?: string }
 
 type Archived = {
-  place: keyof typeof PLACE_LABEL
+  place: 'avatars' | 'items'
   name: string
   type: string | undefined
   size: number | undefined
@@ -62,8 +62,105 @@ async function listArchive(kv: KVNamespace): Promise<Archived[]> {
 const fileHref = (one: Pick<Archived, 'place' | 'name'>) =>
   `/admin/media/file/${one.place}/${one.name}`
 
-// 「2026-11-12」。日本の日付で言う（外した日・消える日）
-const day = (iso: string | undefined) => (iso ? timeInJapan(iso).slice(0, 10) : '')
+// 「11/12」。日本の日付で言う（外した日・消える日。90日より先は無いので、年は言わない）
+const day = (iso: string) => timeInJapan(iso).slice(5, 10).replace('-', '/')
+
+/*
+  控えを、もとの作品ごとにまとめる。キーの名前は「<置いたときの slug>-<乱数>.<拡張子>」（アイコンは
+  「<slug>-icon-<乱数>」。images.ts の putImage）なので、頭の slug から作品の名前を引く——前の slug は
+  転送表から。引けないもの（消した作品）は slug のまま。顔は人の数だけなので「プロフィール」に1つ。
+
+  1枚ずつ縦に並べていたころは、126枚で画面が 9,500px（電話では 23,000px）になり、長いファイル名が
+  電話の横へはみ出した
+*/
+const RANDOM_TAIL = /-(?:[0-9a-f]{32}|[0-9a-f]{8})\.[a-z0-9]+$/
+
+type Group = { key: string; label: string; files: Archived[]; size: number }
+
+async function groupArchive(database: ReturnType<typeof db>, archived: Archived[]) {
+  const [items, moved] = await Promise.all([
+    database.query.items.findMany({ columns: { id: true, slug: true, title: true } }),
+    database.select().from(schema.itemSlugRedirects),
+  ])
+  const titles = new Map(items.map((item) => [item.id, item.title]))
+  const bySlug = new Map<string, string>()
+  for (const { oldSlug, itemId } of moved) bySlug.set(oldSlug, titles.get(itemId) ?? oldSlug)
+  for (const { slug, title } of items) if (slug) bySlug.set(slug, title)
+
+  const groups = new Map<string, Group>()
+  for (const file of archived) {
+    const stem = file.name.replace(RANDOM_TAIL, '')
+    const slug = bySlug.has(stem) ? stem : stem.replace(/-icon$/, '')
+    const label = file.place === 'avatars' ? 'プロフィール' : (bySlug.get(slug) ?? slug)
+    const group = groups.get(label) ?? { key: label, label, files: [], size: 0 }
+    group.files.push(file)
+    group.size += file.size ?? 0
+    groups.set(label, group)
+  }
+  return [...groups.values()]
+}
+
+// 開いたときに先に見せる枚数（PC で1段、電話で3段）。残りは「あと N 件を見る」の中
+const FIRST_FILES = 6
+
+// 控え1つ。絵と、消える日と、保存する手。名前（長い乱数つき）は出さず、保存するファイルの名前にする
+const Kept = ({ file, label }: { file: Archived; label: string }) => {
+  const image = isMediaType(file.type) && file.type.startsWith('image/')
+  return (
+    <li class="kept">
+      <span class="kept__figure">
+        {image ? (
+          <img src={fileHref(file)} alt="" loading="lazy" />
+        ) : (
+          <span>{file.type?.startsWith('video/') ? '動画' : 'ファイル'}</span>
+        )}
+      </span>
+      {file.expiration ? (
+        <span class="kept__until">
+          {day(new Date(file.expiration * 1000).toISOString())} に消える
+        </span>
+      ) : null}
+      <a
+        class="kept__save"
+        href={`${fileHref(file)}?download=1`}
+        // 同じ「保存する」が並ぶので、どの作品のいつ外したものかまで言う（見た目の字を含める）
+        aria-label={`${label} の${image ? '画像' : 'ファイル'}${file.archivedAt ? `（${day(file.archivedAt)} に外した）` : ''}を保存する`}
+      >
+        保存する
+      </a>
+    </li>
+  )
+}
+
+const KeptGroup = ({ group, open }: { group: Group; open: boolean }) => {
+  const more = group.files.slice(FIRST_FILES)
+  return (
+    <details class="kept-group" open={open}>
+      <summary class="kept-group__head">
+        <strong>{group.label}</strong>
+        <span class="kept-group__facts">
+          {group.files.length} 件{/* 0.0MB とは言わない（四捨五入で 0.1MB に届かない大きさ） */}
+          {group.size >= 50_000 ? ` · ${megabytes(group.size)}` : null}
+        </span>
+      </summary>
+      <ul class="kept-group__files">
+        {group.files.slice(0, FIRST_FILES).map((file) => (
+          <Kept key={file.name} file={file} label={group.label} />
+        ))}
+      </ul>
+      {more.length ? (
+        <details class="kept-group__more">
+          <summary>あと {more.length} 件を見る</summary>
+          <ul class="kept-group__files">
+            {more.map((file) => (
+              <Kept key={file.name} file={file} label={group.label} />
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </details>
+  )
+}
 
 /*
   画像と容量。容量（上限で保存を止める。src/lib/media-usage.ts）と、外した画像の控えを
@@ -71,90 +168,39 @@ const day = (iso: string | undefined) => (iso ? timeInJapan(iso).slice(0, 10) : 
 */
 mediaRoutes.get('/media', async (c) => {
   const [archived, usage] = await Promise.all([listArchive(c.env.MEDIA), mediaUsage(c.env.MEDIA)])
+  const groups = await groupArchive(db(c), archived)
   const days = Math.round(MEDIA_RETENTION_SECONDS / 86_400)
+  const share = Math.min(100, (usage.used / MEDIA_QUOTA_BYTES) * 100)
   return c.html(
     <AdminLayout title="画像と容量" active="site" account={c.get('account')}>
-      <div class="admin-head">
-        <a class="crumbs" href="/admin/site">
-          ← サイト設定
-        </a>
-        <h1>画像と容量</h1>
-      </div>
-      <section class="usage" aria-labelledby="usage-title">
-        <h2 id="usage-title">容量</h2>
+      <EditHead title="画像と容量" back={{ href: '/admin/site', label: 'サイト設定' }} />
+      <section class="usage" aria-label="容量">
         <p class="usage__figure">
-          <strong>{megabytes(usage.used)}</strong> / {megabytes(MEDIA_QUOTA_BYTES)}（
-          {Math.min(100, Math.round((usage.used / MEDIA_QUOTA_BYTES) * 100))}%）
-          {usage.used >= MEDIA_QUOTA_BYTES * 0.9 ? (
-            <span class="usage__state">残りわずか</span>
-          ) : null}
+          <strong>{megabytes(usage.used)}</strong> / {MEDIA_QUOTA_BYTES / 1_000_000}MB
+          {share >= 90 ? <span class="usage__state">残りわずか</span> : null}
         </p>
-        <p class="usage__note">
-          上限に達すると、新しい画像と動画を保存できません。
-          {usage.archived > 0
-            ? `外した画像の控えが ${megabytes(usage.archived)} ありますが、容量には数えません。`
-            : ''}
-        </p>
+        <span class="usage__bar" aria-hidden="true">
+          <span style={`width: ${share.toFixed(1)}%`} />
+        </span>
+        {share >= 90 ? (
+          <p class="usage__note">上限に達すると、新しい画像と動画を保存できません。</p>
+        ) : null}
       </section>
       <section class="usage" aria-labelledby="usage-archive-title">
         <div class="usage__head">
-          <h2 id="usage-archive-title">外した画像</h2>
-          <p>
-            外した・差し替えた画像と動画の控えです。容量には数えず、{days}
-            日で消えます。戻すときは保存してから、編集画面で選び直してください。
-          </p>
+          <h2 id="usage-archive-title">外した画像の控え</h2>
+          <span>{days}日で消えます</span>
         </div>
-        {archived.length === 0 ? (
+        {groups.length === 0 ? (
           <div class="empty-state">
             <p>外した画像の控えはありません</p>
           </div>
         ) : (
-          <ul class="rows">
-            {archived.map((one) => {
-              const image = isMediaType(one.type) && one.type.startsWith('image/')
-              return (
-                <li class="row row--project" key={`${one.place}/${one.name}`}>
-                  {image ? (
-                    <img
-                      class="row__thumb"
-                      src={fileHref(one)}
-                      alt=""
-                      width={64}
-                      height={40}
-                      loading="lazy"
-                    />
-                  ) : (
-                    <span class="row__thumb row__thumb--empty" aria-hidden="true" />
-                  )}
-                  <span class="row__main">
-                    <strong>{one.name}</strong>
-                    <span class="row__sub">
-                      {PLACE_LABEL[one.place]}
-                      {one.type?.startsWith('video/') ? ' · 動画' : ''}
-                      {typeof one.size === 'number' ? ` · ${megabytes(one.size)}` : ''}
-                    </span>
-                  </span>
-                  {one.archivedAt ? (
-                    <span class="row__col">{day(one.archivedAt)} に外した</span>
-                  ) : null}
-                  {one.expiration ? (
-                    <span class="row__col">
-                      {day(new Date(one.expiration * 1000).toISOString())} に消える
-                    </span>
-                  ) : null}
-                  <span class="row__actions">
-                    <a
-                      class="icon-btn"
-                      href={`${fileHref(one)}?download=1`}
-                      aria-label={`${one.name} を保存する`}
-                    >
-                      <span class="icon-btn__text">保存する</span>
-                    </a>
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
+          <div class="kept-groups">
+            {groups.map((group, index) => (
+              <KeptGroup key={group.key} group={group} open={index === 0} />
+            ))}
+          </div>
         )}
       </section>
     </AdminLayout>,

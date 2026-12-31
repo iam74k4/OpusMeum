@@ -610,6 +610,37 @@ describe('メンバーと作品の保存前プレビュー', () => {
     expect(html).not.toContain('data:image/svg+xml')
   })
 
+  /*
+    「規約」の部品を書いているあいだは、作品のページではなく、その文書のページを横に出す
+    （フォームの previewView。admin-behavior.ts の look が書く）。作品のページを出したままだと、
+    いくら書いても横は何も変わらない
+  */
+  it('規約を書いているあいだは、その文書のページをまだ保存していない内容で描く', async () => {
+    const item = await seedItem({ slug: 'existing', privacy: '保存済みの規約です。' })
+    const fetch = await signIn()
+    const draw = async (values: Record<string, string>) =>
+      previewText(
+        await fetch(`/admin/preview/items/${item.id}?live=1`, {
+          method: 'POST',
+          body: form({ type: 'app', title: item.title, slug: 'existing', ...values }),
+        }),
+      )
+    const privacy = '## 日本語\n\n書きかけの規約です。\n\n## English\n\nA draft policy.'
+    const html = await draw({ privacy, previewView: 'privacy' })
+    expect(html).toContain('Privacy Policy')
+    expect(html).toContain('書きかけの規約です。')
+    // 言語の切り替えは保存済みのページへのリンクになるので、両方を続けて出す
+    expect(html).toContain('A draft policy.')
+    expect(html).not.toContain('保存済みの規約です。')
+    // 空の文書は公開ではページごと無い。白い画面にせず、そう言う
+    expect(await draw({ privacy: '', previewView: 'privacy' })).toContain('このページはありません')
+    // 知らない鍵と空は、作品のページ
+    for (const previewView of ['', 'unknown']) {
+      expect(await draw({ privacy, previewView })).not.toContain('書きかけの規約です。')
+    }
+    expect(await db().select().from(schema.items)).toEqual([item])
+  })
+
   it('公開条件をまだ満たさない入力も非保存で描き、確認事項を伝える', async () => {
     const fetch = await signIn()
     const html = await previewText(

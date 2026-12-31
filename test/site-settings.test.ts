@@ -605,7 +605,7 @@ describe('受付状況', () => {
     ])
     expect(page).not.toContain('class="part"')
     // 替えるのは管理画面の補助（許可したハッシュの1本）。補助が動かなければ欄で選ぶ
-    expect(ADMIN_BEHAVIOR).toContain("document.querySelectorAll('[data-preview-screen]')")
+    expect(ADMIN_BEHAVIOR).toContain("closest('[data-preview-screen]')")
     // 画面を自分のことで説明する箱（「表示される場所」）と、公開サイトへの重ねた押し手は置かない
     expect(page).not.toContain('placement-hint')
     expect(page).not.toContain('公開中のサイトを見る')

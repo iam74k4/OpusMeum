@@ -1,58 +1,71 @@
 import { describe, expect, it } from 'vitest'
 import {
-  Area,
-  Field,
   FormActions,
   FormDetails,
   FormPart,
   FormParts,
-  Select,
+  Guide,
+  LineArea,
+  LineField,
+  LineSelect,
+  LineText,
 } from '../src/ui/AdminForm'
 
 describe('管理フォームの入力と説明', () => {
   it.each([
-    [
-      'input',
-      () =>
-        Field({ label: '名前', name: 'title', error: '名前が必要です', hint: '作品名を書きます' }),
-    ],
-    [
-      'textarea',
-      () => Area({ label: '説明', name: 'title', error: '説明が必要です', hint: '2文で書きます' }),
-    ],
-    [
-      'select',
-      () =>
-        Select({
-          label: '種類',
-          name: 'title',
-          error: '選び直してください',
-          hint: '一覧から選びます',
-          options: [],
-        }),
-    ],
-  ])('%s のエラーとヒントがその欄へ結び付く', async (tag, component) => {
-    const html = await component().toString()
+    ['input', LineField],
+    ['textarea', LineArea],
+    ['textarea（何段落も書く欄）', LineText],
+    ['select', LineSelect],
+  ] as const)('%s のエラーとヒントがその欄へ結び付く', async (kind, Line) => {
+    const html = await Line({
+      label: '名前',
+      name: 'title',
+      error: '名前が必要です',
+      hint: '作品名を書きます',
+      rows: 2,
+      options: [],
+    }).toString()
+    const tag = kind.split('（')[0]
     const input = html.match(new RegExp(`<${tag}\\b[^>]*>`))?.[0] ?? ''
     expect(input).toContain('aria-invalid="true"')
     expect(input).toContain('aria-labelledby="field-title-label"')
     expect(input).toContain('aria-describedby="field-title-error field-title-hint"')
+    expect(html).toContain('id="field-title-label"')
     expect(html).toContain('id="field-title-error"')
     expect(html).toContain('id="field-title-hint"')
   })
 
   it('注意だけの欄はエラーと名乗らず、説明の無い欄は存在しない説明を指さない', async () => {
-    const warned = await Field({
-      label: '年',
-      name: 'year',
-      warning: '並びに使われません',
+    const warned = await LineText({
+      label: 'サポート',
+      name: 'support',
+      warning: 'メールアドレスがありません',
+      rows: 6,
     }).toString()
-    expect(warned).toContain('aria-describedby="field-year-warning"')
+    expect(warned).toContain('aria-describedby="field-support-warning"')
     expect(warned).not.toContain('aria-invalid')
-    expect(warned).not.toContain('field-year-error')
-    const plain = await Field({ label: '名前', name: 'name' }).toString()
+    expect(warned).not.toContain('field-support-error')
+    const plain = await LineField({ label: '名前', name: 'name' }).toString()
     expect(plain).not.toContain('aria-describedby')
     expect(plain).not.toContain('aria-invalid')
+  })
+
+  it('書き方の説明は押したときだけ開き、欄の名前の label に入れない', async () => {
+    // 5行ほどの説明をいつも出していたころは、本文より説明のほうが先に目に入った
+    const guide = [['文末', '「です・ます」でそろえる']] as const
+    const html = await LineText({ label: '紹介文', name: 'bio', rows: 10, guide }).toString()
+    expect(html).toContain('<details class="guide">')
+    expect(html).toContain('<dt>文末</dt><dd>「です・ます」でそろえる</dd>')
+    // 同じ「書き方」が並ぶので、読み上げではどの欄のものかを言う
+    expect(await Guide({ label: '紹介文', rows: guide }).toString()).toContain(
+      '<span class="sr-only">紹介文の</span>書き方',
+    )
+    // label の中に置くと、「書き方」を押したときに欄へ入ってしまう
+    expect(html.match(/<label[\s\S]*?<\/label>/)?.[0]).toBe(
+      '<label class="line__label" id="field-bio-label" for="write-bio">紹介文</label>',
+    )
+    expect(html).toContain('id="write-bio"')
   })
 
   it('任意の設定は最初は畳み、その中のエラーがあるときだけ開いて返す', async () => {
@@ -73,7 +86,7 @@ describe('管理フォームの入力と説明', () => {
     expect(preview).toContain('formaction="/admin/preview/site"')
     expect(preview).toContain('formtarget="_blank"')
     expect(preview).toContain('formnovalidate')
-    expect(html).toContain('保存前にプレビュー')
+    expect(html).toContain('>プレビュー</button>')
     expect(html).toContain('<button class="btn btn--primary" type="submit">保存</button>')
     expect(html.match(/<button[^>]*>/)?.[0]).toContain('class="btn btn--primary"')
     // 帯に置くのは保存とプレビューだけ（キャンセルと削除は置かない。狭い画面で2段になり欄を隠した）
@@ -89,15 +102,18 @@ describe('管理フォームの入力と説明', () => {
     const tabs = await FormParts({
       label: '編集する内容',
       parts: [
-        { id: 'basic', label: '基本' },
-        { id: 'images', label: '画像', count: 5 },
-        { id: 'links', label: 'リンク', count: 0 },
+        { id: 'basic', label: '基本', see: { name: '作品のページ' } },
+        { id: 'images', label: '画像', count: 5, see: { name: 'Screenshots', at: '#shots' } },
+        { id: 'links', label: 'リンク', count: 0, see: { name: '作品のページ' } },
       ],
     }).toString()
     expect(tabs).toMatch(
       /^<div class="parts" role="tablist" aria-label="編集する内容" data-parts="" hidden="">/,
     )
-    expect(tabs).toContain('id="tab-images" data-tab="images" aria-controls="part-images"')
+    // 部品の名前と、選んだときに横の完成形が見せる所
+    expect(tabs).toContain(
+      'id="tab-images" data-tab="images" data-see="Screenshots" data-see-at="#shots" aria-controls="part-images"',
+    )
     expect(tabs).toContain('画像<span class="parts__count">5</span>')
     // 0 件の数は出さない（「リンク 0」と言わない）
     expect(tabs).toContain('>リンク</button>')
@@ -107,21 +123,19 @@ describe('管理フォームの入力と説明', () => {
     expect(part).toBe('<div class="part" id="part-images" data-part="images">x</div>')
   })
 
-  it('上限のある欄は、頭に字数を出す（補助が動くまでは上限だけ）', async () => {
-    const html = await Field({
+  it('上限のある欄は字数を出す（補助が動くまでは上限だけ）', async () => {
+    const html = await LineField({
       label: 'タイトル',
       name: 'title',
       maxlength: 32,
       count: true,
     }).toString()
-    expect(html).toContain(
-      '<span class="field__count" id="field-title-count" data-count="32">32 字まで</span>',
-    )
+    expect(html).toContain('id="field-title-count" data-count="32">32 字まで</span>')
     // 字数は欄の説明として結ぶ（読み上げで上限が分かる）
     expect(html).toContain('aria-describedby="field-title-count"')
     // count を付けない欄には出さない
-    expect(await Field({ label: '年', name: 'year', maxlength: 20 }).toString()).not.toContain(
-      'field__count',
+    expect(await LineField({ label: '年', name: 'year', maxlength: 20 }).toString()).not.toContain(
+      'data-count',
     )
   })
 })

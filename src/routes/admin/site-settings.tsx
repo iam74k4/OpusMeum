@@ -21,7 +21,7 @@ import {
   FormVersion,
   LineArea,
   LineField,
-  Select,
+  LineSelect,
 } from '../../ui/AdminForm'
 import { AdminLayout } from '../../ui/AdminLayout'
 import { DiscordIcon, GithubIcon, InstagramIcon, MailIcon, XIcon } from '../../ui/icons'
@@ -90,13 +90,13 @@ const SiteSettingsPage = (props: {
       <FormVersion value={props.version} />
       {/* 完成形の画面を選ぶ手は完成形の頭にある。JavaScript が無いと完成形が出ないので、欄で選ぶ */}
       <noscript>
-        <Select label="プレビューする画面" name="previewScreen" value="hero" options={[...VIEWS]} />
+        <LineSelect label="プレビューする画面" name="previewScreen" value="hero" options={VIEWS} />
       </noscript>
       {/*
         節は公開ページの画面ごとに上から並べる。部品の切り替え（FormParts）に分けていたころは、欄が
         13 しかないのに、受付を直してメールを直すのに画面を行き来していた
       */}
-      <FormSection title="トップ" preview="hero" lines>
+      <FormSection title="トップ" preview="hero">
         <LineArea
           rows={3}
           label="大見出し"
@@ -118,7 +118,7 @@ const SiteSettingsPage = (props: {
           error={props.errors?.heroLead}
         />
       </FormSection>
-      <FormSection title="Contact" preview="contact" lines>
+      <FormSection title="Contact" preview="contact">
         <LineArea
           rows={2}
           label="案内文"
@@ -155,7 +155,7 @@ const SiteSettingsPage = (props: {
           error={props.errors?.availabilityFormat}
         />
       </FormSection>
-      <FormSection title="リンク" preview="contact" lines>
+      <FormSection title="リンク" preview="contact">
         <LineField
           label="メール"
           name="email"
@@ -197,7 +197,7 @@ const SiteSettingsPage = (props: {
           error={props.errors?.discordUrl}
         />
       </FormSection>
-      <FormActions previewAction="/admin/preview/site" state />
+      <FormActions previewAction="/admin/preview/site" />
     </form>
     {/*
       たまにしか開かない画面への入口。目次には並べない（目次は毎回使う3つだけ）。アカウントは

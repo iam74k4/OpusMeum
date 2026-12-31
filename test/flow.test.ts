@@ -146,12 +146,12 @@ describe('管理画面からサイトへ', () => {
     expect(html).not.toContain('href="/members/draft"')
   })
 
-  it('どの画面の左ナビにもプレビューと公開サイトへの入口がある', async () => {
+  it('どの画面からも公開サイトへ出られる（同じ姿を見せる「サイトのプレビュー」は並べない）', async () => {
     const signed = await signIn()
     for (const path of ['/admin/members', '/admin/items', '/admin/media', '/admin/site']) {
       const html = await (await signed(path)).text()
-      expect(html, path).toContain('href="/admin/preview"')
       expect(html, path).toContain('公開サイト ↗')
+      expect(html, path).not.toContain('href="/admin/preview"')
     }
   })
 })

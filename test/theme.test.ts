@@ -124,7 +124,7 @@ describe('スタイルシートの分け方', () => {
     const shared = [...classesOf(sheet)].filter((name) => admin.has(name))
     expect(shared).toEqual([])
     // 代表を名指しで（上の突き合わせは、admin.css が空になっても緑になる）
-    for (const name of ['admin-shell', 'admin-nav', 'btn', 'field', 'toggle', 'row', 'login']) {
+    for (const name of ['admin-shell', 'admin-nav', 'btn', 'line', 'toggle', 'row', 'login']) {
       expect(admin.has(name), name).toBe(true)
     }
   })
@@ -201,7 +201,7 @@ describe('スタイルシートの分け方', () => {
     expect(chip.body).toContain('var(--toc-chip-h)')
     expect(chip.body).toContain('animation: chip-fill')
     // 一覧の行と欄の並びは箱に入れない（公開ページと同じく罫線で区切る）
-    for (const selector of ['.row {', '.form-grid {', '.login {', '.confirm {']) {
+    for (const selector of ['.row {', '.line {', '.image-row {', '.login {', '.confirm {']) {
       expect(bodyOf(adminSheet, selector), selector).not.toMatch(/\bborder: 1px/)
     }
   })
@@ -229,7 +229,7 @@ describe('スタイルシートの分け方', () => {
     expect(forced).toContain(".parts__tab[aria-selected='true']")
   })
 
-  it('保存の帯は1段——公開の切り替え・保存・保存前にプレビューだけを横に並べる', () => {
+  it('保存の帯は1段——公開の切り替え・保存・プレビューだけを横に並べる', () => {
     /*
       キャンセルと削除も帯に居たころは、電話の幅で2段（136px）になり、貼り付いた帯が画面の
       6分の1を隠した。送ってきた先の欄が帯に隠れないための余白（--admin-bar-space）は帯の高さと
@@ -245,18 +245,32 @@ describe('スタイルシートの分け方', () => {
     expect(bodyOf(adminSheet, '.delete-link {')).toContain('min-height: var(--tap)')
   })
 
-  it('作品のリンクの組は、1列に積んでも組の中より組の間を広く空ける', () => {
+  it('作品のリンクの組は罫線で区切る（1列に積んでも、どの URL がどのラベルの組か分かる）', () => {
     /*
-      600 未満はラベルと URL が1列に積まれる。同じ間隔で6段に並んでいたころは、
-      どの URL がどのラベルの組か見分けられなかった（組の中 --sp-2 = 組の間 --sp-2）
+      狭い画面ではラベルと URL が1列に積まれる。同じ間隔で6段に並んでいたころは、
+      どの URL がどのラベルの組か見分けられなかった。組はほかの欄と同じ罫線の行（.line）で、
+      組の中には線も間も足さない
     */
-    const step = (value: string | undefined) => Number(value?.match(/--sp-(\d)/)?.[1])
-    const inside = step(bodyOf(adminSheet, '.link-row {').match(/row-gap: ([^;]+)/)?.[1])
-    const between = step(
-      bodyOf(adminSheet, '.link-row + .link-row {').match(/margin-top: ([^;]+)/)?.[1],
-    )
-    expect(inside).toBeGreaterThan(0)
-    expect(between).toBeGreaterThan(inside)
+    const line = bodyOf(adminSheet, '.line {')
+    expect(line).toContain('border-top: 1px solid var(--line)')
+    expect(line).not.toContain('gap')
+    expect(adminSheet).not.toContain('.link-row')
+  })
+
+  it('画像の行の枠は絵に合わせず、ファイルの欄は補助が動くときだけ隠す', () => {
+    // 絵を流れに置くと、読み込んだ瞬間に行が伸び、縦長の絵1枚で並びが画面を超える
+    for (const figure of ['.image-row__figure', '.kept__figure']) {
+      expect(bodyOf(adminSheet, `${figure} {`), figure).toMatch(/aspect-ratio: /)
+      expect(bodyOf(adminSheet, `${figure} {`), figure).toContain('position: relative')
+    }
+    expect(bodyOf(adminSheet, '.image-row__figure :is(img, video) {')).toContain('contain')
+    /*
+      選んだ絵を見本に出すのは補助（shots-behavior.ts）。補助が無いのに欄まで隠すと、選んだ
+      ファイルの名前がどこにも出ない
+    */
+    expect(adminSheet).toMatch(/body\[data-swaps\] \.swap__input,\s*\.drop__input \{/)
+    expect(adminSheet).not.toMatch(/[},]\s*\.swap__input\s*[,{]/)
+    expect(ADMIN_BEHAVIOR).toContain("document.body.dataset.swaps = ''")
   })
 
   it('admin.css のメディアクエリも 600 / 900 と入力手段・表示設定だけ', () => {
@@ -1051,12 +1065,10 @@ describe('部品の作法', () => {
     )
   })
 
-  it('Story のテンプレートの欄は、技術の塊と同じ間隔で縦に積む（小見出しは同じ .side-head）', () => {
+  it('Story の塊は、技術の塊と同じ間隔で縦に積む（小見出しは同じ .side-head）', () => {
     const parts = bodyOf(sheet, '.story-parts {')
     expect(parts).toContain('flex-direction: column')
     expect(parts).toContain(`gap: ${bodyOf(sheet, '.skills {').match(/gap: ([^;]+)/)?.[1]}`)
-    // 管理画面の欄は、見出しと手がかりを持つ欄どうしの間隔（素の fieldset の --sp-2 では詰まる）
-    expect(bodyOf(adminSheet, '.fieldset--story {')).toContain('gap: var(--sp-4)')
   })
 
   it('幅で畳むのは、同じ中身が左の柱に立っているものだけ。どの幅でも、どこかには出ている', () => {
@@ -1442,11 +1454,12 @@ describe('Profile と Contact の並べ方', () => {
   it('「プレビュー」を畳むのは、完成形が横に見えていて、補助が動いているときだけ', () => {
     // 補助が無いと完成形は空のまま——畳むと、保存前に確かめる手が1つも無くなる
     const beside = blockAt(adminSheet, '@container editor (min-width: 1080px) {')
-    expect(bodyOf(beside, '.form[data-live] > .form-actions--state > .btn--ghost {')).toBe(
-      'display: none;',
-    )
-    expect(ADMIN_BEHAVIOR).toContain("form.dataset.live=''")
-    expect(bodyOf(adminSheet, '.form-actions__state[hidden] {')).toBe('display: none;')
+    expect(bodyOf(beside, '.form[data-live] .form-actions > .btn--ghost {')).toBe('display: none;')
+    expect(ADMIN_BEHAVIOR).toContain("form.dataset.live = ''")
+    // 未保存の表示は、補助が動くまでと、公開の切り替えと並ぶ狭い帯では出さない
+    expect(
+      bodyOf(adminSheet, '.form-actions__state[hidden],\n.form-foot .form-actions__state {'),
+    ).toBe('display: none;')
   })
 })
 

@@ -30,44 +30,54 @@ import {
   yearFrom,
   yearInJapan,
 } from '../../lib/format'
-import { IMAGE_ACCEPT, isVideoUrl, SHOT_ACCEPT } from '../../lib/image'
-import { DOCUMENT_HINT, MARKDOWN_HINT } from '../../lib/markdown'
+import { isVideoUrl } from '../../lib/image'
+import { DOCUMENT_GUIDE, MARKDOWN_GUIDE } from '../../lib/markdown'
 import { isContactEmail, SITE } from '../../site'
 import {
   AddRow,
-  Area,
   Confirm,
   DeleteLink,
-  Field,
   FormActions,
   FormDetails,
   FormKey,
   FormPart,
   FormParts,
-  FormSection,
   FormVersion,
+  LineArea,
+  LineField,
+  LineSelect,
+  LineSet,
+  Lines,
+  LineText,
   ListSearch,
+  PreviewView,
   PublishSwitch,
   PublishToggle,
-  Select,
+  type See,
   SlugRedirects,
 } from '../../ui/AdminForm'
-import { AdminLayout } from '../../ui/AdminLayout'
-import { itemDocumentHref, itemHref, Shot } from '../../ui/components'
+import { IMAGE_ERROR_FIELDS, type ImageRow, ImageRows, LineImage } from '../../ui/AdminImages'
+import { AdminLayout, EditHead } from '../../ui/AdminLayout'
+import { itemDocumentHref, itemHref } from '../../ui/components'
 import { ExternalIcon } from '../../ui/icons'
 import {
   commitWithImage,
   discardImages,
-  IMAGE_LIMIT_NOTE,
+  IMAGE_LIMITS,
   imageNotKept,
-  type PickedImage,
   pickImage,
-  pickImages,
-  putImage,
   quotaErrors,
-  removeImage,
   SHOT_LIMIT_NOTE,
 } from './images'
+import {
+  imageFields,
+  leadColumns,
+  MAX_IMAGES,
+  placeItemImages,
+  readItemImages,
+  shotWrites,
+  unusedImages,
+} from './item-images'
 import {
   nextPlatformOrder,
   PLATFORM_LABEL_MAX,
@@ -117,24 +127,26 @@ itemRoutes.get('/items', async (c) => {
   const live = rows.filter((row) => row.published === 1).length
   // 担当が2人以上に分かれているか（1人のサイトでは、どの行も同じ名前が並ぶだけ）
   const shared = new Set(rows.map((row) => row.memberId)).size > 1
+  /*
+    見本はアイコンを先に（作品の印。画像を持つ作品と持たない作品で、行ごとに見本の種類が変わらない）。
+    アイコンが無ければ絵——動画は <img> に描けないので、ほかの画像の先頭が動画なら次の絵
+  */
+  const thumbOf = (item: (typeof rows)[number]) =>
+    item.iconUrl ?? item.imageUrl ?? item.shots.find((shot) => !isVideoUrl(shot.url))?.url
+  const framed = rows.some(thumbOf)
 
   return c.html(
     <AdminLayout title="作品" active="items" account={c.get('account')} flash={flashFor(c)}>
-      <div class="admin-head">
+      <div class="admin-head admin-head--list">
         <h1>作品</h1>
         <span class="crumbs">
-          公開 {live} 件 · 非公開 {rows.length - live} 件
+          公開 {live} · 非公開 {rows.length - live}
         </span>
         {/* 押す手の言葉は日本語（CLAUDE.md「文言」）。区分はフォームの中で選ぶ */}
-        <a class="btn btn--primary" href="/admin/items/new">
-          ＋ 作品を追加
+        <a class="btn btn--primary" href="/admin/items/new" aria-label="作品を追加">
+          ＋ 追加
         </a>
       </div>
-
-      <p class="form-note">
-        公開ページと同じ並びです（年の新しい順 → 並び順）。{' '}
-        <a href="/admin/platforms">プラットフォームの選択肢を直す →</a>
-      </p>
 
       {/*
         行が増えたら、さがす欄を出す（AdminForm.tsx の ListSearch。動かすのは form-behavior.ts で、
@@ -152,14 +164,14 @@ itemRoutes.get('/items', async (c) => {
       ) : (
         <ul class="rows">
           {rows.map((item) => {
-            /*
-              見本はアイコンを先に（作品の印。画像を持つ作品と持たない作品で、行ごとに見本の種類が
-              変わらない）。アイコンが無ければ絵——動画は <img> に描けないので、ほかの画像の先頭が
-              動画なら次の絵
-            */
-            const thumb = item.iconUrl
-              ? null
-              : (item.imageUrl ?? item.shots.find((shot) => !isVideoUrl(shot.url))?.url)
+            const thumb = thumbOf(item)
+            // 公開ページの行の札と同じ順。担当は2人以上で分かれているときだけ
+            const facts = [
+              KIND_LABEL[item.type],
+              item.platform?.label ?? item.category,
+              item.year,
+              shared ? item.member?.name : null,
+            ].filter(Boolean)
             return (
               <li
                 class="row row--project"
@@ -169,65 +181,45 @@ itemRoutes.get('/items', async (c) => {
                 data-search={[
                   item.title,
                   item.summary,
-                  KIND_LABEL[item.type],
-                  item.platform?.label ?? item.category,
-                  item.year,
+                  ...facts,
                   item.published ? '公開' : '非公開',
                   ...item.tags.map(({ tag }) => tag),
                 ]
                   .filter(Boolean)
                   .join(' ')}
               >
-                {item.iconUrl ? (
+                {thumb ? (
                   <img
-                    class="row__thumb row__thumb--icon"
-                    src={item.iconUrl}
-                    alt=""
-                    width={64}
-                    height={40}
-                    loading="lazy"
-                  />
-                ) : thumb ? (
-                  <img
-                    class="row__thumb"
+                    class={item.iconUrl ? 'row__thumb' : 'row__thumb row__thumb--picture'}
                     src={thumb}
                     alt=""
-                    width={64}
+                    width={40}
                     height={40}
                     loading="lazy"
                   />
-                ) : (
-                  /*
-                  絵の無い作品にも同じ大きさの空の枠を置く。枠が行によって有ったり無かったりすると、
-                  題の頭と行の高さがそろわなかった（管理画面の一覧だけ。公開ページには代わりの絵を置かない）
-                */
-                  <span class="row__thumb row__thumb--empty" aria-hidden="true" />
-                )}
+                ) : framed ? (
+                  // 見本のある行と題の頭をそろえる空の枠（どの行にも見本が無ければ置かない）
+                  <span class="row__thumb" aria-hidden="true" />
+                ) : null}
                 <span class="row__main">
                   {/* 名前を押すと編集へ */}
                   <a class="row__title" href={`/admin/items/${item.id}/edit`}>
                     {item.title}
                   </a>
-                  {/*
-                    2行目は、言わないと気づけないことだけ——担当は2人以上で分かれているとき、
-                    恒久リンクは無いとき（列より前からある作品。URL そのものは編集画面に出る）
-                  */}
-                  {shared && item.member ? <span class="row__sub">{item.member.name}</span> : null}
-                  {itemHref(item) ? null : (
-                    <span class="row__sub">恒久リンクなし（保存すると付く）</span>
-                  )}
+                  <span class="row__sub">
+                    {/* 恒久リンクが無いこと（列より前からある作品）は、言わないと気づけない */}
+                    {itemHref(item) ? facts.join(' · ') : '恒久リンクなし（保存すると付く）'}
+                  </span>
                 </span>
-                <span class="row__col">{KIND_LABEL[item.type]}</span>
-                <span class="row__col">{item.platform?.label ?? item.category}</span>
-                <span class="row__col">{item.year}</span>
                 <span class="row__actions">
                   {/*
                     見る手は1つ——公開中は公開ページ、非公開は保存済みのプレビュー（2つ並べると、
-                    公開中の行では同じものが2回開いた）。編集は題のリンク、削除は編集画面の足元
+                    公開中の行では同じものが2回開いた）。編集は題のリンク、削除は編集画面の足元。
+                    狭い画面では出さない（行が2段で済む。編集画面の頭と保存の帯に同じ手がある）
                   */}
                   {item.published && itemHref(item) ? (
                     <a
-                      class="icon-btn"
+                      class="icon-btn row__see"
                       href={itemHref(item) ?? ''}
                       target="_blank"
                       rel="noreferrer"
@@ -238,7 +230,7 @@ itemRoutes.get('/items', async (c) => {
                     </a>
                   ) : (
                     <a
-                      class="icon-btn"
+                      class="icon-btn row__see"
                       href={`/admin/preview/items/${item.id}`}
                       data-saved-preview=""
                       target="_blank"
@@ -264,6 +256,9 @@ itemRoutes.get('/items', async (c) => {
           })}
         </ul>
       )}
+      <nav class="more-links" aria-label="作品の設定">
+        <a href="/admin/platforms">プラットフォームの選択肢 →</a>
+      </nav>
     </AdminLayout>,
   )
 })
@@ -301,9 +296,9 @@ const itemPublishBlock = (item: schema.Item & { shots: schema.ItemShot[] }) =>
     kind: 'item',
     title: item.title,
     summary: item.summary,
-    imageAlt: item.imageAlt,
-    hasImage: item.imageUrl !== null,
-    shots: item.shots.map((shot, index) => ({ alt: shot.alt, name: `${index + 1} 枚目` })),
+    images: [...(item.imageUrl ? [item.imageAlt] : []), ...item.shots.map((shot) => shot.alt)].map(
+      (alt, index) => ({ alt, name: `${index + 1} 枚目` }),
+    ),
   })
 
 type ItemFormData = {
@@ -372,6 +367,53 @@ const documentsOf = (read: (key: ItemDocumentKey) => string) =>
   >
 
 /*
+  画像の並びの行。いまの先頭（items の image_*）・ほかの画像（item_shots）の順で、並び順の数は
+  10 刻みに振り直して出す（行の順どおり）。
+
+  弾いたあとの描き直しでは、送られてきた値を採って、送られた順に並べる。足そうとしたファイルは
+  描き直せないので、説明だけの行を残す（選び直してもらう）
+*/
+function imageRows(item?: ItemFormData['item'], submitted?: Record<string, string>): ImageRow[] {
+  const said = (name: string, saved: string) => submitted?.[name] ?? saved
+  const saved: ImageRow[] = [
+    ...(item?.imageUrl
+      ? [
+          {
+            key: 'main' as const,
+            url: item.imageUrl,
+            alt: said('imageAlt', item.imageAlt),
+            order: said('imageOrder', ''),
+            remove: submitted?.removeImage === '1',
+          },
+        ]
+      : []),
+    ...(item?.shots ?? []).map((shot) => ({
+      key: shot.id,
+      url: shot.url,
+      alt: said(`shotAlt-${shot.id}`, shot.alt),
+      order: said(`shotOrder-${shot.id}`, ''),
+      remove: submitted?.[`shotRemove-${shot.id}`] === '1',
+    })),
+  ]
+  const alts: string[] = submitted?.newShotAlts ? JSON.parse(submitted.newShotAlts) : []
+  const orders: string[] = submitted?.newShotOrders ? JSON.parse(submitted.newShotOrders) : []
+  const lost: ImageRow[] = alts.flatMap((alt, index) =>
+    alt ? [{ key: 'new', url: null, alt, order: orders[index] ?? '', remove: false }] : [],
+  )
+  // 数で読めた行だけを並べ直す（読めない行は、いまの場所に打った字のまま返す）
+  const rows = [...saved, ...lost].map((row, index) => ({
+    row,
+    at: (row.order ? int(row.order) : null) ?? 10 * (index + 1),
+  }))
+  return rows
+    .sort((a, b) => a.at - b.at)
+    .map(({ row }, index) => ({
+      ...row,
+      order: row.order && int(row.order) === null ? row.order : String(10 * (index + 1)),
+    }))
+}
+
+/*
   フォームが描く値は、DB の行から来ることも、送信されて弾かれた内容から
   来ることもある。どちらも同じ形にしてから渡す。入力エラーのたびに
   打った内容が消えるのは、ここを分けていないと起きる。
@@ -381,14 +423,6 @@ function itemDraft(
   submitted?: Record<string, string>,
   defaults?: ItemDefaults,
 ): ItemDraft {
-  // いまあるほかの画像。弾いたあとの描き直しでは、送られてきた欄の値を採る
-  const shots = (item?.shots ?? []).map((shot) => ({
-    id: shot.id,
-    url: shot.url,
-    alt: submitted?.[`shotAlt-${shot.id}`] ?? shot.alt,
-    order: submitted?.[`shotOrder-${shot.id}`] ?? String(shot.sortOrder),
-    remove: submitted?.[`shotRemove-${shot.id}`] === '1',
-  }))
   if (submitted) {
     return {
       title: submitted.title ?? '',
@@ -403,11 +437,8 @@ function itemDraft(
       body: submitted.body ?? '',
       story: storyOf((column) => submitted[column] ?? ''),
       documents: documentsOf((key) => submitted[key] ?? ''),
-      imageAlt: submitted.imageAlt ?? '',
-      removeImage: submitted.removeImage === '1',
+      images: imageRows(item, submitted),
       removeIcon: submitted.removeIcon === '1',
-      shots,
-      newShotAlts: submitted.newShotAlts ? JSON.parse(submitted.newShotAlts) : [],
       tags: submitted.tags ?? '',
       sortOrder: submitted.sortOrder ?? '10',
       published: submitted.published === '1' ? 1 : 0,
@@ -431,11 +462,8 @@ function itemDraft(
     body: item?.body ?? '',
     story: storyOf((column) => item?.[column] ?? ''),
     documents: documentsOf((key) => item?.[key] ?? ''),
-    imageAlt: item?.imageAlt ?? '',
-    removeImage: false,
+    images: imageRows(item),
     removeIcon: false,
-    shots,
-    newShotAlts: [],
     tags: (item?.tags ?? []).map((tag) => tag.tag).join(', '),
     sortOrder: item ? String(item.sortOrder) : (defaults?.sortOrder ?? '10'),
     published: item?.published ?? 0,
@@ -465,13 +493,9 @@ type ItemDraft = {
   story: Record<StoryColumn, string>
   // 作品の文書の欄（ITEM_DOCUMENTS の文書ごと）
   documents: Record<ItemDocumentKey, string>
-  imageAlt: string
-  removeImage: boolean
+  // 画像の並び（1枚目がメインの画像。item-images.ts）
+  images: ImageRow[]
   removeIcon: boolean
-  // いまあるほかの画像（欄の値は字のまま。並び順は読めない字でも描き直す）
-  shots: { id: number; url: string; alt: string; order: string; remove: boolean }[]
-  // 足す欄の代替テキスト（弾いたあとの描き直しで残す。選んだファイルは残せない）
-  newShotAlts: string[]
   tags: string
   sortOrder: string
   published: number
@@ -495,7 +519,7 @@ const METRIC_NOTE_HINT = '値・単位・添えの順に続けて読まれる（
   個人開発の欄に「人日」の例を出すと、業務の数しか書けない欄に見える
 */
 const METRIC_EXAMPLE: Record<ItemKind, { value: string; unit: string; note: string }> = {
-  app: { value: '1,200', unit: 'DL', note: '公開から3か月' },
+  app: { value: '1,200', unit: 'DL', note: '半年で' },
   work: { value: '20', unit: '人日', note: '見込み 40人日から半減' },
 }
 
@@ -504,17 +528,6 @@ const LINK_ROWS = 3
 
 // 作品の一覧にさがす欄を出しはじめる行の数（1画面に収まらなくなるあたり）
 const SEARCH_FROM = 8
-
-/*
-  ほかの画像（スクリーンショット）の上限と、1度の保存で足せる空いた欄の数。上限は
-  作品のページのショーケースに並べる枚数として（大きさの上限は src/routes/admin/images.ts）。JavaScript が無いので
-  欄を足す手が無く、もっと足すなら保存して開き直す（リンクの欄と同じ）
-*/
-const MAX_SHOTS = 8
-const SHOT_SLOTS = 4
-
-// 画像を受け取る欄（弾いたときに「まだ保存していません」と言う欄。imageNotKept）
-const IMAGE_FIELDS = ['image', 'icon', 'newShot'] as const
 
 /*
   作品の本文（Story）のテンプレート。個人開発も業務も同じ欄（src/domain.ts の
@@ -526,42 +539,33 @@ const IMAGE_FIELDS = ['image', 'icon', 'newShot'] as const
   見出しの無い段落で出たまま残るので、欄へ移して空にすれば次から欄ごと消える。新しく書く
   本文はテンプレートの欄にだけ入る。
 */
-const StoryFields = ({
-  story,
-  body,
-  error,
-}: {
-  story: ItemDraft['story']
-  body: string
-  error?: string
-}) => (
-  <fieldset class="field field--wide fieldset fieldset--story">
-    <legend class="field__label">作品のページの「Story」</legend>
-    <span class="field__hint">
-      {`「です・ます」で。空行で段落を分ける · ${MARKDOWN_HINT} · 空の欄は出ない`}
-    </span>
+const STORY_GUIDE = [['文末', '「です・ます」でそろえる'], ...MARKDOWN_GUIDE] as const
+
+const StoryFields = ({ story, body }: { story: ItemDraft['story']; body: string }) => (
+  <>
     {body ? (
-      <Area
+      <LineText
         label="前の本文（見出しなし）"
         name="body"
         value={body}
         rows={6}
-        hint="Story の頭に見出しの無い段落で出る。下の欄へ移して空にすると、この欄は次から出ない"
-        error={error}
+        hint="Story の頭に見出しの無い段落で出ます。下の欄へ移して空にすると、この欄は次から出ません"
       />
     ) : null}
-    {STORY_SECTIONS.map((section) => (
-      <Area
+    {STORY_SECTIONS.map((section, index) => (
+      <LineText
         key={section.column}
         // 作品のページの見出し（英語）を添える——どの欄がどの見出しになるかを、開かずに言う
         label={`${section.label}（${section.heading}）`}
         name={section.column}
         value={story[section.column]}
-        rows={4}
+        rows={2}
         placeholder={section.hint}
+        // 書き方は4つとも同じなので、頭の欄にだけ置く
+        guide={index === 0 ? STORY_GUIDE : undefined}
       />
     ))}
-  </fieldset>
+  </>
 )
 
 /*
@@ -569,7 +573,7 @@ const StoryFields = ({
   文書ごとに、作品の URL の下に1ページ（/apps/item/<slug>/privacy）ができ、作品のページの
   行き先にも並ぶ。空ならページは無い（404）。どの作品にも書ける（販売するアプリごとに）。
 
-  ヒントには公開の URL を絶対 URL で出す——アプリのバイナリと App Store Connect に貼る値で、
+  欄の下には公開の URL を絶対 URL で出す——アプリのバイナリと App Store Connect に貼る値で、
   ここから写す。slug を変えても前の URL は転送で届く（item_slug_redirects）が、貼る値は
   いまの URL にする。
 
@@ -591,143 +595,35 @@ const DocumentFields = ({
   <>
     {ITEM_DOCUMENTS.map((doc) => {
       const url = `${SITE.origin}${itemDocumentHref({ type, slug: slug || '<slug>' }, doc.key)}`
-      const contact =
-        doc.key === 'support'
-          ? contactEmail
-            ? ` · 本文の下に、サイト設定の連絡先（${contactEmail} など）が必ず出る`
-            : ' · 本文の下に、サイト設定の連絡先が出る'
-          : ''
       return (
-        <Area
+        <LineText
           key={doc.key}
           label={doc.label}
           name={doc.key}
           value={documents[doc.key]}
-          rows={doc.key === 'privacy' ? 14 : 8}
+          rows={doc.key === 'privacy' ? 12 : 6}
+          see={{ name: doc.title, view: doc.key }}
+          guide={
+            doc.key === 'support'
+              ? [
+                  [
+                    '連絡先',
+                    `書かなくても、サイト設定の連絡先${contactEmail ? `（${contactEmail} など）` : ''}が本文の下に出る`,
+                  ],
+                  ...DOCUMENT_GUIDE,
+                ]
+              : DOCUMENT_GUIDE
+          }
           warning={
             doc.key === 'support' && !contactEmail && documents.support
               ? 'サイト設定にメールアドレスがありません。サポートのページに連絡先のメールが出ません（App Store の審査は、サポートの URL に連絡手段を求めます）'
               : undefined
           }
-          hint={`${url} に出る（空ならページは無い）${contact} · ${DOCUMENT_HINT}`}
+          hint={`${url} に出ます。空ならページはありません`}
         />
       )
     })}
   </>
-)
-
-/*
-  ほかの画像（スクリーンショット）の欄。いまある画像は1枚ずつ見本・代替テキスト・
-  並び順・外す、の1行で、その下に足す欄（ファイルと代替テキストの組）を空けて出す。
-  欄の名前に画像の id を入れる（readShotEdits）——送った欄だけを読み、欄の無い画像は
-  いまのまま残す。
-
-  作品のページでは、メインの画像のあとに並び順でショーケースに並べる（components.tsx の
-  ItemShots）。代替テキストは公開するときに1枚ずつ要る（publishErrors）。
-*/
-const ShotFields = ({
-  shots,
-  alts,
-  errors,
-  slots,
-}: {
-  shots: ItemDraft['shots']
-  alts: string[]
-  errors?: Record<string, string>
-  slots: number
-}) => (
-  <fieldset class="field field--wide fieldset">
-    <legend class="field__label">スクリーンショット</legend>
-    {/* 行の欄に目に見える名前が無いので、何の列かを頭で言う（読み上げは各欄の aria-label） */}
-    {shots.length ? <span class="field__hint">代替テキスト・並び順・外す</span> : null}
-    {shots.map((shot, index) => (
-      <div class="shot-row" key={shot.id}>
-        {/* 見本。何が写っているかは隣の欄が言うので、ここでは名前を持たせない */}
-        {isVideoUrl(shot.url) ? (
-          // 動画の見本は最初の絵だけ（#t=0.1。見本なので操作の手は出さない）。動画だと名乗る
-          <video
-            class="shot-row__image"
-            src={`${shot.url}#t=0.1`}
-            muted
-            playsinline
-            preload="metadata"
-            aria-label={`${index + 1} 枚目（動画）`}
-          />
-        ) : (
-          <img class="shot-row__image" src={shot.url} alt="" loading="lazy" />
-        )}
-        <input
-          class={errors?.shots && !shot.alt && !shot.remove ? 'input input--error' : 'input'}
-          type="text"
-          name={`shotAlt-${shot.id}`}
-          value={shot.alt}
-          placeholder="何が写っているかを1文で"
-          aria-label={`${index + 1} 枚目の代替テキスト`}
-        />
-        <input
-          class={errors?.shotOrder ? 'input input--error' : 'input'}
-          type="text"
-          inputmode="numeric"
-          name={`shotOrder-${shot.id}`}
-          value={shot.order}
-          aria-label={`${index + 1} 枚目の並び順`}
-        />
-        <label class="check">
-          {/* 行ごとに名前を変える（同じ「外す」が並ぶと、読み上げではどの画像のことか分からない） */}
-          <input
-            type="checkbox"
-            name={`shotRemove-${shot.id}`}
-            value="1"
-            checked={shot.remove}
-            aria-label={`${index + 1} 枚目を外す`}
-          />
-          外す
-        </label>
-      </div>
-    ))}
-    {slots ? <span class="field__hint">足す画像と、その代替テキスト</span> : null}
-    {Array.from({ length: slots }, (_, index) => (
-      <div class="shot-row shot-row--new" key={`new-${index}`}>
-        <input
-          class={errors?.newShot ? 'input input--file input--error' : 'input input--file'}
-          type="file"
-          name="newShot"
-          accept={SHOT_ACCEPT}
-          aria-label={`足す画像（${index + 1}）`}
-        />
-        <input
-          class="input"
-          type="text"
-          name="newShotAlt"
-          value={alts[index] ?? ''}
-          placeholder="代替テキスト（何が写っているかを1文で）"
-          aria-label={`足す画像（${index + 1}）の代替テキスト`}
-        />
-      </div>
-    ))}
-    {errors?.newShot ? (
-      <span class="field__error" id="field-newShot-error">
-        {errors.newShot}
-      </span>
-    ) : null}
-    {errors?.shotOrder ? (
-      <span class="field__error" id="field-shotOrder-error">
-        {errors.shotOrder}
-      </span>
-    ) : null}
-    {errors?.shots ? (
-      <span class="field__error" id="field-shots-error">
-        {errors.shots}
-      </span>
-    ) : null}
-    <span class="field__hint">
-      メインの画像のあとに、並び順の小さい順で並ぶ · 1枚ずつ {SHOT_LIMIT_NOTE}（1回の保存で合計 24MB
-      まで）· 公開するときは代替テキストが必須 ·{' '}
-      {slots
-        ? `${MAX_SHOTS} 枚まで。もっと足すときは、保存してから開き直す`
-        : `${MAX_SHOTS} 枚に達している。足すときは、外してから保存する`}
-    </span>
-  </fieldset>
 )
 
 const ItemForm = (props: ItemFormData) => {
@@ -756,6 +652,10 @@ const ItemForm = (props: ItemFormData) => {
   const unordered = d.year !== '' && yearFrom(d.year) === null
   // 部品の切り替えと畳んだ欄の頭に出す数（いま保存されているもの。打っている途中の数ではない）
   const imageCount = (item?.imageUrl ? 1 : 0) + (item?.shots.length ?? 0)
+  // 横の完成形で見せる所（AdminForm.tsx の See）。画像が1枚の作品は、頭の右の絵
+  const page: See = { name: '作品のページ' }
+  // URL の末尾の前に出す、動かない部分（/apps/item/）
+  const base = (itemHref({ type: props.type, slug: '-' }) ?? '-').slice(0, -1)
   const storyCount =
     STORY_SECTIONS.filter(({ column }) => d.story[column].trim()).length + (d.body.trim() ? 1 : 0)
   const linkCount = d.links.filter((link) => link.label || link.url).length
@@ -773,21 +673,15 @@ const ItemForm = (props: ItemFormData) => {
       latestHref={item ? `/admin/items/${item.id}/edit` : undefined}
       live
     >
-      <div class="admin-head admin-head--item">
-        <a class="crumbs" href={item ? `/admin/items#item-row-${item.id}` : '/admin/items'}>
-          ← 作品
-        </a>
-        <h1>{item ? item.title : '新しい作品'}</h1>
-        {/*
-          見る手は公開ページだけ。保存済みの内容は、開いた直後の横の完成形と「保存前にプレビュー」が
-          同じものを描くので、押し手を別に持たない
-        */}
-        {item?.published && itemHref(item) ? (
-          <a class="btn btn--ghost" href={itemHref(item) ?? ''} target="_blank" rel="noreferrer">
-            公開ページを見る ↗
-          </a>
-        ) : null}
-      </div>
+      {/*
+        見る手は公開ページだけ。保存済みの内容は、開いた直後の横の完成形と「プレビュー」が同じものを
+        描くので、押し手を別に持たない
+      */}
+      <EditHead
+        title={item ? item.title : '新しい作品'}
+        back={{ href: item ? `/admin/items#item-row-${item.id}` : '/admin/items', label: '作品' }}
+        publicHref={item?.published ? itemHref(item) : null}
+      />
       {props.publishBlocked ? <p class="banner banner--error">{PUBLISH_BLOCKED}</p> : null}
       {/*
         区分は追加のときにここで選ぶ（欄の一部が区分で変わるので、選ぶと欄ごと描き直す）。
@@ -819,6 +713,7 @@ const ItemForm = (props: ItemFormData) => {
         {item ? null : <input type="hidden" name="type" value={props.type} />}
         <FormKey value={props.formKey} />
         <FormVersion value={props.version ?? item?.updatedAt ?? 'new'} />
+        <PreviewView />
         {/*
           部品の切り替え（AdminForm.tsx の FormParts）。数は、その部品にいま入っているもの——開かなくても
           どこに何があるか分かる。補助が動かなければ切り替えは出ず、下の部品が上から順に全部並ぶ
@@ -826,35 +721,50 @@ const ItemForm = (props: ItemFormData) => {
         <FormParts
           label="編集する内容"
           parts={[
-            { id: 'basic', label: '基本' },
-            { id: 'images', label: '画像', count: imageCount },
+            { id: 'basic', label: '基本', see: page },
+            {
+              id: 'images',
+              label: '画像',
+              count: imageCount,
+              see: { name: 'Screenshots', at: '#screenshots, .detail--shot .shot' },
+            },
             {
               id: 'story',
               label: '本文',
               count: storyCount ? `${storyCount}/${STORY_SECTIONS.length}` : null,
+              see: { name: 'Story', at: '#story' },
             },
-            { id: 'links', label: 'リンク', count: linkCount },
-            { id: 'documents', label: '規約', count: documentCount },
-            { id: 'settings', label: '設定' },
+            {
+              id: 'links',
+              label: 'リンク',
+              count: linkCount,
+              see: { ...page, at: '.detail__text' },
+            },
+            {
+              id: 'documents',
+              label: '規約',
+              count: documentCount,
+              see: { name: ITEM_DOCUMENTS[0].title, view: ITEM_DOCUMENTS[0].key },
+            },
+            { id: 'settings', label: '設定', see: page },
           ]}
         />
         <FormPart id="basic">
-          <FormSection title="名前と説明">
+          <Lines>
             {/*
               作品名は一覧の行の題・作品のページの見出しに出る。長さは公開する
               ときにだけ見る（MAX_CHARS.itemTitle。理由は src/blocks.ts）
             */}
-            <Field
+            <LineField
               label="タイトル"
               name="title"
               value={d.title}
               required
               maxlength={MAX_CHARS.itemTitle}
               count
-              wide
               error={props.errors?.title}
             />
-            <Area
+            <LineArea
               label="説明文"
               name="summary"
               value={d.summary}
@@ -868,20 +778,13 @@ const ItemForm = (props: ItemFormData) => {
                 続けて読まれるので、文体で目録と本文を分ける（CLAUDE.md「文言」）
               */
               placeholder="何であるか。何をしたか。"
-              hint="常体の2文（〜する。〜した。）。公開するときは必須"
+              hint="常体の2文。公開するときは必須"
               maxlength={MAX_CHARS.itemSummary}
               count
               error={props.errors?.summary}
             />
-          </FormSection>
-          {/*
-            一覧の行に出るもの（札・技術・実績値）。畳んだ「任意」の欄に入れていたころは、
-            題だけで保存した作品が年の無いまま一覧の最後に並び、札も空で、開いて探すまで理由が
-            分からなかった。年は並びを決めるので、いつも見えるところに置く
-          */}
-          <FormSection title="一覧の札" note="年の新しい作品ほど先に並びます。">
             {props.type === 'app' ? (
-              <Select
+              <LineSelect
                 label="プラットフォーム"
                 name="platformKey"
                 value={d.platformKey}
@@ -895,13 +798,33 @@ const ItemForm = (props: ItemFormData) => {
                 ]}
               />
             ) : (
-              <Field
+              <LineField
                 label="業界"
                 name="category"
                 value={d.category}
                 placeholder="金融系基幹システム"
               />
             )}
+            {/*
+              選択肢に無い種類は、ここに書いて保存すれば選択肢に足して付ける（readItemForm）。
+              別の画面で足してから戻ると、開いたままのフォームの選択肢には出ず、打った内容を
+              捨てて開き直すことになる。たまにしか使わないので畳んでおき、書いてあるとき・
+              弾いたときは開いて返す
+            */}
+            {props.type === 'app' ? (
+              <details class="more" open={Boolean(props.errors?.platformNew || d.platformNew)}>
+                <summary class="more__summary">選択肢に無いとき</summary>
+                <LineField
+                  label="新しい選択肢"
+                  name="platformNew"
+                  value={d.platformNew}
+                  maxlength={PLATFORM_LABEL_MAX}
+                  placeholder="例: VS Code"
+                  hint="保存すると選択肢に足して、この作品に付けます"
+                  error={props.errors?.platformNew}
+                />
+              </details>
+            ) : null}
             {/*
               年の書き方は経歴（「2024.03 — 現在」）とそろえる。「2024 —」と書いて
               いたころは、ダッシュの先が空いたまま書きかけに見えた。一覧の並び
@@ -913,7 +836,7 @@ const ItemForm = (props: ItemFormData) => {
               書き方は自由）が、並びに使われないことをその場で言う——言わないと、
               一覧の最後に回った理由がどこにも見えない
             */}
-            <Field
+            <LineField
               label="年"
               name="year"
               value={d.year}
@@ -923,13 +846,13 @@ const ItemForm = (props: ItemFormData) => {
                   ? '頭が数字4桁ではないので、並びに使われません（一覧では年の無い作品と一緒に最後に並びます）'
                   : undefined
               }
-              hint="続いているものは「2024 — 現在」"
+              hint="続いているものは「2024 — 現在」。新しい年ほど先に並びます"
             />
             {/*
               状態は説明文に書かず、ここで選ぶ（説明文に書くと、発売や公開のたびに文を直すことになる）。
               札は英語で出るので、選択肢に札の言葉を添える（src/domain.ts の ITEM_STATUSES）
             */}
-            <Select
+            <LineSelect
               label="状態"
               name="status"
               value={d.status}
@@ -942,7 +865,7 @@ const ItemForm = (props: ItemFormData) => {
                 })),
               ]}
             />
-            <Field
+            <LineField
               label="タグ"
               name="tags"
               value={d.tags}
@@ -954,11 +877,10 @@ const ItemForm = (props: ItemFormData) => {
               実績値はどちらの区分も同じ欄（個人開発ならダウンロード数・利用者数など）。
               業務にだけ出していたころは、同じ一覧の中で個人開発の行だけ成果の数字を持てなかった
             */}
-            <fieldset class="field field--wide fieldset">
-              <legend class="field__label">実績値（1つだけ）</legend>
-              <div class="metric-row">
+            <LineSet label="実績値">
+              <span class="line__cells">
                 <input
-                  class="input"
+                  class="line__input"
                   type="text"
                   name="metricValue"
                   value={d.metricValue}
@@ -966,7 +888,7 @@ const ItemForm = (props: ItemFormData) => {
                   aria-label="実績値の値"
                 />
                 <input
-                  class="input"
+                  class="line__input"
                   type="text"
                   name="metricUnit"
                   value={d.metricUnit}
@@ -974,148 +896,44 @@ const ItemForm = (props: ItemFormData) => {
                   aria-label="実績値の単位"
                 />
                 <input
-                  class="input"
+                  class="line__input"
                   type="text"
                   name="metricNote"
                   value={d.metricNote}
                   placeholder={METRIC_EXAMPLE[props.type].note}
                   aria-label="実績値の添え"
                 />
-              </div>
+              </span>
               {/* 添えは値のあとに続けて読まれる（METRIC_NOTE_HINT を見ること） */}
               <span class="field__hint">{METRIC_NOTE_HINT}</span>
-            </fieldset>
-            {/*
-              選択肢に無い種類は、ここに書いて保存すれば選択肢に足して付ける（readItemForm）。
-              別の画面で足してから戻ると、開いたままのフォームの選択肢には出ず、打った内容を
-              捨てて開き直すことになる。たまにしか使わないので畳んでおき、書いてあるとき・
-              弾いたときは開いて返す
-            */}
-            {props.type === 'app' ? (
-              <details
-                class="field field--wide more"
-                open={Boolean(props.errors?.platformNew || d.platformNew)}
-              >
-                <summary class="more__summary">選択肢に無いとき</summary>
-                <span class="field">
-                  <input
-                    class={props.errors?.platformNew ? 'input input--error' : 'input'}
-                    type="text"
-                    name="platformNew"
-                    value={d.platformNew}
-                    maxlength={PLATFORM_LABEL_MAX}
-                    placeholder="例: VS Code"
-                    aria-label="選択肢に足すプラットフォームの名前"
-                    aria-describedby={
-                      props.errors?.platformNew
-                        ? 'field-platformNew-error field-platformNew-hint'
-                        : 'field-platformNew-hint'
-                    }
-                    aria-invalid={props.errors?.platformNew ? 'true' : undefined}
-                  />
-                  {props.errors?.platformNew ? (
-                    <span class="field__error" id="field-platformNew-error">
-                      {props.errors.platformNew}
-                    </span>
-                  ) : null}
-                  <span class="field__hint" id="field-platformNew-hint">
-                    保存すると選択肢に足して、この作品に付けます。直す・消すのは{' '}
-                    <a href="/admin/platforms" target="_blank" rel="noreferrer">
-                      プラットフォームの選択肢 ↗
-                    </a>
-                  </span>
-                </span>
-              </details>
-            ) : null}
-          </FormSection>
+            </LineSet>
+          </Lines>
         </FormPart>
         <FormPart id="images">
           <FormDetails
             title="画像"
             status={imageCount ? `${imageCount} 枚` : undefined}
-            note="メインの画像・アイコン・スクリーンショット"
             errors={props.errors}
-            fields={['image', 'imageAlt', 'icon', 'newShot', 'shots', 'shotOrder']}
+            fields={['icon', ...IMAGE_ERROR_FIELDS]}
           >
-            <label class="field">
-              <span class="field__label">メインの画像</span>
-              <input
-                class={props.errors?.image ? 'input input--file input--error' : 'input input--file'}
-                type="file"
-                name="image"
-                accept={IMAGE_ACCEPT}
-              />
-              {props.errors?.image ? (
-                <span class="field__error" id="field-image-error">
-                  {props.errors.image}
-                </span>
-              ) : null}
-              <span class="field__hint">
-                {item?.imageUrl
-                  ? `選ぶと差し替わる · ${IMAGE_LIMIT_NOTE}`
-                  : `ショーケースの先頭と共有カードに使う · ${IMAGE_LIMIT_NOTE}`}
-              </span>
-            </label>
-            {/*
-              代替テキストは画像そのものと別の欄。作品のページではこの画像が作品の
-              見た目を伝える手段（読み上げでは代替テキストがその代わり）なので、画像を
-              公開するなら空にできない（公開の関門 publishErrors）。非公開では空のまま保存できる
-            */}
-            <Field
-              label="メインの画像の代替テキスト"
-              name="imageAlt"
-              value={d.imageAlt}
-              error={props.errors?.imageAlt}
-              placeholder="何が写っているかを1文で"
-              hint="画像を公開するときは必須"
+            <ImageRows
+              rows={d.images}
+              max={MAX_IMAGES}
+              limits={IMAGE_LIMITS}
+              limitNote={`${MAX_IMAGES} 枚まで。1枚ずつ ${SHOT_LIMIT_NOTE}`}
+              errors={props.errors}
             />
-            {item?.imageUrl ? (
-              <div class="field field--wide">
-                <span class="field__label">いまのメインの画像</span>
-                {/* 見本。何が写っているかは上の欄が言うので、ここでは名前を持たせない */}
-                <Shot src={item.imageUrl} alt="" />
-                <label class="check">
-                  <input type="checkbox" name="removeImage" value="1" checked={d.removeImage} />
-                  画像を外す
-                </label>
-              </div>
-            ) : null}
             {/*
               アイコンは題の左に小さく出る飾り（代替テキストは持たない。名前は隣の題が言う）。
               正方形で描くので、正方形の画像を勧める
             */}
-            <label class="field">
-              <span class="field__label">アイコン</span>
-              <input
-                class={props.errors?.icon ? 'input input--file input--error' : 'input input--file'}
-                type="file"
-                name="icon"
-                accept={IMAGE_ACCEPT}
-              />
-              {props.errors?.icon ? (
-                <span class="field__error" id="field-icon-error">
-                  {props.errors.icon}
-                </span>
-              ) : null}
-              <span class="field__hint">
-                {item?.iconUrl ? '選ぶと差し替わる' : '正方形の画像。題の左に小さく出る'}
-              </span>
-            </label>
-            {item?.iconUrl ? (
-              <div class="field">
-                <span class="field__label">いまのアイコン</span>
-                <img class="icon-preview" src={item.iconUrl} alt="" width="64" height="64" />
-                <label class="check">
-                  <input type="checkbox" name="removeIcon" value="1" checked={d.removeIcon} />
-                  アイコンを外す
-                </label>
-              </div>
-            ) : null}
-            <ShotFields
-              shots={d.shots}
-              alts={d.newShotAlts}
-              errors={props.errors}
-              slots={Math.max(0, Math.min(SHOT_SLOTS, MAX_SHOTS - d.shots.length))}
+            <LineImage
+              label="アイコン"
+              name="icon"
+              src={item?.iconUrl ?? null}
+              remove={{ name: 'removeIcon', checked: d.removeIcon }}
+              hint="正方形の画像。題の左に出ます"
+              error={props.errors?.icon}
             />
           </FormDetails>
         </FormPart>
@@ -1123,7 +941,7 @@ const ItemForm = (props: ItemFormData) => {
           <FormDetails
             title="本文"
             status={storyCount ? `${storyCount}/${STORY_SECTIONS.length}` : undefined}
-            note="背景・取り組み・工夫・成果"
+            note="作品のページの「Story」"
             errors={props.errors}
             fields={['body', ...STORY_SECTIONS.map(({ column }) => column)]}
           >
@@ -1131,14 +949,13 @@ const ItemForm = (props: ItemFormData) => {
               本文は作品のページの説明の下に、小節「Story」として出る（一覧には
               出ない）。空なら小節は作らない。長さに上限は無い（ページは縦に読む）
             */}
-            <StoryFields story={d.story} body={d.body} error={props.errors?.body} />
+            <StoryFields story={d.story} body={d.body} />
           </FormDetails>
         </FormPart>
         <FormPart id="links">
           <FormDetails
             title="リンク"
             status={linkCount ? `${linkCount} 本` : undefined}
-            note="リポジトリ・サービス・関連ページ"
             errors={props.errors}
             fields={['links']}
           >
@@ -1146,60 +963,61 @@ const ItemForm = (props: ItemFormData) => {
               行ごとの検査は readLinks。知らせは何行目かで言うので、行の順は
               送った順のまま描き直す（submittedItem）
             */}
-            <fieldset class="field field--wide fieldset">
-              <legend class="field__label">ラベルと URL</legend>
-              {links.map((link, index) => {
-                // 弾いたあとの描き直しでだけ、通らなかった行に印を付ける
-                const bad = props.errors?.links ? linkProblem(link.label, link.url) : null
-                return (
-                  <div class="link-row" key={index}>
-                    <input
-                      class={bad ? 'input input--error' : 'input'}
-                      type="text"
-                      name="linkLabel"
-                      value={link.label}
-                      placeholder="Repository"
-                      aria-label={`リンク ${index + 1} のラベル`}
-                    />
-                    {/* type=url は / で始まるサイト内 URL を送信前に弾く。許可する URL は readLinks が見る */}
-                    <input
-                      class={bad ? 'input input--error' : 'input'}
-                      type="text"
-                      inputmode="url"
-                      name="linkUrl"
-                      value={link.url}
-                      placeholder="https://"
-                      aria-label={`リンク ${index + 1} の URL`}
-                    />
-                  </div>
-                )
-              })}
-              <AddRow rows=".link-row" />
+            {links.map((link, index) => {
+              // 弾いたあとの描き直しでだけ、通らなかった行に印を付ける
+              const bad = props.errors?.links ? linkProblem(link.label, link.url) : null
+              return (
+                <div class={bad ? 'line link-row line--error' : 'line link-row'} key={index}>
+                  <input
+                    class="line__input"
+                    type="text"
+                    name="linkLabel"
+                    value={link.label}
+                    placeholder="Repository"
+                    aria-label={`リンク ${index + 1} のラベル`}
+                    aria-invalid={bad ? 'true' : undefined}
+                  />
+                  {/* type=url は / で始まるサイト内 URL を送信前に弾く。許可する URL は readLinks が見る */}
+                  <input
+                    class="line__input"
+                    type="text"
+                    inputmode="url"
+                    name="linkUrl"
+                    value={link.url}
+                    placeholder="https://"
+                    aria-label={`リンク ${index + 1} の URL`}
+                    aria-invalid={bad ? 'true' : undefined}
+                    autocapitalize="none"
+                    spellcheck={false}
+                  />
+                </div>
+              )
+            })}
+            <div class="line line--foot">
               {props.errors?.links ? (
                 <span class="field__error" id="field-links-error">
                   {props.errors.links}
                 </span>
               ) : null}
-              <span class="field__hint">URL は https:// か mailto: か / から</span>
-              {/*
-                押し手にするのは1本目だけ（並びで選ぶ。作品に1本。schema の items.lead_link）。
-                一覧の行と作品のページで墨の四角になる（components.tsx の LinkRow）
-              */}
+              <AddRow rows=".link-row" />
+            </div>
+            {/*
+              押し手にするのは1本目だけ（並びで選ぶ。作品に1本。schema の items.lead_link）。
+              一覧の行と作品のページで墨の四角になる（components.tsx の LinkRow）
+            */}
+            <LineSet label="押し手">
               <label class="check">
                 <input type="checkbox" name="leadLink" value="1" checked={d.leadLink} />
-                1本目を押し手にする
+                1本目のリンクを墨のボタンにする
               </label>
-              <span class="field__hint">
-                購入・ダウンロードの入口を墨のボタンにします。ラベルは英語の短い動詞で（Buy・Download・Install）
-              </span>
-            </fieldset>
+              <span class="field__hint">ラベルは英語の短い動詞で（Buy・Download・Install）</span>
+            </LineSet>
           </FormDetails>
         </FormPart>
         <FormPart id="documents">
           <FormDetails
             title="規約とサポート"
             status={documentCount ? `${documentCount} ページ` : undefined}
-            note="販売するアプリのプライバシーポリシーと問い合わせのページ"
             errors={props.errors}
             fields={ITEM_DOCUMENTS.map(({ key }) => key)}
           >
@@ -1221,7 +1039,7 @@ const ItemForm = (props: ItemFormData) => {
             fields={['memberId', 'slug', 'sortOrder']}
           >
             {picksMember ? (
-              <Select
+              <LineSelect
                 label="担当メンバー"
                 name="memberId"
                 value={d.memberId}
@@ -1241,16 +1059,14 @@ const ItemForm = (props: ItemFormData) => {
               この作品だけを指す URL。変えてよい——前の URL は新しい URL へ 301 で送る
               （item_slug_redirects）。それを書く前に言っておく
             */}
-            <Field
-              label="URL の末尾"
+            <LineField
+              label="URL"
               name="slug"
               value={d.slug}
+              prefix={base}
+              inputmode="url"
               error={props.errors?.slug}
-              hint={
-                item?.slug
-                  ? `${itemHref({ type: props.type, slug: '<slug>' })} になる。変えても前の URL は転送する`
-                  : `${itemHref({ type: props.type, slug: '<slug>' })} になる。空なら作品名から作る`
-              }
+              hint={item?.slug ? '変えても、前の URL から転送します' : '空なら作品名から作ります'}
             />
             {/*
               並びは年が先に効き、同じ年の中でこの数。個人開発と業務は公開ページで
@@ -1258,10 +1074,11 @@ const ItemForm = (props: ItemFormData) => {
               itemOrder）。「小さいほど先」とだけ書いていたころは、1 を付けても年が
               古い作品は後ろのままで、理由が分からなかった
             */}
-            <Field
+            <LineField
               label="並び順"
               name="sortOrder"
               value={d.sortOrder}
+              inputmode="numeric"
               error={props.errors?.sortOrder}
               hint="同じ年の中で、小さいほど先（10刻み）"
             />
@@ -1280,22 +1097,24 @@ const ItemForm = (props: ItemFormData) => {
               区分ごとの欄（プラットフォーム / 業界）は、保存したあとの画面で入れ替わる
             */}
             {item ? (
-              <Select
+              <LineSelect
                 label="区分"
                 name="type"
                 value={props.type}
                 options={ITEM_KINDS.map((kind) => ({ value: kind.key, label: kind.label }))}
-                hint="変えて保存すると、札の欄（プラットフォーム / 業界）が入れ替わります"
+                hint="変えて保存すると、プラットフォームと業界の欄が入れ替わります"
               />
             ) : null}
-            {/* 削除は保存の帯に置かない（保存の隣にあると押し間違える）。いちばん後ろの部品の足元 */}
-            {item ? (
+          </FormDetails>
+          {/* 削除は保存の帯に置かない（保存の隣にあると押し間違える）。いちばん後ろの部品の足元 */}
+          {item ? (
+            <div class="part-foot">
               <DeleteLink
                 href={`/admin/items/${item.id}/delete?from=edit`}
                 label="この作品を削除…"
               />
-            ) : null}
-          </FormDetails>
+            </div>
+          ) : null}
         </FormPart>
 
         <div class="form-foot">
@@ -1461,7 +1280,6 @@ export function readItemForm(
       ...storyOf((column) => str(form.get(column))),
       // 作品の文書。空ならそのページは無い（src/blocks.ts の itemDocument）
       ...documentsOf((key) => str(form.get(key))),
-      imageAlt: str(form.get('imageAlt')),
       metricValue: str(form.get('metricValue')) || null,
       metricUnit: str(form.get('metricUnit')) || null,
       metricNote: str(form.get('metricNote')) || null,
@@ -1529,16 +1347,19 @@ function submittedItem(form: FormData): Record<string, string> {
     body: str(form.get('body')),
     ...storyOf((column) => str(form.get(column))),
     ...documentsOf((key) => str(form.get(key))),
-    imageAlt: str(form.get('imageAlt')),
-    removeImage: bool(form.get('removeImage')) ? '1' : '',
-    removeIcon: bool(form.get('removeIcon')) ? '1' : '',
-    // いまあるほかの画像の欄（shotAlt-<id> など）はそのままの名前で返す（itemDraft が id で引く）
+    // 画像の行の欄（imageAlt・shotOrder-<id> など）はそのままの名前で返す（imageRows が引く）
     ...Object.fromEntries(
       [...form.keys()]
-        .filter((key) => /^shot(Alt|Order|Remove)-\d+$/.test(key))
+        .filter((key) => /^(image(Alt|Order)|shot(Alt|Order)-\d+)$/.test(key))
         .map((key) => [key, str(form.get(key))]),
     ),
+    ...Object.fromEntries(
+      [...form.keys()]
+        .filter((key) => /^(removeI(mage|con)|shotRemove-\d+)$/.test(key))
+        .map((key) => [key, bool(form.get(key)) ? '1' : '']),
+    ),
     newShotAlts: JSON.stringify(form.getAll('newShotAlt').map((value) => str(value))),
+    newShotOrders: JSON.stringify(form.getAll('newShotOrder').map((value) => str(value))),
     tags: str(form.get('tags')),
     sortOrder: str(form.get('sortOrder')),
     published: bool(form.get('published')) ? '1' : '',
@@ -1595,110 +1416,6 @@ export function readLinks(form: FormData): { links: ItemLink[]; error?: string }
 const shotOrder = [asc(schema.itemShots.sortOrder), asc(schema.itemShots.id)]
 
 /*
-  いまあるほかの画像の欄（ShotFields）を読む。欄の無い画像（追加のフォームの2度目の
-  送信。1度目が作った画像はそのフォームに無い）はいまのまま残す。並び順は全角の数字も
-  読み、読めなければ何枚目かを言って止める（黙って別の数に倒さない。作品の並び順と同じ）
-*/
-type ShotEdit = { shot: schema.ItemShot; alt: string; sortOrder: number; remove: boolean }
-
-export function readShotEdits(form: FormData, shots: schema.ItemShot[]) {
-  const unreadable: number[] = []
-  const edits: ShotEdit[] = shots.map((shot, index) => {
-    const alt = form.get(`shotAlt-${shot.id}`)
-    const order = str(form.get(`shotOrder-${shot.id}`))
-    const sortOrder = order ? int(order) : shot.sortOrder
-    if (sortOrder === null) unreadable.push(index + 1)
-    return {
-      shot,
-      alt: alt === null ? shot.alt : str(alt),
-      sortOrder: sortOrder ?? shot.sortOrder,
-      remove: bool(form.get(`shotRemove-${shot.id}`)) === 1,
-    }
-  })
-  return {
-    edits,
-    error: unreadable.length
-      ? { shotOrder: `並び順は数字で書いてください（${unreadable.join('・')} 枚目）` }
-      : null,
-  }
-}
-
-/*
-  足す欄（ファイルと代替テキストの組）を読む。どの欄も pickImage と同じ検査で、
-  通らない欄は何番目の欄かを言って止める。代替テキストだけを書いてファイルを選んで
-  いない欄も止める——黙って捨てると、書いた代替テキストが消えたのに「保存しました」と
-  出る（弾いたあとの描き直しでファイルの欄は空に戻るので、選び直し忘れがここに来る）
-*/
-export async function readNewShots(form: FormData) {
-  const picks = await pickImages(form, 'newShot')
-  const alts = form.getAll('newShotAlt').map((value) => str(value))
-  const problems = Array.from({ length: Math.max(picks.length, alts.length) }, (_, index) => {
-    const pick = picks[index]
-    if (pick?.error) return `${index + 1} 番目の欄: ${pick.error}`
-    return alts[index] && !pick?.image
-      ? `${index + 1} 番目の欄: 代替テキストがあるのに画像が選ばれていません`
-      : null
-  }).filter((problem) => problem !== null)
-  // slot は足す欄の何番目か（フォームの「足す画像（N）」。止めるときの呼び名）
-  const added = picks.flatMap((pick, index) =>
-    pick.image ? [{ image: pick.image, alt: alts[index] ?? '', slot: index }] : [],
-  )
-  return { added, error: problems.length ? { newShot: problems.join('。') } : null }
-}
-
-/*
-  保存したあとのほかの画像（残す分を並び順に、足す分をその後ろへ）。足す画像の並び順は
-  残す分のいちばん大きい数から 10 刻み。上限（MAX_SHOTS）を超えるなら止める。
-
-  公開の関門に渡す呼び名（gate）はフォームの呼び名のまま——いまある画像はフォームの行の
-  何枚目か（外す行も数える。行の読み上げの名前と同じ）、足す画像は何番目の欄か。保存した
-  あとの並びで数えると、並べ替えたり外したりした保存で、知らせの番号が行と食い違った
-*/
-export function shotPlan(
-  edits: ShotEdit[],
-  added: { image: PickedImage; alt: string; slot: number }[],
-) {
-  const kept = edits
-    .filter((edit) => !edit.remove)
-    .sort((a, b) => a.sortOrder - b.sortOrder || a.shot.id - b.shot.id)
-  const base = kept.reduce((max, edit) => Math.max(max, edit.sortOrder), 0)
-  return {
-    kept,
-    orders: added.map((_, index) => base + 10 * (index + 1)),
-    gate: [
-      ...edits.flatMap((edit, index) =>
-        edit.remove ? [] : [{ alt: edit.alt, name: `${index + 1} 枚目` }],
-      ),
-      ...added.map((shot) => ({ alt: shot.alt, name: `足す画像（${shot.slot + 1}）` })),
-    ],
-    error:
-      kept.length + added.length > MAX_SHOTS
-        ? {
-            newShot: `ほかの画像は ${MAX_SHOTS} 枚までです（残すのが ${kept.length} 枚、足すのが ${added.length} 枚）。外してから足してください`,
-          }
-        : null,
-  }
-}
-
-/*
-  画像を KV に置く（putImage）。何枚か置いたあとで落ちたら、置いた分を消してから
-  投げ直す——どの行からも指されない画像を KV に残さない（commitWithImage と同じ約束）
-*/
-async function placeImages(
-  kv: KVNamespace,
-  images: { image: PickedImage; name: string }[],
-): Promise<string[]> {
-  const placed: string[] = []
-  try {
-    for (const { image, name } of images) placed.push(await putImage(kv, image, 'items', name))
-  } catch (error) {
-    for (const url of placed) await removeImage(kv, url).catch((cleanup) => console.error(cleanup))
-    throw error
-  }
-  return placed
-}
-
-/*
   作品の保存は、行・タグ・リンク・転送表の書き込みを全部1つの batch に入れる
   （D1 の batch は1つのトランザクション。途中で落ちれば何も書かれない）。
 
@@ -1746,54 +1463,6 @@ function childWrites(
       links.map((link, index) => ({ itemId, ...link, sortOrder: index })),
       rowsPerInsert(4),
     ).map((rows) => database.insert(schema.itemLinks).values(rows)),
-  ]
-}
-
-/*
-  ほかの画像の書き込み（作品の保存と同じ batch に入れる）。外す画像を消し、残す画像の
-  代替テキストと並び順を書き、足す画像を入れる。新しく作る作品では、親を slug で引く
-  （childWrites と同じ）。1行の束縛変数は item_id か親を引く slug・url・alt・寸法2つ・
-  sort_order の6つ
-*/
-type AddedShot = {
-  url: string
-  alt: string
-  width: number | null
-  height: number | null
-  sortOrder: number
-}
-
-function shotWrites(
-  database: Db,
-  owner: number | string,
-  edits: ShotEdit[],
-  added: AddedShot[],
-): BatchItem<'sqlite'>[] {
-  const itemId: number | SQL =
-    typeof owner === 'number'
-      ? owner
-      : sql`(select ${schema.items.id} from ${schema.items} where ${schema.items.slug} = ${owner})`
-  return [
-    ...edits
-      .filter((edit) => edit.remove)
-      .map((edit) =>
-        database.delete(schema.itemShots).where(eq(schema.itemShots.id, edit.shot.id)),
-      ),
-    ...edits
-      .filter(
-        (edit) =>
-          !edit.remove && (edit.alt !== edit.shot.alt || edit.sortOrder !== edit.shot.sortOrder),
-      )
-      .map((edit) =>
-        database
-          .update(schema.itemShots)
-          .set({ alt: edit.alt, sortOrder: edit.sortOrder })
-          .where(eq(schema.itemShots.id, edit.shot.id)),
-      ),
-    ...chunk(
-      added.map((shot) => ({ itemId, ...shot })),
-      rowsPerInsert(6),
-    ).map((rows) => database.insert(schema.itemShots).values(rows)),
   ]
 }
 
@@ -1853,13 +1522,6 @@ function itemSlugMoves(
 const platformWrites = (database: Db, platform: schema.Platform | null) =>
   platform ? [database.insert(schema.platforms).values(platform).onConflictDoNothing()] : []
 
-// 画像の列（URL と寸法）。寸法は読めたときだけ（src/db/schema.ts の imageWidth）
-export const imageColumns = (url: string | null, image: PickedImage | null) => ({
-  imageUrl: url,
-  imageWidth: image?.width ?? null,
-  imageHeight: image?.height ?? null,
-})
-
 itemRoutes.post('/items', async (c) => {
   const database = db(c)
   const form = await c.req.formData()
@@ -1897,22 +1559,18 @@ itemRoutes.post('/items', async (c) => {
         contactEmail={context.contactEmail}
         formKey={sent}
         submitted={submittedItem(form)}
-        errors={imageNotKept(form, IMAGE_FIELDS, errors)}
+        errors={imageNotKept(form, imageFields(form), errors)}
       />,
       400,
     )
 
   // 画像の種類と大きさ、リンクの形は非公開でも見る。長さの話ではなく、受け取れない値
-  const picked = await pickImage(form, 'image')
+  const images = await readItemImages(form, null, [])
   const icon = await pickImage(form, 'icon')
-  const shots = await readNewShots(form)
-  const plan = shotPlan([], shots.added)
   const links = readLinks(form)
   const errors = mergeErrors(
-    picked.error ? { image: picked.error } : null,
+    images.errors,
     icon.error ? { icon: icon.error } : null,
-    shots.error,
-    plan.error,
     links.error ? { links: links.error } : null,
     unreadable,
     itemValueErrors(values),
@@ -1921,53 +1579,35 @@ itemRoutes.post('/items', async (c) => {
           kind: 'item',
           title: values.title,
           summary: values.summary,
-          imageAlt: values.imageAlt,
-          hasImage: picked.image !== null,
-          shots: plan.gate,
+          images: images.named,
         })
       : null,
     await itemSlugTaken(database, values.slug, null),
   )
   if (errors) return back(errors)
   const full = await quotaErrors(c.env.MEDIA, [
-    ...shots.added.map((shot) => ['newShot', shot.image] as const),
-    ['image', picked.image],
+    ...images.picks.map(({ field, image }) => [field, image] as const),
     ['icon', icon.image],
   ])
   if (full) return back(full)
 
   // 検査が全部通ってから KV に置き、D1 が落ちたら置いた画像を消す（commitWithImage）
-  const placed = await placeImages(c.env.MEDIA, [
-    ...(picked.image ? [{ image: picked.image, name: values.slug }] : []),
-    ...(icon.image ? [{ image: icon.image, name: `${values.slug}-icon` }] : []),
-    ...shots.added.map((shot) => ({ image: shot.image, name: values.slug })),
-  ])
-  // 置いた順（メインの画像 → アイコン → ほかの画像）に取り出す
-  const imageUrl = picked.image ? (placed.shift() ?? null) : null
-  const iconUrl = icon.image ? (placed.shift() ?? null) : null
-  const shotUrls = placed
-  const added = shots.added.map((shot, index) => ({
-    url: shotUrls[index] ?? '',
-    alt: shot.alt,
-    width: shot.image.width ?? null,
-    height: shot.image.height ?? null,
-    sortOrder: plan.orders[index] ?? 0,
-  }))
+  const { iconUrl, placed } = await placeItemImages(c.env.MEDIA, images, icon.image, values.slug)
   // 足す選択肢（あれば）は作品より先に流す。作品の platform_key が指す（platformWrites）
   const insertItem = database.insert(schema.items).values({
     ...values,
     createdAt: values.updatedAt,
-    ...imageColumns(imageUrl, picked.image),
+    ...leadColumns(images),
     iconUrl,
     formKey: sent,
   })
   const children = [
     ...childWrites(database, values.slug, tags, links.links),
-    ...shotWrites(database, values.slug, [], added),
+    ...shotWrites(database, values.slug, images),
   ]
   const [addPlatform] = platformWrites(database, newPlatform)
   try {
-    await commitWithImage(c.env.MEDIA, [imageUrl, iconUrl, ...shotUrls], () =>
+    await commitWithImage(c.env.MEDIA, placed, () =>
       database.batch(
         addPlatform ? [addPlatform, insertItem, ...children] : [insertItem, ...children],
       ),
@@ -2030,41 +1670,20 @@ async function saveItem(
         item={{ ...existing, tags: [], links: [], shots: existingShots }}
         version={String(form.get('_version') ?? '')}
         submitted={submittedItem(form)}
-        errors={imageNotKept(form, IMAGE_FIELDS, errors)}
+        errors={imageNotKept(form, imageFields(form), errors)}
       />,
       status,
     )
 
   if (!editMatches(form, existing, again)) return back({ _version: EDIT_CONFLICT }, 409)
-  const picked = await pickImage(form, 'image')
+  const images = await readItemImages(form, existing, existingShots, again)
   const icon = await pickImage(form, 'icon')
-  // アイコンも画像と同じ: 選べば差し替え、「外す」なら無し、どちらでもなければいまのまま
+  // アイコンは、選べば差し替え、「外す」なら無し、どちらでもなければいまのまま
   const keepsIcon = bool(form.get('removeIcon')) !== 1 && existing.iconUrl !== null
-  const read = readShotEdits(form, existingShots)
-  const shots = await readNewShots(form)
-  /*
-    追加のフォームの2度目の送信（again）では、行がもうほかの画像を持っていれば、選んだ画像は
-    足さない——1度目が作った画像を重ねないため。入れ替えもしない：追加のフォームは「戻る」で
-    開き直せるので、1度目のあとに編集画面で足した画像まで消してしまう。行がまだほかの画像を
-    持っていなければ、そのまま足す
-  */
-  const fresh = again && existingShots.length ? [] : shots.added
-  const edits = read.edits
-  const plan = shotPlan(edits, fresh)
   const links = readLinks(form)
-  /*
-    保存したあとの画像。新しく選んだならそれ（差し替え）、「画像を外す」なら
-    無し、どちらでもなければいまのまま。選んだうえで外すにも印を付けたときは、
-    選んだほうを採る——ファイルを選ぶ手間のほうが、印1つより強い意思表示
-  */
-  const removing = bool(form.get('removeImage')) === 1
-  const keeps = !removing && existing.imageUrl !== null
   const errors = mergeErrors(
-    picked.error ? { image: picked.error } : null,
+    images.errors,
     icon.error ? { icon: icon.error } : null,
-    read.error,
-    shots.error,
-    plan.error,
     links.error ? { links: links.error } : null,
     unreadable,
     itemValueErrors(values),
@@ -2073,46 +1692,23 @@ async function saveItem(
           kind: 'item',
           title: values.title,
           summary: values.summary,
-          imageAlt: values.imageAlt,
-          hasImage: picked.image !== null || keeps,
-          shots: plan.gate,
+          images: images.named,
         })
       : null,
     await itemSlugTaken(database, values.slug, id),
   )
   if (errors) return back(errors)
   const full = await quotaErrors(c.env.MEDIA, [
-    ...fresh.map((shot) => ['newShot', shot.image] as const),
-    ['image', picked.image],
+    ...images.picks.map(({ field, image }) => [field, image] as const),
     ['icon', icon.image],
   ])
   if (full) return back(full)
 
   // 新しい画像を置く → D1 → 通ってから前の画像を消す（commitWithImage の順序）
-  const placed = await placeImages(c.env.MEDIA, [
-    ...(picked.image ? [{ image: picked.image, name: values.slug }] : []),
-    ...(icon.image ? [{ image: icon.image, name: `${values.slug}-icon` }] : []),
-    ...fresh.map((shot) => ({ image: shot.image, name: values.slug })),
-  ])
-  // 置いた順（メインの画像 → アイコン → ほかの画像）に取り出す
-  const imageUrl = picked.image ? (placed.shift() ?? null) : null
-  const iconUrl = icon.image ? (placed.shift() ?? null) : null
-  const shotUrls = placed
-  const image = imageUrl
-    ? imageColumns(imageUrl, picked.image)
-    : keeps
-      ? {}
-      : imageColumns(null, null)
+  const { iconUrl, placed } = await placeItemImages(c.env.MEDIA, images, icon.image, values.slug)
   const iconColumn = iconUrl ? { iconUrl } : keepsIcon ? {} : { iconUrl: null }
-  const added = fresh.map((shot, index) => ({
-    url: shotUrls[index] ?? '',
-    alt: shot.alt,
-    width: shot.image.width ?? null,
-    height: shot.image.height ?? null,
-    sortOrder: plan.orders[index] ?? 0,
-  }))
   try {
-    await commitWithImage(c.env.MEDIA, [imageUrl, iconUrl, ...shotUrls], () =>
+    await commitWithImage(c.env.MEDIA, placed, () =>
       database.batch([
         guardEdit(
           database,
@@ -2121,13 +1717,13 @@ async function saveItem(
         ...platformWrites(database, newPlatform),
         database
           .update(schema.items)
-          .set({ ...values, ...image, ...iconColumn })
+          .set({ ...values, ...leadColumns(images), ...iconColumn })
           .where(eq(schema.items.id, id)),
         // 転送をやめる → slug の付け替え、の順（やめた slug をこの保存でいまの slug に戻してもよい）
         ...redirectDrops(database, id, form, redirects),
         ...itemSlugMoves(database, id, existing.slug, values.slug),
         ...childWrites(database, id, tags, links.links),
-        ...shotWrites(database, id, edits, added),
+        ...shotWrites(database, id, images),
       ]),
     )
   } catch (error) {
@@ -2137,9 +1733,8 @@ async function saveItem(
   }
   // 差し替えた・外した画像は KV から消す（removeImage の注記。消し損ねても保存は済んでいる）
   await discardImages(c.env.MEDIA, [
-    imageUrl || !keeps ? existing.imageUrl : null,
+    ...unusedImages(images),
     iconUrl || !keepsIcon ? existing.iconUrl : null,
-    ...edits.filter((edit) => edit.remove).map((edit) => edit.shot.url),
   ])
   /*
     前の URL が変わったか。slug を変えたときと、区分を変えたとき（1語目の
