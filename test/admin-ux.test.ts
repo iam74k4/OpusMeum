@@ -329,7 +329,7 @@ describe('編集画面の部品と保存の帯', () => {
         ['basic', 'images', 'story', 'links', 'documents', 'settings'],
       ],
       [`/admin/members/${member.id}/edit`, ['basic', 'about', 'skills', 'career', 'settings']],
-      ['/admin/site', ['hero', 'contact', 'availability', 'steps']],
+      ['/admin/site', ['hero', 'contact', 'availability']],
     ] as const) {
       const html = await (await signed(path)).text()
       expect(tabIds(html), path).toEqual(ids)

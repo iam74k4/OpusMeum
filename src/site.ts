@@ -43,8 +43,6 @@ export const SITE = {
   availabilityReply: '',
   availabilityHours: '',
   availabilityFormat: '',
-  // Contact の相談の流れ（How it works）。1行 = 「見出し | 説明」（parsePairs）。空なら出さない
-  contactSteps: '',
 } as const
 
 /*
@@ -148,7 +146,6 @@ export const SITE_SETTING_KEYS = [
   'discord',
   'discordUrl',
   ...AVAILABILITY_KEYS,
-  'contactSteps',
 ] as const
 type SiteSettingKey = (typeof SITE_SETTING_KEYS)[number]
 
@@ -171,7 +168,6 @@ export const SITE_SETTING_LIMITS = {
   availabilityReply: 40,
   availabilityHours: 60,
   availabilityFormat: 60,
-  contactSteps: 1200,
 } as const
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: 制御文字を弾くのがこの検査の目的
@@ -255,8 +251,6 @@ export function siteSettingsErrors(site: SiteSettings): Record<string, string> |
   if (site.availability && !isAvailabilityState(site.availability)) {
     errors.availability = '受付の状態を選び直してください'
   }
-  if (CONTROL_BUT_NEWLINE.test(site.contactSteps))
-    errors.contactSteps = '制御文字を含めないでください'
   const roles = heroRoleWords(site)
   if (CONTROL_BUT_NEWLINE.test(site.heroRoles)) errors.heroRoles = '制御文字を含めないでください'
   else if (roles.length > HERO_ROLES.words) {

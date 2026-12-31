@@ -129,14 +129,10 @@ const worksIn = (saved: Pick<Snapshot, 'items' | 'members'>, member: Pick<Public
     .filter((item) => item.iconUrl && (soloMember(saved.members) || item.memberId === member.id))
     .slice(0, WORKS_MAX)
 
-// 1人のサイトのプロフィールの終わりから続く Contact（公開ページと同じ。member.tsx）
-const contactIn = (saved: Snapshot) =>
-  previewNav(saved).find((item) => item.label === 'Contact')?.href
-
 function blockNode(saved: Snapshot, key: BlockKey): { node: Child; description: string } {
   const { profile } = saved.data
   if (key === 'team' && profile)
-    return memberPage(profile, null, saved.site, true, worksIn(saved, profile), contactIn(saved))
+    return memberPage(profile, null, saved.site, true, worksIn(saved, profile))
   return (
     renderBlock(key, saved.data, { projectsBase: PRIVATE_PROJECTS }) ?? {
       node: emptyScreen(SCREEN_LABELS[key]),
@@ -255,7 +251,6 @@ function memberResponse(
     saved.site,
     soloMember(members)?.id === member.id,
     worksIn(memberContext, member),
-    soloMember(members)?.id === member.id ? contactIn(memberContext) : undefined,
   )
   return c.html(
     <PreviewLayout
@@ -605,7 +600,6 @@ previewRoutes.post('/preview/site', async (c) => {
     availabilityReply: '返信の目安',
     availabilityHours: '連絡のつく時間',
     availabilityFormat: '進め方',
-    contactSteps: '相談の流れ',
   }
   const previewErrors: Record<string, string> = {}
   for (const key of SITE_SETTING_KEYS) {

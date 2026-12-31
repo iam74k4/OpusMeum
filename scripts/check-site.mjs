@@ -443,14 +443,14 @@ try {
     const topic = draft.locator('[name=topic]')
     const from = draft.locator('[name=email]')
     const text = draft.locator('textarea')
-    const subject = draft.locator('[data-draft-subject]')
     const send = draft.locator('[data-draft-send]')
     const help = draft.locator('[data-draft-help]')
+    const save = draft.locator('.draft__copy')
+    const done = draft.locator('[data-draft-done]')
     const example = await text.getAttribute('placeholder')
-    // 種類を選ぶと、紙の件名・書き出しの例・手がかりが一緒に替わる
+    // 種類を選ぶと、書き出しの例・手がかりが一緒に替わる
     await topic.nth(1).check()
     const named = await topic.nth(1).inputValue()
-    assert.equal(await subject.textContent(), named)
     assert.notEqual(await text.getAttribute('placeholder'), example)
     assert.equal(await draft.locator('.draft__cues').filter({ visible: true }).count(), 1)
     await text.fill('受注の集計を\n自動で & 毎朝')
@@ -463,19 +463,18 @@ try {
     assert.equal(await text.inputValue(), written)
     assert.equal(await cue.isDisabled(), true)
     assert.equal(await draft.locator('[data-draft-count]').textContent(), String(written.length))
-    await draft.locator('.draft__copy').click()
-    await draft.getByText('Copied').waitFor()
-    assert.equal(await copied(), `To: ${address}\nSubject: ${named}\n\n${written}`)
+    // 文面を写す手は、届かなかったときにだけ出す
+    assert.equal(await save.isVisible(), false)
     // 種類は矢印キーでも選べる
     await topic.nth(1).press('ArrowRight')
-    assert.equal(await subject.textContent(), await topic.nth(2).inputValue())
+    assert.equal(await topic.nth(2).isChecked(), true)
+    await topic.nth(1).check()
     await from.fill('reader@example.com')
     // 作品を見に行って戻っても、書いた文と種類と返信先が残る（このタブのあいだだけ）
     await page.goto(`${server.base}/projects`)
     await page.goto(`${server.base}/contact`)
     assert.equal(await text.inputValue(), written)
-    assert.equal(await topic.nth(2).isChecked(), true)
-    assert.equal(await subject.textContent(), await topic.nth(2).inputValue())
+    assert.equal(await topic.nth(1).isChecked(), true)
     assert.equal(await from.inputValue(), 'reader@example.com')
     // 人には見えない欄は、見えず、Tab でも止まらない
     const trap = await draft.locator('.draft__trap').boundingBox()
@@ -497,6 +496,14 @@ try {
     await send.click()
     await help.getByText('確かめられませんでした').waitFor()
     assert.equal(await text.inputValue(), written)
+    // 理由は押した Send のすぐ上に、どちらも画面の中で見える。文面を写す手も出る
+    const reason = await help.boundingBox()
+    const pressed = await send.boundingBox()
+    assert.ok(reason.y >= 0 && reason.y + reason.height <= pressed.y, `${width}: 理由の場所`)
+    assert.ok(pressed.y + pressed.height <= 900, `${width}: Send が画面の外`)
+    await save.click()
+    await save.getByText('Copied').waitFor()
+    assert.equal(await copied(), `To: ${address}\nSubject: ${named}\n\n${written}`)
     await page.unroute('**/contact')
     // 送っているあいだに何度押しても、送るのは1回だけ
     posts = 0
@@ -506,11 +513,23 @@ try {
     })
     await send.click()
     assert.equal(await send.getAttribute('aria-disabled'), 'true')
-    await send.click()
-    await help.getByText('お送りしました').waitFor()
+    // force が無いと、押せるようになる（＝送り終わる）まで待ってしまい、送っている間の2度押しにならない
+    await send.click({ force: true })
+    // 送り直すと、前の理由と写す手は消える
+    assert.equal(await help.isVisible(), false)
+    assert.equal(await save.isVisible(), false)
+    // 届いたら欄が結果に替わり、フォーカスも結果へ移る
+    await done.getByText('お送りしました').waitFor()
     assert.equal(posts, 1)
-    assert.ok((await help.textContent()).includes('reader@example.com'))
+    assert.ok((await done.textContent()).includes('reader@example.com'))
+    assert.equal(await text.isVisible(), false)
+    assert.ok(await done.evaluate((node) => node === document.activeElement))
+    // もう1通書く手で、返信先を残した空の欄へ戻る
+    await draft.locator('[data-draft-again]').click()
+    assert.equal(await done.isVisible(), false)
+    assert.ok(await text.evaluate((node) => node === document.activeElement))
     assert.equal(await text.inputValue(), '')
+    assert.equal(await from.inputValue(), 'reader@example.com')
     assert.equal(await send.getAttribute('aria-disabled'), null)
     await page.unroute('**/contact')
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

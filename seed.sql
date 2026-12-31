@@ -289,5 +289,4 @@ INSERT OR REPLACE INTO settings (key, value) VALUES
   ('site.availability', 'open'),
   ('site.availabilityReply', '2日以内'),
   ('site.availabilityHours', '平日の夜と土日（日本時間）'),
-  ('site.availabilityFormat', 'オンライン'),
-  ('site.contactSteps', 'ご連絡 | メールで、やりたいことを一言いただければ十分です。' || char(10) || 'お話し | オンラインで30分ほど、目的と制約を伺います。' || char(10) || 'ご提案 | 進め方と期間の目安を、文書でお送りします。' || char(10) || '開発 | 動くものを早めにお見せし、確かめながら進めます。');
+  ('site.availabilityFormat', 'オンライン');

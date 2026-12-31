@@ -125,7 +125,6 @@ export async function renderMemberScreen(c: Context<AppEnv>, slug: string, rest:
     solo?.id === member.id,
     // 1人のサイトでは担当を見ない（担当を空けた作品もこの人のもの。上の帯と同じ）
     showsWorks(member) ? await listIconItems(db, solo ? {} : { memberId: member.id }) : [],
-    inSite && links.find((link) => link.key === 'contact')?.href,
   )
 
   return screenPage(c, {

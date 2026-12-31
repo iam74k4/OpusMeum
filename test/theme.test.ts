@@ -753,23 +753,28 @@ describe('部品の作法', () => {
 
   it('Contact の連絡先の表は、行の面ごと押せて、矢印は行き先で決まる', () => {
     // 行いっぱいの覆い（一覧の行の題と同じ）。矢印はメールが →、外のサイト（別タブ）が ↗
-    expect(bodyOf(sheet, '.contact-list__row {')).toContain('position: relative')
     expect(bodyOf(sheet, '.contact-list__link::before {')).toContain('inset: 0')
     expect(bodyOf(sheet, '.contact-list__link::after {')).toContain("content: '↗'")
     expect(bodyOf(sheet, ".contact-list__link[href^='mailto:']::after {")).toContain("content: '→'")
-    // 札の列の幅は :root の段。2列に並べるのは 600 以上（未満は札の下に行き先を積む）
-    expect(bodyOf(sheet, '.contact-list__row {')).toContain('grid-template-columns: minmax(0, 1fr)')
-    expect(bodyOf(blockAt(css, '@media (min-width: 600px) {'), '.contact-list__row {')).toContain(
-      'grid-template-columns: var(--contact-label) minmax(0, 1fr)',
+    // 札の列の幅は :root の段。電話でも札の横に行き先を置き、いちばん狭い 320 でだけ下へ積む
+    const row = ruleWith(sheet, 'grid-template-columns: var(--contact-label) minmax(0, 1fr)')
+    expect(row.selector).toBe('.contact-list__row')
+    expect(row.body).toContain('position: relative')
+    expect(bodyOf(sheet, '.contact__ways,\n.doc-contact {')).toContain(
+      'container: ways / inline-size',
     )
+    expect(
+      bodyOf(blockAt(css, '@container ways (max-width: 310px) {'), '.contact-list__row {'),
+    ).toContain('grid-template-columns: minmax(0, 1fr)')
   })
 
-  it('Contact の1文は入口のリード文と同じ段、行き先は一覧の行の題と同じ段と下線', () => {
+  it('Contact の1文は入口のリード文と同じ段、行き先は受付状況と同じ本文の字で、下線は一覧の行の題と同じ', () => {
     // 1文を大見出しにしない。入口のリード文と同じ1本の規則で組む
     expect(bodyOf(sheet, '.hero__lead,\n.contact__lead {')).toContain('font-size: var(--fs-md)')
-    const to = bodyOf(sheet, '.contact-list dd {')
-    expect(to).toContain('font-family: var(--font-display)')
-    expect(to).toContain('font-size: var(--fs-display-xs)')
+    // 行き先は送る欄の脇役。一覧の行の題の大きさで5つ並べていたころは、電話で欄を1画面ぶん下へ押した
+    const to = bodyOf(sheet, '.availability dd,\n.contact-list dd {')
+    expect(to).toContain('font-size: var(--fs-base)')
+    expect(to).not.toContain('font-family')
     // 下線は字の幅だけに、左から伸ばす（.entry__link と同じ線）
     expect(bodyOf(sheet, '.contact-list__to {')).toContain(
       'background: linear-gradient(currentColor, currentColor) 0 100% / 0% 1px no-repeat',
@@ -1350,17 +1355,12 @@ describe('Profile と Contact の並べ方', () => {
     expect(outside).not.toMatch(/\.story-parts--columns > \*\s*\{[^}]*sticky/)
   })
 
-  it('連絡先の表と受付状況が横に並ぶ幅では、2つの表の上の罫線を同じ高さにそろえる', () => {
-    expect(bodyOf(sheet, '.contact {')).toContain('container: contact / inline-size')
-    // 条件は2つの下限と間の和（--contact-main 456 + --availability-col 304 + --sp-7 32）
-    const wide = blockAt(sheet, '@container contact (min-width: 792px) {')
-    expect(bodyOf(wide, '.contact__body {')).toContain('display: grid')
-    expect(bodyOf(wide, '.contact__main,\n  .availability {')).toContain('display: contents')
-    expect(bodyOf(wide, '.contact-list {')).toContain('grid-area: 2 / 1')
-    expect(bodyOf(wide, '.availability__list {')).toContain('grid-area: 2 / 2')
-    expect(bodyOf(wide, '.availability > .side-head {')).toContain('align-self: end')
-    expect(sheet).toContain('--contact-main: 456px;')
-    expect(sheet).toContain('--availability-col: 304px;')
+  it('Contact の送る欄と横の列は、入る幅なら横に並び、入らなければ列が下へ回る', () => {
+    // 幅の括りではなく折り返しで決める（送る欄が無いときは、受付状況と表が横に並ぶ）
+    expect(bodyOf(sheet, '.contact__body {')).toContain('flex-wrap: wrap')
+    expect(bodyOf(sheet, '.contact__side {')).toContain('flex: 2 1 var(--contact-side)')
+    expect(bodyOf(sheet, '.contact__side {')).toContain('flex-wrap: wrap')
+    expect(sheet).toMatch(/\n\.draft \{[^}]*flex: 3 1 var\(--contact-form\)/)
   })
 
   it('受付の状態の選択肢は 600 以上で2つずつ。添えの文は1字だけ落とさない', () => {
@@ -1624,11 +1624,9 @@ describe('文字の段', () => {
         '.head :is(h1, h2)',
         '.head__count',
         '.nameplate__latin',
-        '.pairs__number',
         '.side-head:lang(en)',
-        '.availability dt',
-        '.contact-list dt',
-        '.draft__head dt',
+        '.availability dt, .contact-list dt',
+        '.draft__label',
         '.admin-nav__brand',
         '.login__label',
       ].sort(),
@@ -1754,7 +1752,7 @@ describe('文字の段', () => {
     expect(raw).toEqual(['font-size: var(--touch-field);'])
     const coarse = blockAt(sheet, '@media (pointer: coarse)')
     expect(coarse).toContain('--touch-field: 16px')
-    for (const field of ['.finder__input', '.draft__head dd', '.draft__text'])
+    for (const field of ['.finder__input', '.draft__from', '.draft__text'])
       expect(coarse).toContain(field)
     expect(coarse).toContain(raw[0])
   })
@@ -2070,26 +2068,26 @@ describe('動き', () => {
     expect(
       bodyOf(
         sheet,
-        '.contact-list__copy[hidden],\n.draft[hidden],\n.draft__cues[hidden],\n.draft__copy[hidden] {',
+        '.contact-list__copy[hidden],\n.draft[hidden],\n.draft__form[hidden],\n.draft__cues[hidden],\n.draft__copy[hidden],\n.draft__done[hidden] {',
       ),
     ).toContain('display: none')
+    // 送る欄はページの頭にある。補助が動く画面では、出るまで場所だけを空けておく（下が押し下げられない）
+    expect(bodyOf(blockAt(sheet, '@media (scripting: enabled) {'), '.draft[hidden] {')).toContain(
+      'visibility: hidden',
+    )
     expect(bodyOf(sheet, '.top__status {')).toContain('display: none')
   })
 
-  it('締めの幕開け（Contact）は入口と同じ rise と間で、1文 → 表の行 → 相談の流れの順に1回だけ', () => {
-    expect(bodyOf(sheet, '.contact__main > .contact__lead,')).toContain(
-      'animation: rise var(--dur-reveal) var(--ease) both',
-    )
-    // 受付状況は表の最後の行と一緒に、相談の流れはそのあと（狭い画面で表の下の受付状況が先に入らない）
-    expect(bodyOf(sheet, '.contact .availability > * {')).toContain(
-      'animation-delay: calc(var(--stagger) * 5)',
-    )
-    expect(bodyOf(sheet, '.contact :is(.draft, .steps) {')).toContain(
-      'animation-delay: calc(var(--stagger) * 6)',
-    )
-    expect(bodyOf(sheet, '.contact .contact-list__row:nth-child(1) {')).toContain(
-      'animation-delay: var(--stagger)',
-    )
+  it('締めの幕開け（Contact）は入口と同じ rise と間で、1文 → 送る欄 → 受付状況 → 表の順に1回だけ', () => {
+    expect(
+      bodyOf(sheet, '.contact__lead,\n.contact__body > .draft,\n.contact__side > * {'),
+    ).toContain('animation: rise var(--dur-reveal) var(--ease) both')
+    for (const [selector, delay] of [
+      ['.contact__body > .draft {', 'var(--stagger)'],
+      ['.contact__side > .availability {', 'calc(var(--stagger) * 2)'],
+      ['.contact__side > .contact__ways {', 'calc(var(--stagger) * 3)'],
+    ] as const)
+      expect(bodyOf(sheet, selector)).toContain(`animation-delay: ${delay}`)
     // サポートのページの表（本文の続き）は動かさない。Contact の中の表だけ
     expect(motion).not.toMatch(/(?:^|[,}])\s*\.contact-list__row\b/)
   })

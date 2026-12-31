@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { EDIT_CONFLICT, isEditConflict, settingsVersion } from '../../db/edit'
 import { loadSiteSettings, saveSiteSettings } from '../../db/queries'
 import type { AppEnv } from '../../env'
-import { parsePairs, str } from '../../lib/format'
+import { str } from '../../lib/format'
 import {
   SITE_SETTING_KEYS,
   SITE_SETTING_LIMITS,
@@ -18,8 +18,6 @@ import {
   FormParts,
   FormSection,
   FormVersion,
-  PairRows,
-  readPairRows,
   Select,
 } from '../../ui/AdminForm'
 import { AdminLayout } from '../../ui/AdminLayout'
@@ -28,23 +26,16 @@ import { db } from './request'
 export const siteSettingsRoutes = new Hono<AppEnv>()
 
 /*
-  サイト設定のフォームを読む（保存と「保存前にプレビュー」の2か所が読む）。相談の流れは組ごとの
-  欄（PairRows）で受けて1行1件に畳み、ほかは欄の名前のまま。知らせはサイト設定の検査
-  （siteSettingsErrors）と、組の欄の何行目か（readPairRows）を合わせたもの。
+  サイト設定のフォームを読む（保存と「保存前にプレビュー」の2か所が読む）。欄の名前は設定の鍵のまま
 */
 export function readSiteForm(form: FormData): {
   site: SiteSettings
   errors: Record<string, string> | null
 } {
-  const steps = readPairRows(form, 'step')
   const site = Object.fromEntries(
-    SITE_SETTING_KEYS.map((key) => [key, key === 'contactSteps' ? steps.text : str(form.get(key))]),
+    SITE_SETTING_KEYS.map((key) => [key, str(form.get(key))]),
   ) as SiteSettings
-  const errors = {
-    ...siteSettingsErrors(site),
-    ...(steps.error ? { contactSteps: steps.error } : {}),
-  }
-  return { site, errors: Object.keys(errors).length ? errors : null }
+  return { site, errors: siteSettingsErrors(site) }
 }
 
 const SiteSettingsPage = (props: {
@@ -93,7 +84,6 @@ const SiteSettingsPage = (props: {
           { id: 'hero', label: '入口' },
           { id: 'contact', label: '連絡先' },
           { id: 'availability', label: '受付状況' },
-          { id: 'steps', label: '相談の流れ', count: parsePairs(props.site.contactSteps).length },
         ]}
       />
       <FormPart id="hero">
@@ -195,29 +185,10 @@ const SiteSettingsPage = (props: {
       <FormPart id="availability">
         <FormSection
           title="受付状況"
-          note="Contact の連絡先の表の横に出します。空の欄は出しません。"
+          note="Contact に出します。空の欄は出しません。"
           preview="contact"
         >
           <AvailabilityFields site={props.site} errors={props.errors} />
-        </FormSection>
-      </FormPart>
-      <FormPart id="steps">
-        <FormSection
-          title="相談の流れ"
-          note="Contact の下に、連絡から始まる手順を番号（01・02…）を付けて並べます。"
-          preview="contact"
-        >
-          <PairRows
-            legend="手順"
-            name="contactSteps"
-            field="step"
-            pairs={parsePairs(props.site.contactSteps)}
-            rows={4}
-            titlePlaceholder="見出し（例: ご連絡）"
-            textPlaceholder="説明（例: メールで、やりたいことを一言いただければ十分です。）"
-            hint="説明は「です・ます」の1文"
-            error={props.errors?.contactSteps}
-          />
         </FormSection>
       </FormPart>
       <FormActions previewAction="/admin/preview/site" />
