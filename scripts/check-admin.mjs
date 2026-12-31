@@ -95,6 +95,13 @@ try {
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         `${width}: ${path} 横はみ出し`,
       )
+      // 目次と底の手は帯・足元と柱に2組あり、見えるのは1組ずつ
+      for (const pair of ['.admin-nav__links', '.admin-tools'])
+        assert.equal(
+          await page.locator(pair).filter({ visible: true }).count(),
+          1,
+          `${width}: ${path} ${pair} が1組でない`,
+        )
       if (path.includes('/new')) {
         assert.ok(
           (await page.locator('input:not([type=hidden])').first().boundingBox()).y < 600,
@@ -128,6 +135,24 @@ try {
         fullPage: true,
       })
       screens++
+    }
+    /*
+      帯のロゴと「公開サイト ↗」は、どの幅でも同じ段。目次はその段か、すぐ下の段（600 のすぐ上で
+      「公開サイト ↗」だけが次の段に落ちた）
+    */
+    if (width === 768) {
+      for (const probe of [320, 360, 600, 640, 680, 768, 899]) {
+        await page.setViewportSize({ width: probe, height: 900 })
+        const middle = async (selector) => {
+          const box = await page.locator(selector).boundingBox()
+          return box.y + box.height / 2
+        }
+        const gap = Math.abs(
+          (await middle('.admin-nav__brand')) - (await middle('.admin-top__site')),
+        )
+        assert.ok(gap <= 1, `${probe}: 帯のロゴと「公開サイト ↗」が別の段 ${gap}px`)
+      }
+      await page.setViewportSize({ width, height: 900 })
     }
     // 保存前プレビューは同じ画面で開き、ESC で入力とフォーカスを保持して戻る。
     await go(page, '/admin/members/1/edit')

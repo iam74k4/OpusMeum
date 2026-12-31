@@ -141,13 +141,16 @@ describe('管理画面の並びと一覧', () => {
     await seedMember({ slug: 'second', name: '星野' })
     const signed = await signIn()
     const html = await (await signed('/admin/items')).text()
-    const nav = html.slice(html.indexOf('<nav class="admin-nav__links">'), html.indexOf('</nav>'))
+    const nav = html.slice(html.indexOf('<nav class="admin-nav__links"'), html.indexOf('</nav>'))
     // よく開く3つだけ。「画像と容量」とアカウントはサイト設定の足元から開く
     expect([...nav.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((found) => found[1]?.trim())).toEqual([
       '作品',
       'プロフィール',
       'サイト設定',
     ])
+    // 帯と柱に同じ目次を1組ずつ置く（見えるのは片方だけ。test/theme.test.ts の「管理画面の骨格」）
+    expect(html.match(/<nav class="admin-nav__links"/g)).toHaveLength(2)
+    expect(html.match(/<div class="admin-tools">/g)).toHaveLength(2)
     expect(html).not.toContain('admin-nav__note')
     for (const [path, heading, current] of [
       ['/admin/members', 'プロフィール', '/admin/members'],

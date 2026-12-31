@@ -64,7 +64,6 @@ import {
   GithubIcon,
   InstagramIcon,
   MailIcon,
-  PencilIcon,
   SearchIcon,
   Wordmark,
   XIcon,
@@ -273,17 +272,16 @@ export const Brand = ({ href = '/' }: { href?: string } = {}) => (
   行き先は「いま見ているページを直す場所」——/projects なら項目の一覧、
   作品1件のページならその作品の編集。
 
-  同じタブで開く。管理画面の側には「サイトを見る ↗」が別タブで付いているので、
+  同じタブで開く。管理画面の側には「公開サイト ↗」が別タブで付いているので、
   行き来の片方は同じタブ、片方は別タブになる。こちらまで別タブにすると、
   直して見に来るたびにタブが1枚ずつ増えていく。
 
-  名前は aria-label にも置く。600 未満は鉛筆だけを見せる（app.css の .top__admin-label）ので、
-  見える字が消えても読み上げの名前が残るように。
+  名前は目次の行き先と同じ英語の1語（公開ページの押す手は英語）。鉛筆の印と小さな和文の札
+  だったころは目次の仲間に見えず、電話では印だけで、何の手か読めなかった。
 */
 export const AdminLink = ({ href }: { href: string }) => (
-  <a class="top__admin" href={href} aria-label="管理画面">
-    <PencilIcon />
-    <span class="top__admin-label">管理画面</span>
+  <a class="top__admin" href={href} lang="en">
+    Admin
   </a>
 )
 

@@ -44,7 +44,7 @@ export const Wordmark = ({
 }
 
 /*
-  管理画面の印（鉛筆・ごみ箱・別のタブ）と足元のメールの印。ロゴの字と同じ決まりで描く——
+  管理画面の印（ごみ箱・別のタブ）と足元のメールの印。ロゴの字と同じ決まりで描く——
   線の太さは1つ（16 の格子で 1.5。14px で字の高さに対するロゴの線の比とそろう）、線の端は
   直角に切り（butt）、角は尖らせる（miter）。線は直線だけで、丸めない。サービスの印
   （GitHub・Instagram・X・Discord）はそれぞれの形のまま
@@ -57,33 +57,6 @@ const stroke = {
   'stroke-linecap': 'butt' as const,
   'stroke-linejoin': 'miter' as const,
 }
-
-const round = (value: number) => Math.round(value * 100) / 100
-const pathOf = (points: readonly (readonly [number, number])[], close = false) =>
-  `${points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${round(x)} ${round(y)}`).join('')}${close ? 'Z' : ''}`
-
-/*
-  鉛筆。左下の芯の先から右上へ、45° に傾けた軸（幅 4.5）と、先の三角（長さ 4.5。傾き 1:2）。
-  軸と先の境に1本
-*/
-const PENCIL = (() => {
-  const along = [Math.SQRT1_2, -Math.SQRT1_2] as const
-  const across = [Math.SQRT1_2, Math.SQRT1_2] as const
-  const tip = [2.2, 13.8] as const
-  const at = (u: number, v: number) =>
-    [tip[0] + u * along[0] + v * across[0], tip[1] + u * along[1] + v * across[1]] as const
-  const [length, half, point] = [14.2, 2.25, 4.5]
-  return (
-    pathOf([tip, at(point, half), at(length, half), at(length, -half), at(point, -half)], true) +
-    pathOf([at(point, half), at(point, -half)])
-  )
-})()
-
-export const PencilIcon = () => (
-  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" {...stroke}>
-    <path d={PENCIL} />
-  </svg>
-)
 
 /*
   別のタブで開くもの（公開ページへ）。右上の欠けた四角と、そこから出る ↗（サイトの矢印の字と
