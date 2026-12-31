@@ -956,12 +956,18 @@ describe('連絡先の行き先', () => {
     expect(open).toMatch(/<form class="draft" method="post" action="\/contact"[^>]* hidden="">/)
     expect(open.match(/<input type="radio" name="topic"/g)).toHaveLength(MAIL_TOPICS.length)
     expect(open.match(/ checked=""/g)).toHaveLength(1)
-    // 手がかりは種類ごとに1組ずつ置き、見えるのは選んだ種類のものだけ。件名も選んだ種類のもの
+    // 手がかりは種類ごとに1組ずつ置き、見えるのは選んだ種類のものだけ
     expect(open.match(/<ul class="draft__cues"/g)).toHaveLength(MAIL_TOPICS.length)
     expect(open.match(/<ul class="draft__cues"[^>]* hidden="">/g)).toHaveLength(
       MAIL_TOPICS.length - 1,
     )
-    expect(open).toContain(`aria-live="polite">${MAIL_TOPICS[0].subject}</dd>`)
+    // 結果の紙と、文面を写す手（届かなかったときだけの手）も、初めは出さない
+    expect(open).toMatch(/<div class="draft__done"[^>]* hidden="">/)
+    expect(open).toMatch(/<button class="draft__copy"[^>]* hidden="">/)
+    // 届かなかった理由は、Send のすぐ上（下に置くと、電話では押した所の下に隠れた）
+    expect(open.indexOf('data-draft-help')).toBeLessThan(open.indexOf('data-draft-send'))
+    // 送る欄が先、受付状況と連絡先の表はそのあと
+    expect(open.indexOf('class="draft"')).toBeLessThan(open.indexOf('class="contact__side"'))
 
     await saveSiteSettings(db(), { ...SITE, availability: 'closed' })
     await touch()
@@ -1060,12 +1066,11 @@ describe('締めのページ（Contact）', () => {
     expect(rows[0]?.[1]).toBe(mail)
   })
 
-  it('Contact は見出し・誘いの1文・連絡先の表。受付状況と相談の流れは書いたときだけ。足元には行き先を出さない', async () => {
+  it('Contact は見出し・誘いの1文・送る欄・連絡先の表。受付状況は書いたときだけ。足元には行き先を出さない', async () => {
     /*
       表だけだと、何の相談なら送ってよいかを言うものが無く、住所録に見えた。誘いの1文
-      （contactLead）を見出しと表のあいだに置き、検索結果の説明文にも同じ1文を使う。
-      受付状況（Availability）と相談の流れ（How it works）はサイト設定で書いたときだけ
-      （test/site-settings.test.ts）。所在地の行は置かない。
+      （contactLead）を見出しのすぐ下に置き、検索結果の説明文にも同じ1文を使う。
+      受付状況（Availability）はサイト設定で書いたときだけ（test/site-settings.test.ts）。所在地の行は置かない。
       ページは h1 をちょうど1つ持つ決まり（WCAG 1.3.1）も保つ。
     */
     await seedMember({ location: 'Kanagawa, Japan' })
@@ -1081,13 +1086,15 @@ describe('締めのページ（Contact）', () => {
       .join('')
     expect(
       contact.startsWith(
-        `<div class="contact"><div class="contact__body"><div class="contact__main"><p class="contact__lead">${lead}</p><dl class="contact-list">`,
+        `<div class="contact"><p class="contact__lead">${lead}</p><div class="contact__body"><form class="draft"`,
       ),
     ).toBe(true)
     // 送る欄より前の文は、誘いの1文だけ
     expect(contact.split('<form class="draft"')[0]?.match(/<p\b/g)).toHaveLength(1)
     expect(contact).not.toContain('class="availability"')
-    expect(contact).not.toContain('class="steps"')
+    expect(contact).toContain(
+      '<div class="contact__side"><div class="contact__ways"><h2 class="side-head" lang="en">Links</h2><dl class="contact-list">',
+    )
     expect(contact).not.toContain('Location')
     expect(html).toContain(`<meta name="description" content="${SITE.contactLead}"/>`)
     expect(main).toContain('aria-label="Contact"')
@@ -2673,21 +2680,11 @@ describe('1人のサイトのプロフィール', () => {
     expect(mainOf(await okText('/members/okazaki'))).not.toContain('class="band"')
   })
 
-  it('経歴のあとは Contact へ続く。連絡先の無いサイトと2人以上のサイトでは出さない', async () => {
+  it('プロフィールの本文に Contact への押し手を置かない（目次と左の柱に同じ行き先がある）', async () => {
     await seedMember(FULL)
-    const link = '<a class="cta" href="/contact" lang="en">Contact'
-    const main = mainOf(await okText('/members/okazaki'))
-    expect(main.indexOf(link)).toBeGreaterThan(main.indexOf('id="career"'))
-
-    // 行き先の無い押し手を置かない
-    await saveSiteSettings(db(), { ...SITE, email: '', github: '', discord: '' })
-    await touch()
-    expect(mainOf(await okText('/members/okazaki'))).not.toContain('class="cta"')
-
-    await saveSiteSettings(db(), SITE)
-    await seedMember({ slug: 'hoshino', name: '星野' })
-    await touch()
-    expect(mainOf(await okText('/members/okazaki'))).not.toContain('class="cta"')
+    const html = await okText('/members/okazaki')
+    expect(mainOf(html)).not.toContain('class="cta"')
+    expect(tocOf(html)).toContain('href="/contact"')
   })
 
   it('sitemap にはプロフィールを1度だけ載せ、/team と前の続きの URL は載せない', async () => {

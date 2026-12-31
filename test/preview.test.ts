@@ -458,8 +458,8 @@ describe('プロフィールのプレビューと公開予定の文脈', () => {
     expect(draftFooter).not.toContain('保存前の名前')
     expect(draftFooter).not.toContain('現在の名前')
     expect(draftFooter).toContain('OpusMeum')
-    // 公開すると1人のサイトになる人のプレビューは、公開ページと同じく Contact へ続く
-    expect(checked).toContain('<a class="cta" href="/admin/preview')
+    // 公開ページと同じく、本文に押し手を置かない
+    expect(checked).not.toContain('class="cta"')
     expect(draft).not.toContain('class="cta"')
     const saved = await previewText(await fetch('/admin/preview'))
     expect(saved).toContain('現在の名前')

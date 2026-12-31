@@ -1,7 +1,7 @@
 import type { Child } from 'hono/jsx'
 import { type BlockKey, blockShown } from '../../blocks'
 import { KIND_LABEL, KIND_NAME } from '../../domain'
-import { findHit, findWords, parsePairs } from '../../lib/format'
+import { findHit, findWords } from '../../lib/format'
 import { heroRoleWords, SITE } from '../../site'
 import {
   Contact,
@@ -301,7 +301,6 @@ export function renderBlock(
             discord={site.discord}
             discordUrl={site.discordUrl}
             availability={site}
-            steps={parsePairs(site.contactSteps)}
             form={options.takesMail}
           />
         ),

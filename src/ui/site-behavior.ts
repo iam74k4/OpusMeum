@@ -222,9 +222,10 @@ const PICTURES_INIT = `root => {
   Contact の補助。写す手（data-copy。連絡先の表のアドレスと、書いた文面）と、相談のメール
   （data-draft。components.tsx の MailForm）。どちらも HTML では hidden で、ここが動くときだけ現れる。
 
-  - 送るのは POST /contact（src/routes/public/contact.ts）。返ってきた1文を、そのまま欄の下に出す。
-    届いたら本文を空にし、届かなければ書いた文を残す。答えが返らないときは、届いたかどうかが
-    分からないと言う（黙って送り直さない）
+  - 送るのは POST /contact（src/routes/public/contact.ts）。返ってきた文をそのまま出す。届いたら本文を
+    空にして、欄ごと結果に替え（Write another で欄へ戻る）、フォーカスも結果へ移す。届かなければ
+    書いた文を残し、Send のすぐ上に理由を、横に文面を写す手（data-copy）を出す。答えが返らないときは、
+    届いたかどうかが分からないと言う（黙って送り直さない）
   - 書いた文・選んだ種類・返信先は、このタブのあいだだけ覚える（sessionStorage）——作品を見に行って
     戻っても消えない
   - 手がかりは本文の終わりに「いまの手順：」の行を足し、続きから打てるようにする。もう書いてある
@@ -237,7 +238,7 @@ const CONTACT_INIT = `root => {
     const text = copy.querySelector('[data-copy-text]');
     const label = text.textContent;
     let timer = 0;
-    copy.hidden = false;
+    copy.hidden = Boolean(copy.closest('[data-draft]'));
     copy.addEventListener('click', async () => {
       try {
         await clipboard.writeText(copy.dataset.copy);
@@ -260,15 +261,15 @@ const CONTACT_INIT = `root => {
   const send = draft.querySelector('[data-draft-send]');
   const label = send.querySelector('[data-send-text]');
   const copy = draft.querySelector('[data-copy]');
-  const subject = draft.querySelector('[data-draft-subject]');
   const count = draft.querySelector('[data-draft-count]');
   const help = draft.querySelector('[data-draft-help]');
+  const fields = draft.querySelector('[data-draft-form]');
+  const done = draft.querySelector('[data-draft-done]');
   let busy = false;
   const write = () => {
     const topic = topics.find(one => one.checked);
     const text = area.value.trim();
     copy.dataset.copy = 'To: ' + to + '\\nSubject: ' + topic.value + (text && '\\n\\n' + text);
-    if (subject.textContent !== topic.value) subject.textContent = topic.value;
     area.placeholder = topic.dataset.example;
     count.textContent = area.value.length;
     draft.querySelectorAll('[data-cues]').forEach(list => { list.hidden = list.dataset.cues !== topic.value; });
@@ -291,6 +292,7 @@ const CONTACT_INIT = `root => {
     send.setAttribute('aria-disabled', 'true');
     label.textContent = 'Sending';
     help.textContent = '';
+    copy.hidden = true;
     let sent = false;
     let answer = '届いたかどうかを確かめられませんでした。通信を確かめて、返事が無ければ、もう一度お送りください。';
     try {
@@ -302,14 +304,26 @@ const CONTACT_INIT = `root => {
       sent = response.ok;
       if (/^text\\/plain/.test(response.headers.get('content-type'))) answer = await response.text();
     } catch {}
-    if (sent) {
-      area.value = '';
-      write();
-    }
-    help.textContent = answer;
     label.textContent = 'Send';
     send.removeAttribute('aria-disabled');
     busy = false;
+    if (!sent) {
+      help.textContent = answer;
+      copy.hidden = !clipboard;
+      send.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    area.value = '';
+    write();
+    done.querySelector('[data-draft-answer]').textContent = answer;
+    fields.hidden = true;
+    done.hidden = false;
+    done.focus();
+  });
+  draft.querySelector('[data-draft-again]').addEventListener('click', () => {
+    done.hidden = true;
+    fields.hidden = false;
+    area.focus();
   });
   try {
     const [index, text, address] = JSON.parse(view.sessionStorage.getItem(key));
@@ -325,4 +339,4 @@ const CONTACT_INIT = `root => {
 
 export const SITE_BEHAVIOR = `(()=>{(${GALLERY_INIT})(document);(${VIEWER_INIT})(document);(${FIND_INIT})(document);(${FEATURED_INIT})(document);(${PICTURES_INIT})(document);(${CONTACT_INIT})(document);})();`
 
-export const SITE_CSP = 'sha256-ge+Q12OR5v6c7dL9cEkT3L85p2PhVcrUMeST8SC6jrE='
+export const SITE_CSP = 'sha256-AVajYB+iR4qH9u62WT2+T59mXT4YyX/a6WJ7czGcXL0='

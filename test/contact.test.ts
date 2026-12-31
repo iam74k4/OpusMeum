@@ -56,7 +56,7 @@ describe('Contact の送信', () => {
     const { status, text } = await post(GOOD)
     expect(status).toBe(200)
     expect(text).toBe(
-      'お送りしました。reader@example.test へ返信します。\n返信の目安は2日以内です。',
+      'お送りしました\nreader@example.test へ返信します。\n返信の目安は2日以内です。',
     )
     expect(sent).toHaveLength(1)
     expect(sent[0]).toMatchObject({
@@ -129,6 +129,8 @@ describe('Contact の送信', () => {
     const { status, text } = await post(GOOD)
     expect(status).toBe(502)
     expect(text).toContain('Copy text')
+    // 宛先は、紙に出していないので文で言う
+    expect(text).toContain(TEST_SITE.email)
     expect(log.mock.calls.flat().join('\n')).toContain('E_DELIVERY_FAILED')
     expect(log.mock.calls.flat().join('\n')).not.toMatch(/reader@|在庫/)
     log.mockRestore()

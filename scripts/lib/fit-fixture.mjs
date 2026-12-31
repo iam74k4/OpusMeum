@@ -181,21 +181,18 @@ function picturedBio() {
 }
 
 /*
-  Contact の受付状況と相談の流れ。状態は文のいちばん長い「着手は先」、ほかの3行は上限ちょうど
-  （src/site.ts の SITE_SETTING_LIMITS）、相談の流れは5組（4列の画面で2段に折り返す）
+  Contact の受付状況。状態は文のいちばん長い「着手は先」、ほかの3行は上限ちょうど
+  （src/site.ts の SITE_SETTING_LIMITS）
 */
-const contactSettings = () => {
-  const steps = Array.from({ length: 5 }, (_, i) => `${words(10, i)} | ${text(50, i + 3)}`)
-  return [
+const contactSettings = () =>
+  [
     ['site.availability', 'later'],
     ['site.availabilityReply', words(40, 1)],
     ['site.availabilityHours', words(60, 2)],
     ['site.availabilityFormat', words(60, 3)],
-    ['site.contactSteps', steps.join('\n')],
   ]
     .map(([key, value]) => `(${sql(key)}, ${sql(value)})`)
     .join(', ')
-}
 
 function memberRows() {
   const heavy = (id, slug, name, role, shape) => ({
