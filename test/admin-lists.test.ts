@@ -18,13 +18,14 @@ describe('作品の一覧', () => {
     await seedItem({ title: '古い個人開発', year: '2024', sortOrder: 10 })
     await seedItem({
       title: '業務の作品',
+      slug: 'job',
       type: 'work',
       year: '2026',
       sortOrder: 20,
       category: '金融',
       published: 0,
     })
-    await seedItem({ title: '新しい個人開発', year: '2026', sortOrder: 10 })
+    await seedItem({ title: '新しい個人開発', slug: 'fresh', year: '2026', sortOrder: 10 })
     const signed = await signIn()
     const all = await (await signed('/admin/items')).text()
     const order = ['新しい個人開発', '業務の作品', '古い個人開発'].map((title) =>
@@ -32,9 +33,9 @@ describe('作品の一覧', () => {
     )
     expect(order).toEqual([...order].sort((a, b) => a - b))
     expect(order.every((at) => at > 0)).toBe(true)
-    expect(all).toContain('<span class="row__col">個人開発</span>')
-    expect(all).toContain('<span class="row__col">業務</span>')
-    expect(all).toContain('公開 2 件 · 非公開 1 件')
+    expect(all).toMatch(/<span class="row__sub">\s*個人開発( · |<)/)
+    expect(all).toMatch(/<span class="row__sub">\s*業務 · 金融 · 2026\s*</)
+    expect(all).toMatch(/<span class="crumbs">\s*公開 2 · 非公開 1\s*<\/span>/)
     // 区分の query を付けても同じ一覧（前のタブの URL を開いても絞らない）
     const apps = await (await signed('/admin/items?type=app')).text()
     expect(apps).toContain('>業務の作品<')

@@ -24,8 +24,8 @@ describe('プラットフォームの選択肢', () => {
     const html = await response.text()
     expect(html).toContain('<h1>プラットフォーム</h1>')
     expect(html).toContain('action="/admin/platforms/web"')
-    expect(html).toContain('1 件の作品が使用中')
-    expect(html).toContain('未使用')
+    expect(html).toContain('<span class="row__col">1 件</span>')
+    expect(html).toContain('<span class="row__col">未使用</span>')
     expect(html).toContain('href="/admin/platforms/cli/delete"')
     // 並びは足した順で、変える欄は持たない（作品のフォームで選ぶときの順にしか使わない）
     expect(html).not.toContain('name="sortOrder"')
@@ -114,7 +114,6 @@ describe('作品のフォームからプラットフォームを足す', () => {
     const signed = await signIn()
     const html = await (await signed('/admin/items/new?type=app')).text()
     expect(html).toContain('name="platformNew"')
-    expect(html).toContain('href="/admin/platforms"')
     // 使われない説明（公開ページに絞り込みのボタンはもう無い）を残さない
     expect(html).not.toContain('絞り込みボタン')
     const saved = await signed('/admin/items', {
@@ -237,11 +236,13 @@ describe('新しい作品の初めの値', () => {
     // 選ぶ相手が居ないので、担当の欄は出さずに値だけを送る
     expect(html).toContain(`<input type="hidden" name="memberId" value="${member.id}"/>`)
     expect(html).not.toContain('担当')
-    // 年とプラットフォームは、畳んだ欄（details）の外
-    const open = html.slice(html.indexOf('<h2 class="form-section__title">一覧の札</h2>'))
-    const beforeDetails = open.slice(0, open.indexOf('<details'))
-    expect(beforeDetails).toContain('name="platformKey"')
-    expect(beforeDetails).toContain('name="year"')
+    // 年とプラットフォームは、畳んだ欄（details）の外。畳むのは「選択肢に無いとき」だけ
+    const basic = html.slice(html.indexOf('id="part-basic"'), html.indexOf('id="part-images"'))
+    const shown = basic.replace(/<details[\s\S]*?<\/details>/g, '')
+    for (const name of ['title', 'summary', 'platformKey', 'year', 'status', 'tags']) {
+      expect(shown, name).toContain(`name="${name}"`)
+    }
+    expect(shown).not.toContain('name="platformNew"')
     // 業務は業界の欄
     const work = await (await signed('/admin/items/new?type=work')).text()
     expect(work).toContain('業界')

@@ -1,12 +1,12 @@
 import { asc, count, eq } from 'drizzle-orm'
 import { type Context, Hono } from 'hono'
+import type { Child } from 'hono/jsx'
 import * as schema from '../../db/schema'
 import type { AppEnv } from '../../env'
 import { newToken } from '../../lib/auth'
 import { str, toSlug } from '../../lib/format'
-import { Confirm } from '../../ui/AdminForm'
-import { AdminLayout } from '../../ui/AdminLayout'
-import { TrashIcon } from '../../ui/icons'
+import { Confirm, lineClass } from '../../ui/AdminForm'
+import { AdminLayout, EditHead } from '../../ui/AdminLayout'
 import { db, flashFor } from './request'
 
 /*
@@ -71,9 +71,43 @@ async function usage(database: ReturnType<typeof db>): Promise<Map<string, numbe
   return new Map(rows.flatMap((row) => (row.key ? [[row.key, row.total] as const] : [])))
 }
 
+// 1つの選択肢の行の中のフォーム。左に名前（そのまま書き直せる）、右に押し手
+const OptionForm = (props: {
+  action: string
+  value: string
+  name: string
+  verb: string
+  placeholder?: string
+  error?: string
+  children?: Child
+}) => (
+  <form method="post" action={props.action} class={lineClass(props, 'option')}>
+    <input
+      class="line__input"
+      name="label"
+      value={props.value}
+      maxlength={PLATFORM_LABEL_MAX}
+      placeholder={props.placeholder}
+      required
+      aria-label={props.name}
+      aria-describedby={props.error ? 'field-label-error' : undefined}
+      aria-invalid={props.error ? 'true' : undefined}
+    />
+    {props.children}
+    <button class="icon-btn" type="submit" aria-label={`${props.name}を${props.verb}`}>
+      {props.verb}
+    </button>
+    {props.error ? (
+      <span class="field__error" id="field-label-error">
+        {props.error}
+      </span>
+    ) : null}
+  </form>
+)
+
 /*
-  1画面で全部を直す。行ごとに小さなフォーム（表示名・保存）を持ち、追加は下の枠。
-  弾いたときは、その行（か追加の枠）に打った字を残して同じ画面を描き直す
+  1画面で全部を直す。1つ1行で、行ごとに小さなフォーム（表示名・保存）を持ち、最後の行で足す。
+  弾いたときは、その行に打った字を残して同じ画面を描き直す
 */
 async function page(
   c: Context<AppEnv>,
@@ -95,91 +129,47 @@ async function page(
           : flashFor(c, '選択肢を消しました。使っていた作品からは札が外れました')
       }
     >
-      <div class="admin-head">
-        <a class="crumbs" href="/admin/items">
-          ← 作品
-        </a>
-        <h1>プラットフォーム</h1>
-      </div>
+      <EditHead title="プラットフォーム" back={{ href: '/admin/items', label: '作品' }} />
       <p class="form-note">
-        個人開発の作品に付ける札の選択肢です。表示名を直すと、その札の作品すべてに反映されます。
+        個人開発の作品に付ける札の選択肢です。名前を直すと、その札の作品すべてに反映されます。
       </p>
 
-      {platforms.length === 0 ? (
-        <div class="empty-state">
-          <p>選択肢はまだありません</p>
-        </div>
-      ) : (
-        <ul class="rows">
-          {platforms.map((platform) => {
-            const stopped = failedAt(platform.key)
-            const total = used.get(platform.key) ?? 0
-            return (
-              <li class="row row--option" key={platform.key} id={`platform-${platform.key}`}>
-                <form method="post" action={`/admin/platforms/${platform.key}`} class="option">
-                  <label class="field">
-                    <span class="field__label">表示名</span>
-                    <input
-                      class={stopped ? 'input input--error' : 'input'}
-                      name="label"
-                      value={stopped?.label ?? platform.label}
-                      maxlength={PLATFORM_LABEL_MAX}
-                      required
-                      aria-label={`${platform.label} の表示名`}
-                    />
-                    {stopped ? (
-                      <span class="field__error" id="field-label-error">
-                        {stopped.error}
-                      </span>
-                    ) : null}
-                  </label>
-                  <button class="btn btn--ghost" type="submit">
-                    保存
-                  </button>
-                </form>
-                <span class="row__col">{total ? `${total} 件の作品が使用中` : '未使用'}</span>
-                <span class="row__actions">
-                  <a
-                    class="icon-btn icon-btn--danger"
-                    href={`/admin/platforms/${platform.key}/delete`}
-                    aria-label={`${platform.label} を消す`}
-                  >
-                    <TrashIcon />
-                    <span class="icon-btn__text">消す</span>
-                  </a>
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-
-      <section class="catalog" aria-labelledby="platform-add-title">
-        <h2 class="catalog__title" id="platform-add-title">
-          足す
-        </h2>
-        <form method="post" action="/admin/platforms" class="option">
-          <label class="field">
-            <span class="field__label">表示名</span>
-            <input
-              class={fresh ? 'input input--error' : 'input'}
-              name="label"
-              value={fresh?.label ?? ''}
-              maxlength={PLATFORM_LABEL_MAX}
-              placeholder="例: VS Code"
-              required
-            />
-            {fresh ? (
-              <span class="field__error" id="field-label-error">
-                {fresh.error}
-              </span>
-            ) : null}
-          </label>
-          <button class="btn btn--primary" type="submit">
-            足す
-          </button>
-        </form>
-      </section>
+      <ul class="rows">
+        {platforms.map((platform) => {
+          const stopped = failedAt(platform.key)
+          const total = used.get(platform.key) ?? 0
+          return (
+            <li class="row row--option" key={platform.key} id={`platform-${platform.key}`}>
+              <OptionForm
+                action={`/admin/platforms/${platform.key}`}
+                value={stopped?.label ?? platform.label}
+                name={`${platform.label} の表示名`}
+                error={stopped?.error}
+                verb="保存"
+              >
+                <span class="row__col">{total ? `${total} 件` : '未使用'}</span>
+              </OptionForm>
+              <a
+                class="icon-btn icon-btn--danger"
+                href={`/admin/platforms/${platform.key}/delete`}
+                aria-label={`${platform.label} を消す`}
+              >
+                消す
+              </a>
+            </li>
+          )
+        })}
+        <li class="row row--option">
+          <OptionForm
+            action="/admin/platforms"
+            value={fresh?.label ?? ''}
+            name="足す選択肢の名前"
+            placeholder="例: VS Code"
+            error={fresh?.error}
+            verb="足す"
+          />
+        </li>
+      </ul>
     </AdminLayout>,
     failed ? 400 : 200,
   )

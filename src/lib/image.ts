@@ -38,7 +38,7 @@ export const IMAGE_LABELS = IMAGE_FORMATS.map((format) => format.label).join('�
 
 /*
   動画。作品のほかの画像（スクリーンショット）の欄でだけ受ける（src/routes/admin/images.ts の
-  pickImages）。iPhone の Safari と Chrome のどちらでも再生できるのは H.264 の映像。入れ物は
+  pickFile）。iPhone の Safari と Chrome のどちらでも再生できるのは H.264 の映像。入れ物は
   MP4 と MOV（QuickTime。Mac の画面収録）を受け、どちらも MP4 として置いて配る——MOV は MP4 と
   同じ箱の並びで、MP4 を名乗っても Chrome と Safari はそのまま再生する。配る種類は MP4 の1つに
   しておく（Chrome の canPlayType は video/quicktime を再生できると答えず、配る側の許可リストも

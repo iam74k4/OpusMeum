@@ -65,14 +65,11 @@ type PublishTarget =
       kind: 'item'
       title: string
       summary: string
-      imageAlt: string
-      // 保存したあとに画像が残るか（新しく選んだ・いまの画像を外さずに残す）
-      hasImage: boolean
       /*
-        保存したあとに残るほかの画像の代替テキストと、フォームでの呼び名（「2 枚目」
-        「足す画像（1）」。止めるときにどの欄かをそのまま言うため）。外す画像は入れない
+        保存したあとに残る画像の代替テキストと、フォームでの呼び名（「2 枚目」。止めるときに
+        どの行かをそのまま言うため）。外す画像は入れない
       */
-      shots: readonly { alt: string; name: string }[]
+      images: readonly { alt: string; name: string }[]
     }
   | { kind: 'member'; headline: string }
 
@@ -88,9 +85,9 @@ export function publishErrors(target: PublishTarget): Record<string, string> | n
   でもある——空のまま公開すると、そのページの description が入口と同じサイトの
   紹介文になり、検索結果でも共有カードでもどの作品か見分けられなかった。
 
-  画像があるのに代替テキストが空なら止める。作品のページではこの画像が
+  画像があるのに説明（代替テキスト）が空なら止める。作品のページではこの画像が
   作品の見た目を伝える唯一の手段で、名前の無い画像は読み上げでは「画像」と
-  しか言えない。ほかの画像（スクリーンショット）も1枚ずつ同じ。何枚目かで言う。
+  しか言えない。1枚ずつ見て、何枚目かで言う。
 */
 function itemPublishErrors(target: Extract<PublishTarget, { kind: 'item' }>) {
   const errors: Record<string, string> = {}
@@ -104,12 +101,9 @@ function itemPublishErrors(target: Extract<PublishTarget, { kind: 'item' }>) {
   } else if (summary > MAX_CHARS.itemSummary) {
     errors.summary = `説明文は ${MAX_CHARS.itemSummary} 字までです（いま ${summary} 字）。一覧に出る2文です`
   }
-  if (target.hasImage && !target.imageAlt) {
-    errors.imageAlt = '画像を公開するときは、代替テキストが要ります'
-  }
-  const unnamed = target.shots.flatMap((shot) => (shot.alt ? [] : [shot.name]))
+  const unnamed = target.images.flatMap((image) => (image.alt ? [] : [image.name]))
   if (unnamed.length) {
-    errors.shots = `ほかの画像を公開するときは、1枚ずつ代替テキストが要ります（${unnamed.join('・')}）`
+    errors.images = `画像を公開するときは、1枚ずつ説明が要ります（${unnamed.join('・')}）`
   }
   return errors
 }

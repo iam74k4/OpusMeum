@@ -157,7 +157,7 @@ FIT_BASE=http://localhost:8787 npm run check:fit        # 立てっぱなしの 
 ```
 
 `check:admin` は使い捨ての D1 と KV に見本を入れ、3寸法の主要画面・キーボード・競合（409）・
-保存前プレビュー・JS 無効時の操作・アバターの調整ダイアログ（開く・ドラッグ・拡大・やめる・適用）を、実際にフォームを送って確かめる。
+保存前プレビュー・横の完成形の動く先・移る前の確認・画像の並べ替えとまとめて足す手・JS 無効時の操作・アバターの調整ダイアログ（開く・ドラッグ・拡大・やめる・適用）を、実際にフォームを送って確かめる。
 
 2つとも `wrangler dev` を自分で立てる（ポートは `FIT_PORT` / `ADMIN_PORT`。既定は
 8788 / 8816）。**そのポートを誰かが使っていたら、立てずに止まる**。wrangler は
@@ -220,6 +220,7 @@ src/
       auth.tsx       ログインの往復（/admin/login・/admin/auth/*・ログアウト）
       preview.tsx    管理者専用の保存済み/保存前プレビュー（保存しない）
       images.ts      画像の取り込み（pickImage / putImage）と KV・D1 の順序
+      item-images.ts 作品の画像を1本の並びとして読む・置く・書く（先頭が image_url、残りが item_shots）
       members.tsx    プロフィール（メンバー）
       items.tsx      作品（個人開発・業務）
       platforms.tsx  プラットフォームの選択肢（足す・直す・消す）
@@ -230,11 +231,13 @@ src/
     Layout.tsx       公開ページの外枠（上の帯・本文・足元）
     AdminLayout.tsx  管理画面の外枠
     PreviewLayout.tsx プレビューの案内と公開ページの外枠
-    AdminForm.tsx    管理画面のフォームの部品（欄・部品の切り替え・公開のトグル・さがす欄・確認）
-    admin-behavior.ts 保存前プレビューとエラー導線の最小補助・CSPの固定ハッシュ
+    AdminForm.tsx    管理画面のフォームの部品（罫線の行の欄・書き方・部品の切り替え・公開のトグル・さがす欄・確認）
+    AdminImages.tsx  画像を扱う行（アイコン・アバターの1行と、作品の画像の並び）
+    admin-behavior.ts 保存前プレビュー・横の完成形・移る前の確認・エラー導線の最小補助・CSPの固定ハッシュ
     site-behavior.ts 公開ページの補助（さがす欄・横の見本・ショーケース・入口の作品・Contact の手）・CSPの固定ハッシュ
     viewer-behavior.ts 画像を画面いっぱいで見る枠（site-behavior.ts の1本に入る）
     form-behavior.ts 編集画面の部品の切り替え・字数・一覧をさがす欄（admin-behavior.ts の1本に入る）
+    shots-behavior.ts 画像の並べ替え・差し替えの見本・まとめて足す（同じく1本に入る）
     components.tsx   画面を組む部品。main の直接の子は Screen / Hero だけが作る
                      外枠はどれも HtmlDocument で <html> を開く（DOCTYPE を出す）
     pictures.tsx     個人ページの About の小見出しに載せる絵（ロゴ・マス目・流れ・問答・発表・アプリ）

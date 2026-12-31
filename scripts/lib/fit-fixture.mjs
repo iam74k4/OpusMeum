@@ -431,11 +431,10 @@ function audit(members, items, shots) {
       kind: 'item',
       title: item.title,
       summary: item.summary,
-      imageAlt: item.image_alt,
-      hasImage: Boolean(item.image_url),
-      shots: shots
-        .filter((shot) => shot.item_id === item.id)
-        .map((shot, index) => ({ alt: shot.alt, name: `${index + 1} 枚目` })),
+      images: [
+        ...(item.image_url ? [item.image_alt] : []),
+        ...shots.filter((shot) => shot.item_id === item.id).map((shot) => shot.alt),
+      ].map((alt, index) => ({ alt, name: `${index + 1} 枚目` })),
     })
     if (errors) problems.push(`item ${item.slug}: ${JSON.stringify(errors)}`)
   }

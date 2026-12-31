@@ -9,8 +9,7 @@
     - 弾かれて描き直した画面は、直す欄のある部品から開く
     - ブラウザが送信を止めた欄（required）が隠れた部品に居たら、その部品へ替える——隠れたままだと、
       ブラウザは欄へ移れず、保存を押しても何も起きないように見える
-    - 選んだ部品は onPick へ渡す（サイト設定の横の完成形を、その部品の画面へ替える）
-  - 字数（AdminForm.tsx の FieldHead の data-count）: 「32 字まで」を、打つたびに「12 / 32」へ。
+  - 字数（AdminForm.tsx の LineCount の data-count）: 「32 字まで」を、打つたびに「12 / 32」へ。
     数えるのはサーバーと同じコードポイント
   - 一覧をさがす（data-filter）: 打った語（空白で区切って全部）を含む行だけを残す。全角と半角・
     大文字と小文字は区別しない。当てる字は行の data-search（行に出していない説明や技術も入る）で、
@@ -22,21 +21,25 @@
     返事で描くと、まだ送っていない行が前の姿に戻る）。関門で止まった（行き先が編集画面）・ログインが
     切れていたときは、その行き先へ移る。届かなかったら読み直して、本当の状態を出す
 
-  返すのは、部品を外から扱う3つ（show: その要素が見えるように部品を選び、畳んだ欄を開く /
-  of: いま選んでいる部品 / pick: 名前で選ぶ）。
+  返すのは、部品を外から扱う口（show: その要素が見えるように部品を選び、畳んだ欄を開く /
+  now: いま選んでいる部品の手 / pick: 名前で選ぶ / picked: 選んだときに呼ぶもの。置くのは
+  admin-behavior.ts で、横の完成形をその部品の出る所へ動かす）。
 
   ユーザーの入力をコードへ埋め込まない。CSP は ADMIN_BEHAVIOR 全文の SHA-256 だけを許すので、
   ここを変えたら ADMIN_CSP も直す（test/headers.test.ts が突き合わせる）
 */
-export const FORM_INIT = `(document, onPick) => {
+export const FORM_INIT = `(document) => {
   const sets = new Map()
+  const api = {}
   document.querySelectorAll('[data-parts]').forEach((list) => {
     const form = list.closest('form')
     const tabs = [...list.querySelectorAll('[data-tab]')]
     const panel = (tab) => document.getElementById('part-' + tab.dataset.tab)
     if (!form || tabs.length < 2 || !tabs.every(panel)) return
+    let now = tabs[0]
     const holding = (node) => tabs.find((tab) => panel(tab).contains(node))
     const pick = (tab, by) => {
+      now = tab
       tabs.forEach((one) => {
         const on = one === tab
         one.setAttribute('aria-selected', String(on))
@@ -44,7 +47,7 @@ export const FORM_INIT = `(document, onPick) => {
         panel(one).hidden = !on
       })
       if (by === 'key') tab.focus()
-      if (by) onPick(panel(tab))
+      api.picked?.(form)
     }
     tabs.forEach((tab, index) => {
       const part = panel(tab)
@@ -53,7 +56,7 @@ export const FORM_INIT = `(document, onPick) => {
       part.querySelectorAll(':scope > details').forEach((details) => {
         details.open = true
       })
-      tab.addEventListener('click', () => pick(tab, 'click'))
+      tab.addEventListener('click', () => pick(tab))
       tab.addEventListener('keydown', (event) => {
         const to = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key]
         if (to === undefined) return
@@ -63,16 +66,16 @@ export const FORM_INIT = `(document, onPick) => {
     })
     form.dataset.parted = ''
     list.hidden = false
-    const bad = form.querySelector('[aria-invalid="true"], .input--error, .field__error')
+    const bad = form.querySelector('[aria-invalid="true"], .field__error:not(:empty)')
     pick((bad && holding(bad)) || tabs[0])
     form.addEventListener('invalid', (event) => {
       const tab = holding(event.target)
       if (tab) pick(tab)
     }, true)
-    sets.set(form, { tabs, pick, holding })
+    sets.set(form, { tabs, pick, holding, now: () => now })
   })
   document.querySelectorAll('[data-count]').forEach((out) => {
-    const field = out.closest('.field')?.querySelector('input, textarea')
+    const field = out.closest('.line')?.querySelector('input, textarea')
     const max = Number(out.dataset.count)
     if (!field || !max) return
     const show = () => {
@@ -141,18 +144,18 @@ export const FORM_INIT = `(document, onPick) => {
       if (held) document.getElementById(held)?.querySelector('.row__publish button').focus({ preventScroll: true })
     })
   })
-  return {
+  return Object.assign(api, {
     show: (node) => {
       const set = sets.get(node.closest('form'))
       const tab = set?.holding(node)
       if (tab) set.pick(tab)
       for (let details = node.closest('details'); details; details = details.parentElement?.closest('details')) details.open = true
     },
-    of: (form) => sets.get(form)?.tabs.find((tab) => tab.getAttribute('aria-selected') === 'true')?.dataset.tab ?? null,
+    now: (form) => sets.get(form)?.now() ?? null,
     pick: (form, id) => {
       const set = sets.get(form)
       const tab = set?.tabs.find((one) => one.dataset.tab === id)
       if (tab) set.pick(tab)
     },
-  }
+  })
 }`
