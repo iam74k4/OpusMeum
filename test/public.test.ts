@@ -16,7 +16,7 @@ import { describe as describeText } from '../src/routes/public/meta'
 import { publicRoutes } from '../src/routes/public/routes'
 import { MAIL_TOPICS } from '../src/site'
 import { itemDocumentHref, itemHref, LinkRow, splitPhrases } from '../src/ui/components'
-import { cardSvg, ICON, iconSvg, WORDMARK, wordmarkSvg } from '../src/ui/logo'
+import { cardSvg, ICON, ICON_STYLE, iconSvg, WORDMARK, wordmarkSvg } from '../src/ui/logo'
 import { SITE_BEHAVIOR } from '../src/ui/site-behavior'
 import {
   db,
@@ -330,26 +330,45 @@ describe('名乗り', () => {
       （実際にそう書いて通ってしまった）。ファイルの中身は
       vitest.config.ts の assetPlugin が渡す。
 
-      どちらも輪郭の path と塗り（favicon の地のグラデーション）だけで、絵も外のものも抱えない（public/_headers の CSP は
+      どちらも輪郭の path と塗り（favicon の輪のグラデーション）だけで、絵も外のものも抱えない（public/_headers の CSP は
       何も読み込ませない）
     */
     expect(wordmarkFile).toBe(wordmarkSvg())
-    expect(faviconFile).toBe(iconSvg())
+    expect(faviconFile).toBe(iconSvg('tab'))
     for (const file of [wordmarkFile, faviconFile]) {
       expect(file).not.toMatch(/<image|data:|href=/)
     }
-    // favicon は Projects の OpusMeum のアイコンと同じく角を丸め、iPhone のホーム画面は丸めない
+    // タブの SVG は地が透明で、明るいタブの墨の輪と暗いタブの白い輪だけ。スタイルが効かなければ墨の輪
+    expect(faviconFile).not.toContain('<rect')
+    expect(faviconFile).toContain('<g class="on-light">')
+    expect(faviconFile).toContain('<g class="on-dark" display="none">')
+    expect(faviconFile.match(/<style>([^<]*)<\/style>/)?.[1]).toBe(ICON_STYLE)
+    // PNG とホーム画面は墨の地に載せる。PNG は角を丸め、ホーム画面は丸めない
     // （iOS が同じ角丸で切り抜き、透明の角は黒く塗る。src/ui/logo.ts の iconSvg）
-    expect(faviconFile).toContain(` rx="${ICON.radius}"`)
-    expect(iconSvg('square')).not.toContain(' rx=')
-    // 印は壁に掛けた額と落款の絵。直線（額・紐・落款）と、釘の正円1つだけで描く（弧も曲線も持たない）
-    for (const [, d = ''] of faviconFile.matchAll(/<path d="([^"]+)"/g)) {
-      expect(d).toMatch(/^[MLHVZ0-9 .-]+$/)
+    expect(iconSvg('tile')).toContain(` rx="${ICON.radius}"`)
+    expect(iconSvg('home')).toContain('<rect')
+    expect(iconSvg('home')).not.toContain(' rx=')
+    // 印は三日月1枚と、それを 180度まわした1枚だけ。光（塗り）も同じ1つを一緒にまわす
+    for (const [use, { radius: r, inner }, rings] of [
+      ['tab', ICON.rings.clear, 2],
+      ['tile', ICON.rings.small, 1],
+      ['home', ICON.rings.large, 1],
+    ] as const) {
+      const pieces = [
+        ...iconSvg(use).matchAll(
+          /<path d="([^"]+)" transform="rotate\((-?\d+)\)" fill="([^"]+)"\/>/g,
+        ),
+      ].map(([, shape, turn, fill]) => ({ shape, turn: Number(turn), fill }))
+      expect(pieces, use).toHaveLength(rings * 2)
+      for (let at = 0; at < pieces.length; at += 2) {
+        const [one, other] = pieces.slice(at, at + 2)
+        expect(other).toEqual({ ...one, turn: (one?.turn ?? 0) + 180 })
+        // 三日月の両端は円周の上（楕円の長い半径 = 円の半径）で、輪は四角の内側に収まる
+        expect(one?.shape).toBe(`M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${inner} ${r} 0 0 0 0 ${-r}Z`)
+      }
+      expect(inner).toBeLessThan(r)
+      expect(r).toBeLessThan(ICON.edge / 2)
     }
-    expect(faviconFile.match(/<circle /g)).toHaveLength(1)
-    // 紐は額の幅より狭い（幅いっぱいに張ると屋根に見えて、家の絵になる）。落款は額の内側に収まる
-    expect(ICON.wire.half * 2).toBeLessThan(ICON.frame.width / 2)
-    expect(ICON.seal.size + ICON.seal.gap).toBeLessThan(ICON.frame.width / 2 - ICON.frame.border)
     // 書き出した PNG も同じ。左上の角の画素が、favicon は透明・ホーム画面は塗り
     expect(await cornerAlpha(favicon96)).toBe(0)
     expect(await cornerAlpha(appleTouchIcon)).toBe(255)
