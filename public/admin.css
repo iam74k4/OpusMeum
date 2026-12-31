@@ -75,7 +75,7 @@ body:has(> .admin-shell) {
   font-size: var(--fs-sm);
 }
 
-/* 公開ページの帯で同じ右端に居る入口（app.css の .top__admin）と同じ字。左の空きも同じ理由 */
+/* 公開ページの帯で同じ右端に居る入口（app.css の .admin-link）と同じ字。左の空きも同じ理由 */
 .admin-top__site {
   color: var(--ink);
   font-family: var(--font-display);

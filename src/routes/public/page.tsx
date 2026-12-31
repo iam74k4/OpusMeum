@@ -12,8 +12,8 @@ import { SITE } from '../../site'
 import { Layout, type OgImage, type StatusLink } from '../../ui/Layout'
 
 /*
-  管理画面への入口（上の帯の AdminLink）の行き先。ログインしている人にだけ返し、
-  訪問者には undefined——帯は訪問者の姿のまま。
+  管理画面への入口（AdminLink。上の帯か足元）の行き先。ログインしている人にだけ返し、
+  訪問者には undefined——ページは訪問者の姿のまま。
 
   クッキーが無ければ D1 には聞きに行かない（訪問者のリクエストは1本も増えない）。
   ログインしている人に返すページは、共有のキャッシュに置かせない（private）。

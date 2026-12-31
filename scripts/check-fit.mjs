@@ -207,36 +207,34 @@ const measure = ([, cfg]) => {
   const main = document.querySelector('main')
   const foot = document.querySelector('.foot')
   /*
-    目次は3組ある——上の帯の目次（.toc）、600 未満でそれを受けるメニューのボタン（.menu-btn。
-    開くパネルは tocPass が測る）、900 以上で本文の左に立つ柱の目次（.pillar__nav。
-    src/ui/Layout.tsx の SiteMenu と Pillar）。同時に見えるのは1組だけなので、見えているものを測る。
+    目次は2組ある——上の帯の目次（.toc）と、900 以上で本文の左に立つ柱の目次（.pillar__nav。
+    src/ui/Layout.tsx の Pillar）。同時に見えるのは1組だけなので、見えているものを測る。
     2組見えていたら同じ行き先が並んでいて、どれも消えていたら移る手が無い
   */
   const pillar = document.querySelector('.pillar')
   const shown = (el) => Boolean(el?.getClientRects().length)
-  const navs = [
-    top?.querySelector('.toc'),
-    top?.querySelector('.menu-btn'),
-    pillar?.querySelector('.pillar__nav'),
-  ].filter(shown)
+  const navs = [top?.querySelector('.toc'), pillar?.querySelector('.pillar__nav')].filter(shown)
   const toc = navs[0]
   if (!top || !main || !foot || !toc) {
     return {
-      problems: [
-        '.top / main / .foot / 見えている目次（.toc か .menu-btn か .pillar__nav）のどれかが無い',
-      ],
+      problems: ['.top / main / .foot / 見えている目次（.toc か .pillar__nav）のどれかが無い'],
       anchor: null,
       tall: 0,
     }
   }
   if (navs.length > 1) {
-    problems.push(`目次が ${navs.length} 組見えている（上の帯・メニュー・左の柱のどれか1つのはず）`)
+    problems.push(`目次が ${navs.length} 組見えている（上の帯か左の柱の、どちらか1つのはず）`)
   }
   // 柱が見えているなら、足元の行き先は柱が受ける（どちらにも無い・両方にある、を止める）。
   // 本文の中の、その人の行き先（個人ページの OwnSocials）は数えない
   const socials = [...document.querySelectorAll('.pillar__foot > .socials, .foot .socials')]
   if (socials.length && socials.filter(shown).length !== 1) {
     problems.push(`サイトの行き先が ${socials.filter(shown).length} 組見えている（1組のはず）`)
+  }
+  // ログイン中の管理画面への入口も同じ（上の帯か足元の、ちょうど片方）
+  const admins = [...document.querySelectorAll('.admin-link')]
+  if (admins.length && admins.filter(shown).length !== 1) {
+    problems.push(`管理画面への入口が ${admins.filter(shown).length} 組見えている（1組のはず）`)
   }
   // 著作権表示も同じ（柱の底か足元の、ちょうど片方）
   const marks = [...document.querySelectorAll('.pillar__foot > .foot__meta, .foot > .foot__meta')]
@@ -383,9 +381,9 @@ const measure = ([, cfg]) => {
   if (wide.length) problems.push(`画面の横にはみ出している: ${list(wide)}`)
   if (cut.length) problems.push(`切られている: ${list(cut)}`)
 
-  // (8) 押す的。目次の行き先・メニューのボタン・管理画面への入口は --tap（指の姿では 44px）
+  // (8) 押す的。目次の行き先・管理画面への入口は --tap（指の姿では 44px）
   const tap = parseFloat(getComputedStyle(root).getPropertyValue('--tap'))
-  for (const hand of document.querySelectorAll('.toc a, .pillar__nav a, .top__admin, .menu-btn')) {
+  for (const hand of document.querySelectorAll('.toc a, .pillar__nav a, .admin-link')) {
     const tall = hand.getBoundingClientRect().height
     if (tall > 0 && tall < tap - slack) {
       problems.push(
@@ -504,45 +502,50 @@ const tocMark = ([slack]) => {
 }
 
 /*
-  (12) 600 未満のメニュー。ボタンを押して開いたパネルが、帯の下から画面の中に下り（帯とボタンを
-  覆わない）、いまのページの行が画面の中にあり、行き先の的が --tap 以上か。開いたあとは
-  Esc で閉じる（popover がブラウザに持たせている手。閉じなければ、開いたまま次へ進めない）
+  (12) 電話の帯。ロゴと行き先の全部が1行に見えているか——横に送らないと見えない行き先が無く、
+  ロゴに触れず、字の右端が版面の右端（ロゴの左の余白と同じ幅）にそろう。設計サイズの 390 だけでは
+  足りないので、狭い電話（320）から大きい電話（430）まで測る
 */
-const menuOpen = ([slack]) => {
-  const menu = document.querySelector('.menu')
-  const top = document.querySelector('.top')
-  if (!menu || !top) return { problems: ['メニューのパネル（.menu）が無い'] }
-  if (!menu.matches(':popover-open')) return { problems: ['ボタンを押してもメニューが開かない'] }
+const PHONE_WIDTHS = [320, 344, 360, 375, 390, 412, 430]
+
+const phoneBand = ([slack]) => {
+  const brand = document.querySelector('.top > .brand')
+  const toc = document.querySelector('.top > .toc')
+  const links = [...(toc?.querySelectorAll('a') ?? [])]
+  const last = links.at(-1)
+  if (!brand || !toc || !last) return ['帯にロゴか目次が無い']
   const problems = []
-  const box = menu.getBoundingClientRect()
-  const floor = top.getBoundingClientRect().bottom
-  if (box.top < floor - slack) {
+  const over = toc.scrollWidth - toc.clientWidth
+  if (over > slack) problems.push(`目次が帯に収まらず、${over}px 送らないと見えない`)
+  const logo = brand.getBoundingClientRect()
+  const gap = links[0].getBoundingClientRect().left - logo.right
+  if (gap < 8 - slack) problems.push(`ロゴと目次の間が ${Math.round(gap)}px しか無い（8px 以上）`)
+  const words = document.createRange()
+  words.selectNodeContents(last)
+  const right = innerWidth - words.getBoundingClientRect().right
+  if (Math.abs(right - logo.left) > slack) {
     problems.push(
-      `開いたメニューが帯を覆う（上端 ${Math.round(box.top)}px・帯の下端 ${Math.round(floor)}px）`,
+      `最後の行き先の右の空き ${Math.round(right)}px が、ロゴの左の空き ${Math.round(logo.left)}px とそろわない`,
     )
   }
-  if (box.left < -slack || box.right > innerWidth + slack) {
-    problems.push(
-      `開いたメニューが画面の横にはみ出す（${Math.round(box.left)}〜${Math.round(box.right)}px）`,
-    )
-  }
-  const tap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tap'))
-  for (const link of menu.querySelectorAll('a')) {
-    const tall = link.getBoundingClientRect().height
-    if (tall < tap - slack) {
-      problems.push(
-        `メニューの的「${link.textContent.trim()}」が ${Math.round(tall)}px（--tap は ${tap}px）`,
-      )
+  return problems
+}
+
+async function phonePass(browser, base, paths) {
+  const failures = []
+  const context = await browser.newContext({ hasTouch: true })
+  const page = await context.newPage()
+  // 帯はどのページも同じ部品なので、1ページで測る
+  await page.goto(base + (paths.find((path) => path !== '/') ?? '/'), { waitUntil: 'load' })
+  await page.evaluate(() => document.fonts.ready.then(() => true))
+  for (const width of PHONE_WIDTHS) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const problem of await page.evaluate(phoneBand, [SLACK])) {
+      failures.push(`電話の帯 ${width}px — ${problem}`)
     }
   }
-  const mark = menu.querySelector("a[aria-current='page']")
-  if (mark) {
-    const at = mark.getBoundingClientRect()
-    if (at.top < floor - slack || at.bottom > innerHeight + slack) {
-      problems.push(`メニューのいまのページ「${mark.textContent.trim()}」が画面の外`)
-    }
-  }
-  return { problems }
+  await context.close()
+  return failures
 }
 
 async function tocPass(browser, base, paths) {
@@ -559,24 +562,6 @@ async function tocPass(browser, base, paths) {
     for (const path of paths) {
       await page.goto(base + path, { waitUntil: 'load' })
       await page.evaluate(() => document.fonts.ready.then(() => true))
-      const button = page.locator('.top .menu-btn')
-      if (await button.isVisible()) {
-        await button.click()
-        // 開くときの入り（少し上から下りる）を待ってから測る
-        await page.evaluate(() =>
-          Promise.all(
-            (document.querySelector('.menu')?.getAnimations() ?? []).map((one) => one.finished),
-          ),
-        )
-        const opened = await page.evaluate(menuOpen, [SLACK])
-        for (const problem of opened.problems) failures.push(`${where} ${path} — ${problem}`)
-        await page.keyboard.press('Escape')
-        if (await page.evaluate(() => document.querySelector('.menu')?.matches(':popover-open'))) {
-          failures.push(`${where} ${path} — Esc でメニューが閉じない`)
-        }
-        checked += 1
-        continue
-      }
       const found = await page.evaluate(tocMark, [SLACK])
       if (!found) continue
       checked += 1
@@ -702,7 +687,7 @@ async function measureRun(browser, base, run, typefaces) {
   }
 
   const toc = await tocPass(browser, base, paths)
-  failures.push(...toc.failures)
+  failures.push(...toc.failures, ...(await phonePass(browser, base, paths)))
 
   return {
     failures,
@@ -795,7 +780,7 @@ async function main() {
         `横のはみ出し 0・切られた要素 0・h1 はどれも1つ・一番下まで送っても目次が見え、送った先は帯の下。` +
         `いちばん長いページ ${result.longest.tall}px（${result.longest.where}）。` +
         `見出しの錨のずれ 最大 ${result.drift}px。` +
-        `目次の印 ${result.toc.checked} ページが帯かメニューの中（うち ${result.toc.scrolled} ページは送って開いた）`,
+        `目次の印 ${result.toc.checked} ページが帯の中（うち ${result.toc.scrolled} ページは送って開いた）`,
     )
   }
 
