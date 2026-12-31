@@ -219,9 +219,10 @@ export const Stylesheets = ({
 export const ColorSchemeMeta = () => <meta name="color-scheme" content="light" />
 
 /*
-  favicon。印（ねじれた輪の O）を墨の角丸の四角に載せたもの（src/ui/logo.ts の iconSvg）を
-  SVG のまま読ませ、読めない環境には同じ絵の PNG を渡す（どちらも scripts/logo/export.mjs が
-  書き出す）。地を敷くのは、輪が白いから——透明のままだと明るいタブの帯では絵が消える。
+  favicon。印（ねじれた輪の O。src/ui/logo.ts の iconSvg）を SVG のまま読ませる。地は透明で、
+  明るいタブでは墨の輪、暗いタブでは白い輪に、SVG の中で替わる。読めない環境には墨の地に
+  載せた PNG を渡す——PNG は色を替えられず、輪だけだとどちらかのタブで消える（どちらも
+  scripts/logo/export.mjs が書き出す）。
   PNG はタブの 32px と、検索結果の印の 96px（Google は 48px の倍数の正方形を求める）。
   公開・管理・404 の外枠がどれも置く。
 
@@ -229,9 +230,9 @@ export const ColorSchemeMeta = () => <meta name="color-scheme" content="light" /
   ごとに覚えていて、同じ URL の中身を替えてから10日以上たっても、検索結果には前の
   絵が出続けた。形（iconSvg）を変えた日に URL も変わるので、次にトップを
   読んだときに新しい印として取り直す。PNG も同じ iconSvg から書き出すので、版は SVG の
-  2つの形（タブ・ホーム画面）で足りる。配り方は版の無い素材のまま（public/_headers の既定）
+  3つの形（タブ・PNG・ホーム画面）で足りる。配り方は版の無い素材のまま（public/_headers の既定）
 */
-const ICON_VERSION = versionOf(iconSvg('tab') + iconSvg('home'))
+const ICON_VERSION = versionOf(iconSvg('tab') + iconSvg('tile') + iconSvg('home'))
 
 export const FaviconLinks = () => (
   <>

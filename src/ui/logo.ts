@@ -91,12 +91,18 @@ export const WORDMARK = {
   数は 1024px の作図の単位（角を丸めた四角の辺 824・角の半径 184。原点は四角の真ん中）。
   三日月の外の辺は半径 radius の円弧、内の辺は短い半径 inner・長い半径 radius の楕円の弧。
   長い半径が円と同じなので、両端は太さ0で円周に触れる。tilt は輪の傾き。light は三日月の
-  明るい先から暗い先への色で、fade はその落ち方（1 なら一定、大きいほど明るい側が長く残る）。
+  明るい先から暗い先への色（ink は墨で描くときの色で、濃い先から薄い先へ）で、fade はその落ち方（1 なら一定、大きいほど明るい側が長く残る）。
   地は上から下へ暗くなる墨（四角の上端から下端まで）。
 
-  絵は2つ。大きく出すもの（large）は光を深く落とす。タブ（small）は 16px まで縮むので、輪を
-  大きく三日月を太く取り、暗い先も地に沈まない灰に留める——large をそのまま縮めると、輪の
-  両わきが消えて、離れた2つのかけらに見える
+  輪は3つ。
+  - clear（タブの favicon.svg）は地を敷かず、輪を枠いっぱいに出す。地の四角が無いぶん大きく
+    見える。明るいタブでは墨の輪（ink）、暗いタブでは白い輪（light）——白だけだと明るいタブで
+    消える。薄い先も、タブの地から見分けられる灰に留める（test/theme.test.ts）
+  - small（SVG を読めない所と検索結果の PNG）は墨の地に載せる。貼る先の明暗が分からず、
+    PNG は色を替えられないので、どこでも見える形にする。16px まで縮むので、輪を大きく
+    三日月を太く取り、暗い先も地に沈めない——large をそのまま縮めると、輪の両わきが消えて、
+    離れた2つのかけらに見える
+  - large（iPhone のホーム画面・README）は墨の地に、光を深く落とす
 */
 export const ICON = {
   edge: 824,
@@ -109,6 +115,13 @@ export const ICON = {
   rings: {
     large: { radius: 288, inner: 160, light: ['#ffffff', '#38383e'], fade: 1.7 },
     small: { radius: 308, inner: 148, light: ['#ffffff', '#b4b4bb'], fade: 2.2 },
+    clear: {
+      radius: 396,
+      inner: 190,
+      light: ['#ffffff', '#a8a8af'],
+      ink: ['#141416', '#85858c'],
+      fade: 2,
+    },
   },
 } as const
 
@@ -144,32 +157,62 @@ const between = (from: string, to: string, at: number) => {
 const stop = (offset: number, color: string) => `<stop offset="${offset}" stop-color="${color}"/>`
 
 /*
-  アイコン（favicon.svg と、favicon・iPhone のホーム画面の PNG）。墨の地（ICON）に輪を載せる
-  ——地を敷くのは、輪が白いから（透明のままだと明るいタブの帯で消える）。
-  - tab（favicon）は角を丸め、角の外は透明。枠いっぱいに描く（作図のアイコンのまわりの
-    透明な余白は持たない。16px のタブでは絵が細るだけ）。輪は small
-  - home（iPhone のホーム画面）は角を丸めない。iOS が同じ角丸で切り抜き、透明の角は
-    黒く塗るので、こちらで丸めると黒い角が覗く。輪は large
-  - large（README）は角を丸めた large
+  タブの明暗で輪を替える手（favicon.svg の中だけ。ページの CSS は明暗に合わせない）。素材の
+  CSP はこの1本のハッシュだけを通す（public/_headers。字を変えたらハッシュも。
+  test/headers.test.ts が突き合わせる）ので、色や形を混ぜない
 */
-export const iconSvg = (use: 'tab' | 'home' | 'large' = 'tab') => {
-  const half = round(ICON.edge / 2)
-  const corner = use === 'home' ? '' : ` rx="${ICON.radius}"`
-  const { radius: r, inner, light, fade } = ICON.rings[use === 'tab' ? 'small' : 'large']
-  const ground = ICON.ground.map(({ offset, color }) => stop(offset, color)).join('')
+export const ICON_STYLE =
+  '.on-dark{display:none}@media (prefers-color-scheme:dark){.on-light{display:none}.on-dark{display:inline}}'
+
+// 輪（三日月1枚と、180度まわした1枚）。from から to へは、三日月の先から先への色
+const ring = (
+  id: string,
+  { radius: r, inner, fade }: { radius: number; inner: number; fade: number },
+  [from, to]: readonly [string, string],
+) => {
   // 落ち方（fade）は直線でないので、8つに刻んで近づける
-  const shade = Array.from({ length: 9 }, (_, step) =>
-    stop(step / 8, between(light[0], light[1], (step / 8) ** fade)),
+  const stops = Array.from({ length: 9 }, (_, step) =>
+    stop(step / 8, between(from, to, (step / 8) ** fade)),
   ).join('')
   const crescent = `M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${inner} ${r} 0 0 0 0 ${-r}Z`
+  return (
+    `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${stops}</linearGradient></defs>` +
+    [ICON.tilt, ICON.tilt + 180]
+      .map((turn) => `<path d="${crescent}" transform="rotate(${turn})" fill="url(#${id})"/>`)
+      .join('')
+  )
+}
+
+/*
+  アイコン（favicon.svg と、favicon・iPhone のホーム画面・README の PNG）
+  - tab（favicon.svg）は地が透明で、輪だけ。スタイルが効かない所では墨の輪が出る（白い輪は
+    display="none" で置く）
+  - tile（favicon の PNG）は墨の地の角を丸め、角の外は透明。枠いっぱいに描く（作図のアイコンの
+    まわりの透明な余白は持たない。16px のタブでは絵が細るだけ）
+  - home（iPhone のホーム画面）は角を丸めない。iOS が同じ角丸で切り抜き、透明の所は
+    黒く塗るので、こちらで丸めると黒い角が覗く
+  - large（README）は角を丸めた home
+*/
+export const iconSvg = (use: 'tab' | 'tile' | 'home' | 'large') => {
+  const half = round(ICON.edge / 2)
+  const viewBox = `${-half} ${-half} ${ICON.edge} ${ICON.edge}`
+  const { large, small, clear } = ICON.rings
+  if (use === 'tab') {
+    return svg(
+      viewBox,
+      `<style>${ICON_STYLE}</style>` +
+        `<g class="on-light">${ring('ink', clear, clear.ink)}</g>` +
+        `<g class="on-dark" display="none">${ring('light', clear, clear.light)}</g>`,
+    )
+  }
+  const mark = use === 'tile' ? small : large
+  const corner = use === 'home' ? '' : ` rx="${ICON.radius}"`
+  const ground = ICON.ground.map(({ offset, color }) => stop(offset, color)).join('')
   return svg(
-    `${-half} ${-half} ${ICON.edge} ${ICON.edge}`,
-    `<defs><linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">${ground}</linearGradient>` +
-      `<linearGradient id="light" x1="0" y1="0" x2="0" y2="1">${shade}</linearGradient></defs>` +
+    viewBox,
+    `<defs><linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">${ground}</linearGradient></defs>` +
       `<rect x="${-half}" y="${-half}" width="${ICON.edge}" height="${ICON.edge}"${corner} fill="url(#ground)"/>` +
-      [ICON.tilt, ICON.tilt + 180]
-        .map((turn) => `<path d="${crescent}" transform="rotate(${turn})" fill="url(#light)"/>`)
-        .join(''),
+      ring('light', mark, mark.light),
   )
 }
 

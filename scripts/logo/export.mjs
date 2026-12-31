@@ -31,9 +31,9 @@ const sized = (svg, width, height) =>
 const browser = await chromium.launch()
 try {
   for (const [file, size, use] of [
-    [`${ASSETS}favicon-32.png`, 32, 'tab'],
+    [`${ASSETS}favicon-32.png`, 32, 'tile'],
     // 検索結果の印。Google は 48px の倍数の正方形を求める（32 は満たさない。SVG は大きさを問わない）
-    [`${ASSETS}favicon-96.png`, 96, 'tab'],
+    [`${ASSETS}favicon-96.png`, 96, 'tile'],
     // iPhone のホーム画面は角を丸めない（iOS が自分で丸める。src/ui/logo.ts の iconSvg）
     [`${ASSETS}apple-touch-icon.png`, 180, 'home'],
     // README の頭（96px で出す。高い解像度の画面でもぼけない大きさ）

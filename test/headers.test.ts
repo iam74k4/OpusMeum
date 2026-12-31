@@ -11,6 +11,7 @@ import { createSession, HOST_SESSION_COOKIE } from '../src/lib/auth'
 import { HSTS, PERMISSIONS_POLICY } from '../src/lib/headers'
 import { LEGACY_HOSTS, SITE } from '../src/site'
 import { ADMIN_BEHAVIOR, ADMIN_CSP } from '../src/ui/admin-behavior'
+import { ICON_STYLE } from '../src/ui/logo'
 import { SITE_BEHAVIOR, SITE_CSP } from '../src/ui/site-behavior'
 import {
   db,
@@ -340,7 +341,7 @@ describe('応答のヘッダ', () => {
     expect((await read()).response.status).toBe(404)
   })
 
-  it('静的なファイルのヘッダは public/_headers が持つ', () => {
+  it('静的なファイルのヘッダは public/_headers が持つ', async () => {
     const rules = headerRules()
     expect([...rules.keys()][0]).toBe('/*')
     const values = rules.get('/*') ?? {}
@@ -348,9 +349,14 @@ describe('応答のヘッダ', () => {
     expect(values['referrer-policy']).toBe('strict-origin-when-cross-origin')
     /*
       何も読み込ませない。ロゴの SVG（ワードマークと favicon）は輪郭の path と塗りだけで、
-      ブラウザによっては <img> や favicon で使うときもこの CSP が効く
+      ブラウザによっては <img> や favicon で使うときもこの CSP が効く。通すスタイルは、
+      favicon がタブの明暗で輪を替える1本だけ（ずれると、暗いタブで墨の輪のまま沈む）
     */
-    expect(values['content-security-policy']).toBe("default-src 'none'; sandbox")
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ICON_STYLE))
+    const hash = btoa(String.fromCharCode(...new Uint8Array(digest)))
+    expect(values['content-security-policy']).toBe(
+      `default-src 'none'; style-src 'sha256-${hash}'; sandbox`,
+    )
     // HSTS と Permissions-Policy は Worker の応答と同じ値（静的なファイルだけ素で出さない）
     expect(values['strict-transport-security']).toBe(HSTS)
     expect(values['permissions-policy']).toBe(PERMISSIONS_POLICY)

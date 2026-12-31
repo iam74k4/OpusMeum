@@ -14,7 +14,8 @@ style-src 'self' 'unsafe-inline'`）・`X-Content-Type-Options: nosniff`・
 `Cross-Origin-Opener-Policy: same-origin`（ほかのサイトが開いた窓に手を出させない。公開ページに
 付けると、sandbox の枠から開いた窓がページを開けない）。
 Worker を通らない `public/` のファイル（`/app.css`・`/admin.css`・`/preview.css`・`/assets/…`）には
-`public/_headers` が nosniff・Referrer-Policy・`default-src 'none'; sandbox` を付ける。
+`public/_headers` が nosniff・Referrer-Policy・`default-src 'none'; sandbox` を付ける（スタイルは、`favicon.svg` が
+タブの明暗で輪を替える1本のハッシュだけを通す）。
 3枚の CSS にはさらに `Cache-Control: public, max-age=31536000, immutable`（HTML が
 中身から作った版つきの URL `/app.css?v=…` で読む。`src/ui/components.tsx` の `Stylesheets`）。
 

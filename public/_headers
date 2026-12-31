@@ -9,13 +9,14 @@
 #
 # CSP は /images/* と同じ狭い約束。ここにあるのは文書ではなく素材なので、
 # SVG を直に開かれてもスクリプトを走らせず、外のものを読み込ませない。
-# ロゴの SVG（ワードマークと favicon）は輪郭の path と塗り（favicon の地と輪のグラデーション）だけで、絵も外のものも読まない
+# ロゴの SVG（ワードマークと favicon）は輪郭の path と塗り（favicon の輪のグラデーション）だけで、絵も外のものも読まない
 # （src/ui/logo.ts）。ブラウザによっては、<img> や favicon で使うときもこの CSP が
-# SVG の中に効く。
+# SVG の中に効く。style-src のハッシュは、favicon.svg がタブの明暗で輪を替える1本
+# （src/ui/logo.ts の ICON_STYLE。test/headers.test.ts が突き合わせる）。
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: default-src 'none'; sandbox
+  Content-Security-Policy: default-src 'none'; style-src 'sha256-B3PeJrCSGGlt2YiYf9g4hmM8huOwpP0MDXbxB28FW9U='; sandbox
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Permissions-Policy: accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=()
 

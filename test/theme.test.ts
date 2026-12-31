@@ -1849,7 +1849,23 @@ describe('配色（白い地と墨）', () => {
       expect(b - r, color).toBeLessThanOrEqual(limit)
     }
     for (const { color } of ICON.ground) grey(color, 4)
-    for (const { light } of Object.values(ICON.rings)) for (const color of light) grey(color, 7)
+    const { large, small, clear } = ICON.rings
+    for (const color of [large.light, small.light, clear.light, clear.ink].flat()) grey(color, 7)
+    // 地の無いタブの輪は、薄い先までタブの地から見分けられる（図の下限 3:1。WCAG 1.4.11）
+    const luminance = (hex: string) => {
+      const [r = 0, g = 0, b = 0] = rgb(hex).map((value) => {
+        const c = value / 255
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const ratio = (a: string, b: string) => {
+      const [dark = 0, bright = 0] = [luminance(a), luminance(b)].sort((x, y) => x - y)
+      return (bright + 0.05) / (dark + 0.05)
+    }
+    // Chrome の明るいタブと暗いタブの地
+    for (const color of clear.ink) expect(ratio(color, '#ffffff'), color).toBeGreaterThan(3)
+    for (const color of clear.light) expect(ratio(color, '#3b3c40'), color).toBeGreaterThan(3)
     const [top, bottom] = ICON.ground.map(({ color }) => rgb(color)[0] ?? 0)
     expect(top).toBeGreaterThan(bottom ?? 0)
   })
