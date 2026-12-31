@@ -67,8 +67,8 @@ export function parseCareer(text: string): CareerGroup[] {
 }
 
 /*
-  技術の塊の中を、経験の添え（note）ごとの行にまとめる。個人ページの Skills
-  （components.tsx の SkillGroups）が、この行を1本ずつ描く。
+  技術の塊のうちロゴの無い項目を、経験の添え（note）ごとの行にまとめる。個人ページの Skills
+  （components.tsx の SkillGroups）が、この行を1本ずつ描く（ロゴのあるものは格子で、ここを通らない）。
 
   添えを項目ごとに並べていたころは、seed の技術 19 項目のうち 11 項目に
   「3年以上」が付いて、同じ4文字が画面に11回並んでいた。読み手が知りたいのは

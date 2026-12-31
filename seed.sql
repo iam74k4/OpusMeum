@@ -19,7 +19,7 @@ DELETE FROM item_tags;
 DELETE FROM items;
 DELETE FROM members;
 -- 見本の人。紹介文・技術・経歴は、本番の1人のサイトと同じくらいの長さと形（段落3つ、技術の
--- 塊3つに補足、経歴3行で1行目が「現在」）にしてある。check:fit がこの長さで版面を測る
+-- 塊4つに補足、経歴の塊3つで1行目が「現在」）にしてある。check:fit がこの長さで版面を測る
 INSERT INTO members (id, slug, name, name_latin, role, location, headline, bio, skills_text, career_text, avatar_url, github, email, published, sort_order)
 VALUES (
   1,
@@ -47,31 +47,42 @@ Personal:
 休みの日に、小さなアプリと道具を作っています。
 
 [Projects](/projects)',
-  'LANGUAGES:
-TypeScript | 3年以上
-SQL | 3年以上
-JavaScript | 3年以上
-HTML / CSS | 3年以上
-Python | 1年以上
-Go
-Swift
-FRAMEWORKS / INFRA:
-Node.js | 3年以上
-React | 3年以上
-PostgreSQL | 3年以上
-Cloudflare Workers | 1年以上
+  'Languages:
+TypeScript | 3+ yrs
+SQL | 3+ yrs
+JavaScript | 3+ yrs
+HTML | 3+ yrs
+CSS | 3+ yrs
+Python | 1+ yrs
+Swift / SwiftUI
+Frameworks:
+React | 3+ yrs
+Next.js | 1+ yrs
+Playwright
+Platform:
+Cloudflare Workers | 1+ yrs
+Git
+GitHub Actions
 Docker
-AWS
-PRACTICE:
-業務の自動化
+Google Cloud
+Process:
+要件の整理 | 1年以上
 基本設計 / 詳細設計 | 3年以上
 開発・実装 | 3年以上
 テスト（単体〜結合） | 3年以上
-Git / GitHub Actions
-Playwright',
-  '2023.04 — 現在 | ソフトウェアエンジニア / 業務システム部 | 株式会社サンプル
-2023.03 卒業 | 情報工学部 情報工学科 | 見本工科大学
-2019.03 卒業 | 情報処理科 | 見本情報専門学校',
+業務の自動化',
+  'Experience:
+2023.04 — 現在 | 株式会社サンプル | ソフトウェアエンジニア / 業務システム部
+- 物流業界
+・在庫管理と出荷のシステムの刷新（TypeScript）
+
+Education:
+2021.04 — 2023.03 | 見本工科大学 | 情報工学部 情報工学科（編入）
+2019.04 — 2021.03 | 見本情報専門学校 | 情報処理科
+
+Certifications:
+2022 | 応用情報技術者試験
+2020 | 基本情報技術者試験',
   '/images/avatars/avatar.png',
   'https://github.com/example',
   'hanako@example.com',

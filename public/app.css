@@ -370,6 +370,9 @@
     添えの長さ（「1年以上」と取得年の「2021」）が違っても、塊をまたいで項目の頭がそろう
   */
   --skill-note: 4em;
+  /* 技術のロゴの大きさと、1列の幅の下限（.tech。電話で4列、1280 の本文の列で7列） */
+  --tech-logo: 32px;
+  --tech-col: 76px;
   /* 経歴の塊（Experience / Education）を横に並べるときの1列の幅の下限（.career-groups） */
   --career-col: 280px;
   /* 足元の行き先のアイコンの大きさ（.socials。字を添えずアイコンだけで並べる。連絡先の表の札の印も同じ） */
@@ -3729,6 +3732,65 @@ body[data-site] > .frame {
 }
 
 /*
+  ロゴのある技術（components.tsx の TechList）。ロゴの下に名前と添えを積み、左の軸にそろえる。
+  列の数は箱の幅で決まる。ロゴは墨の1色で、横に長い形は枠から少し右へはみ出す（src/ui/tech-logos.ts）
+*/
+.tech {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tech-col), 1fr));
+  gap: var(--sp-6) var(--sp-3);
+}
+
+.tech + :is(.skill-rows, .skill-list) {
+  margin-top: var(--sp-5);
+}
+
+.tech li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  color: var(--ink-mid);
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+}
+
+.tech__logo,
+.tech__letters {
+  flex: none;
+  height: var(--tech-logo);
+  margin-bottom: var(--sp-3);
+  color: var(--ink);
+}
+
+.tech__logo {
+  width: var(--tech-logo);
+  fill: currentColor;
+  overflow: visible;
+}
+
+/* ロゴを使わない技術の字の札（tech-logos.ts の letters）。押し手と同じ墨の四角に白い字 */
+.tech__letters {
+  display: grid;
+  place-items: center;
+  min-width: var(--tech-logo);
+  padding-inline: var(--sp-2);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-latin);
+  font-weight: 600;
+}
+
+.tech__name {
+  overflow-wrap: anywhere;
+}
+
+.tech__note {
+  color: var(--ink-weak);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
   塊の中は、経験の添えごとの行（components.tsx の SkillGroups）。添えのある行が
   <dl> の組で、添えの無い行が最後の素の ul。どちらも同じ1本の行に見えるよう、
   行と行の間隔は .skill-rows の gap と、その下の素の ul の margin-top で同じ段に
@@ -3831,6 +3893,19 @@ body[data-site] > .frame {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--career-col)), 1fr));
   align-items: start;
   gap: var(--sp-6) var(--sp-7);
+}
+
+/*
+  塊が3つ（Experience / Education / Certifications）のとき、2つ目を2段ぶんの高さに置く。3つ目が
+  1つ目のすぐ下に入る（行をそろえると、短い1つ目の下が、長い2つ目の高さまで白く空いた）。余った
+  高さは2段目が受け、1つ目の下の間は広がらない。縦に積む幅では、書いた順のまま変わらない
+*/
+.career-groups:has(> :nth-child(3)) {
+  grid-template-rows: auto 1fr;
+}
+
+.career-group:nth-child(2):not(:last-child) {
+  grid-row: span 2;
 }
 
 /*
@@ -4652,6 +4727,18 @@ button.cta[aria-disabled] {
 
   .skill-group > .side-head {
     margin-bottom: 0;
+  }
+
+  /*
+    ロゴの格子と並ぶ小見出しは、1段目のロゴの真ん中に置く。字の並びと同じくベースラインで
+    そろえると、ロゴは字を持たないので、小見出しが1段目の名前の高さまで下がる
+  */
+  .skill-group:has(> .tech) {
+    align-items: start;
+  }
+
+  .skill-group:has(> .tech) > .side-head {
+    line-height: var(--tech-logo);
   }
 
   .skill-group > :not(.side-head) {
@@ -6090,6 +6177,11 @@ body[data-opening] .top > .brand {
   この節はファイルの末尾に置く（素の規則より後ろに書いて上書きする）
 */
 @media (forced-colors: active) {
+  /* SVG は自分に掛けた色を強制色でも持ち続ける（黒い地に墨のロゴが沈んだ） */
+  .tech__logo {
+    color: CanvasText;
+  }
+
   /*
     SVG の塗りは置き換わらないので、図の中の白を地の色に合わせる（黒い地で墨の面が白に溶けた）。
     HTML の箱には掛けない——墨の箱の字（--bg）まで地の色になり、字が消えた
