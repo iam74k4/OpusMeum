@@ -171,9 +171,9 @@ describe('スタイルシートの分け方', () => {
     expect(tab).toContain('min-height: var(--tap)')
     expect(tab).toContain('flex: none')
     // 選んだ部品は墨の四角（色だけでなく aria-selected で言う）
-    expect(bodyOf(adminSheet, ".parts__tab[aria-selected='true'] {")).toContain(
-      'background: var(--accent)',
-    )
+    expect(
+      ruleWith(adminSheet, 'linear-gradient(var(--accent), var(--accent))').selector,
+    ).toContain(".parts__tab[aria-selected='true']")
     // 切り替えが動いているあいだだけ、畳んだ欄の頭を出さない（JS なしでは頭を押して開ける）
     expect(
       bodyOf(adminSheet, '.form[data-parted] .part > .form-details > .form-details__summary {'),
@@ -181,6 +181,29 @@ describe('スタイルシートの分け方', () => {
     expect(adminSheet).not.toMatch(
       /(?<!\[data-parted\] \.part > \.form-details > )\.form-details__summary \{\s*display: none/,
     )
+  })
+
+  it('管理画面の骨格は公開ページと同じ——上の帯と左の柱、いまの画面は同じ墨の四角', () => {
+    /*
+      左の列の頭にロゴを置き、一覧と欄を枠の箱で囲んでいたころは、公開ページと行き来するたびに
+      別のサイトに見えた。帯の高さ・罫線・目次の印は公開ページと同じ段を読む
+    */
+    const wide = blockAt(adminSheet, '@media (min-width: 900px)')
+    expect(bodyOf(adminSheet, '.admin-top {')).toContain('border-bottom: 1px solid var(--line)')
+    expect(bodyOf(adminSheet, '.admin-nav__brand {')).toContain('min-height: var(--top-h)')
+    expect(bodyOf(wide, '.admin-nav {')).toContain('border-inline-end: 1px solid var(--line)')
+    // 目次と底の手は2組あり、見えるのは片方だけ（900 未満は帯と足元、以上は柱）
+    expect(blockAt(adminSheet, '.admin-nav {')).toContain('display: none')
+    expect(wide).toMatch(/\.admin-top > \.admin-nav__links,\s*\.admin-foot \{\s*display: none;/)
+    // 目次と部品の切り替えの印は1本の規則で、公開ページの目次と同じ帯の高さと動き
+    const chip = ruleWith(adminSheet, 'linear-gradient(var(--accent), var(--accent))')
+    expect(chip.selector).toContain(".admin-nav__links a[aria-current='page']")
+    expect(chip.body).toContain('var(--toc-chip-h)')
+    expect(chip.body).toContain('animation: chip-fill')
+    // 一覧の行と欄の並びは箱に入れない（公開ページと同じく罫線で区切る）
+    for (const selector of ['.row {', '.form-grid {', '.login {', '.confirm {']) {
+      expect(bodyOf(adminSheet, selector), selector).not.toMatch(/\bborder: 1px/)
+    }
   })
 
   it('プレビューの見る幅の切り替えは広い画面でだけ出し、「スマホ」は枠を電話の幅にする', () => {

@@ -105,18 +105,18 @@
 }
 
 :root {
+  /* 管理画面の本文の幅の上限（一覧と設定。編集画面は下の幅まで使う） */
   --admin-shell-width: 1240px;
   /* 書きながら横に完成形を置く編集画面の外枠（AdminLayout の live）。編集と完成形の2列ぶん */
   --admin-live-width: 1760px;
-  --admin-live-height: calc(100svh - 2 * var(--gutter));
+  --admin-live-height: calc(100svh - var(--top-h) - 2 * var(--sp-6));
   --admin-preview-width: 1280px;
   --admin-preview-height: 88svh;
   /* プレビューのダイアログで「スマホ」を選んだときの枠の幅（check:fit の設計サイズの電話と同じ） */
   --admin-phone-width: 390px;
   --admin-crop-width: 360px;
-  --admin-art-size: 112px;
-  --admin-thumb-width: 112px;
-  --admin-thumb-height: 70px;
+  --admin-thumb-width: 64px;
+  --admin-thumb-height: 40px;
   --admin-bar-space: 96px;
 
   --font-sans:

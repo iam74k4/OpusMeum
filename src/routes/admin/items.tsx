@@ -121,12 +121,10 @@ itemRoutes.get('/items', async (c) => {
   return c.html(
     <AdminLayout title="作品" active="items" account={c.get('account')} flash={flashFor(c)}>
       <div class="admin-head">
-        <div class="admin-head__title">
-          <h1>作品</h1>
-          <span class="crumbs">
-            公開 {live} 件 · 非公開 {rows.length - live} 件
-          </span>
-        </div>
+        <h1>作品</h1>
+        <span class="crumbs">
+          公開 {live} 件 · 非公開 {rows.length - live} 件
+        </span>
         {/* 押す手の言葉は日本語（CLAUDE.md「文言」）。区分はフォームの中で選ぶ */}
         <a class="btn btn--primary" href="/admin/items/new">
           ＋ 作品を追加
@@ -185,8 +183,8 @@ itemRoutes.get('/items', async (c) => {
                     class="row__thumb row__thumb--icon"
                     src={item.iconUrl}
                     alt=""
-                    width={112}
-                    height={70}
+                    width={64}
+                    height={40}
                     loading="lazy"
                   />
                 ) : thumb ? (
@@ -194,8 +192,8 @@ itemRoutes.get('/items', async (c) => {
                     class="row__thumb"
                     src={thumb}
                     alt=""
-                    width={112}
-                    height={70}
+                    width={64}
+                    height={40}
                     loading="lazy"
                   />
                 ) : (
@@ -775,13 +773,11 @@ const ItemForm = (props: ItemFormData) => {
       latestHref={item ? `/admin/items/${item.id}/edit` : undefined}
       live
     >
-      <div class="admin-head">
-        <div class="admin-head__title">
-          <a class="crumbs" href={item ? `/admin/items#item-row-${item.id}` : '/admin/items'}>
-            ← 作品
-          </a>
-          <h1>{item ? item.title : '新しい作品'}</h1>
-        </div>
+      <div class="admin-head admin-head--item">
+        <a class="crumbs" href={item ? `/admin/items#item-row-${item.id}` : '/admin/items'}>
+          ← 作品
+        </a>
+        <h1>{item ? item.title : '新しい作品'}</h1>
         {/*
           見る手は公開ページだけ。保存済みの内容は、開いた直後の横の完成形と「保存前にプレビュー」が
           同じものを描くので、押し手を別に持たない

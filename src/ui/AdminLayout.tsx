@@ -6,7 +6,7 @@ import { ColorSchemeMeta, FaviconLinks, HtmlDocument, Stylesheets } from './comp
 import { Wordmark } from './icons'
 
 /*
-  管理画面の外枠。900px 以上で左ナビ、それ未満では上のナビになる（CSS 側）。
+  管理画面の外枠。公開ページと同じ骨格で、目次は 900px 以上で左の柱、それ未満では上の帯に出る（CSS 側）。
   節の名前は日本語の1行（画面の見出しも同じ名前）。英語の名前と日本語の添えの2行にして
   いたころは、どれが名前か分からなかった。狭い画面でも3つが1行に並ぶ。
 
@@ -32,10 +32,56 @@ const AdminHead = ({ title }: { title: string }) => (
   </head>
 )
 
+type Active = 'members' | 'items' | 'site' | 'account' | 'none'
+
+/*
+  目次。行き先は3つ——作品・プロフィール・サイト設定。入ってすぐの画面は作品の一覧で、概要の
+  画面は持たない（中身がほかの画面の写しで、目次と同じ行き先のカードを並べていた）。画像の容量・
+  アカウントは、たまにしか開かないのでサイト設定の足元から入る。
+  上の帯と左の柱に1組ずつ置き、見えるのは片方だけ（admin.css が幅で切り替える。公開ページの
+  Pillar と同じ形）
+*/
+const AdminLinks = ({ active }: { active: Active }) => (
+  <nav class="admin-nav__links" aria-label="管理画面の移動">
+    <a href="/admin/items" aria-current={active === 'items' ? 'page' : undefined}>
+      作品
+    </a>
+    <a href="/admin/members" aria-current={active === 'members' ? 'page' : undefined}>
+      プロフィール
+    </a>
+    <a href="/admin/site" aria-current={active === 'site' ? 'page' : undefined}>
+      サイト設定
+    </a>
+  </nav>
+)
+
+/*
+  底の手。直した結果を見に行く手と、いま誰として入っているか（そのままアカウントの画面への
+  入口）、ログアウト。目次とは役割が違うので、柱の底（900 未満は足元）に置く。目次と同じく2組
+*/
+const AdminTools = ({ active, account }: { active: Active; account: string }) => (
+  <div class="admin-tools">
+    <a href="/admin/preview" target="_blank" rel="noreferrer">
+      サイトのプレビュー ↗
+    </a>
+    <a
+      class="admin-nav__account"
+      href="/admin/account"
+      aria-current={active === 'account' ? 'page' : undefined}
+    >
+      <span class="sr-only">アカウント: </span>
+      {account}
+    </a>
+    <form method="post" action="/admin/logout">
+      <button type="submit">ログアウト</button>
+    </form>
+  </div>
+)
+
 export const AdminLayout = (props: {
   title: string
   // 目次のどの行にも印を付けない画面（管理画面の中の 404）は 'none'
-  active: 'members' | 'items' | 'site' | 'account' | 'none'
+  active: Active
   // いま誰として入っているか（最後にログインしたアカウントの @ログイン名かメールアドレス）
   account: string
   flash?: string | null
@@ -55,57 +101,24 @@ export const AdminLayout = (props: {
       <a class="skip" href="#admin-main">
         管理内容へスキップ
       </a>
+      {/*
+        上の帯。公開ページと同じ帯の、同じ右端に「公開サイト ↗」を置く（公開ページの帯では、ここが
+        「管理画面」の入口）。どの画面からも、直した結果をすぐ見に行けるように
+      */}
+      <header class="admin-top">
+        <span class="admin-nav__brand">
+          <Wordmark class="brand__word" />
+          <span>ADMIN</span>
+        </span>
+        <AdminLinks active={props.active} />
+        <a class="admin-top__site" href="/" target="_blank" rel="noreferrer">
+          公開サイト ↗
+        </a>
+      </header>
       <div class="admin-shell">
         <aside class="admin-nav">
-          <span class="admin-nav__brand">
-            <Wordmark class="admin-wordmark" />
-            <span>ADMIN</span>
-          </span>
-          {/*
-            行き先は3つ——作品・プロフィール・サイト設定。入ってすぐの画面は作品の一覧で、概要の
-            画面は持たない（中身がほかの画面の写しで、目次と同じ行き先のカードを並べていた）。
-            画像の容量・アカウントは、たまにしか開かないのでサイト設定の足元から入る
-          */}
-          <nav class="admin-nav__links">
-            <a href="/admin/items" aria-current={props.active === 'items' ? 'page' : undefined}>
-              作品
-            </a>
-            <a href="/admin/members" aria-current={props.active === 'members' ? 'page' : undefined}>
-              プロフィール
-            </a>
-            <a href="/admin/site" aria-current={props.active === 'site' ? 'page' : undefined}>
-              サイト設定
-            </a>
-          </nav>
-          <details class="admin-nav__tools">
-            <summary>サイト確認・アカウント</summary>
-            <div class="admin-nav__foot">
-              {/* どの画面からも、直した結果をすぐ見に行けるように */}
-              <a class="btn btn--ghost" href="/admin/preview" target="_blank" rel="noreferrer">
-                サイトのプレビュー ↗
-              </a>
-              <a class="btn btn--link" href="/" target="_blank" rel="noreferrer">
-                公開サイト ↗
-              </a>
-              {/*
-              いま誰として入っているかを出し、そのままアカウントの画面への入口にする。
-              主要な編集項目とは役割が異なるため、足元に置く
-            */}
-              <a
-                class="admin-nav__account"
-                href="/admin/account"
-                aria-current={props.active === 'account' ? 'page' : undefined}
-              >
-                <span class="sr-only">アカウント: </span>
-                {props.account}
-              </a>
-              <form method="post" action="/admin/logout">
-                <button type="submit" class="btn btn--link">
-                  ログアウト
-                </button>
-              </form>
-            </div>
-          </details>
+          <AdminLinks active={props.active} />
+          <AdminTools active={props.active} account={props.account} />
         </aside>
         <main
           class={props.live ? 'admin-main admin-main--live' : 'admin-main'}
@@ -139,6 +152,9 @@ export const AdminLayout = (props: {
           )}
         </main>
       </div>
+      <footer class="admin-foot">
+        <AdminTools active={props.active} account={props.account} />
+      </footer>
       <dialog id="editor-preview" class="editor-preview" aria-labelledby="editor-preview-title">
         <div class="editor-preview__head">
           <div>

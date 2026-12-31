@@ -96,12 +96,10 @@ async function page(
       }
     >
       <div class="admin-head">
-        <div class="admin-head__title">
-          <a class="crumbs" href="/admin/items">
-            ← 作品
-          </a>
-          <h1>プラットフォーム</h1>
-        </div>
+        <a class="crumbs" href="/admin/items">
+          ← 作品
+        </a>
+        <h1>プラットフォーム</h1>
       </div>
       <p class="form-note">
         個人開発の作品に付ける札の選択肢です。表示名を直すと、その札の作品すべてに反映されます。

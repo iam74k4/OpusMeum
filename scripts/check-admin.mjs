@@ -95,6 +95,13 @@ try {
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         `${width}: ${path} 横はみ出し`,
       )
+      // 目次と底の手は帯・足元と柱に2組あり、見えるのは1組ずつ
+      for (const pair of ['.admin-nav__links', '.admin-tools'])
+        assert.equal(
+          await page.locator(pair).filter({ visible: true }).count(),
+          1,
+          `${width}: ${path} ${pair} が1組でない`,
+        )
       if (path.includes('/new')) {
         assert.ok(
           (await page.locator('input:not([type=hidden])').first().boundingBox()).y < 600,
