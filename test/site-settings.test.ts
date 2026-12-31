@@ -80,7 +80,7 @@ describe('サイト設定', () => {
     expect((await get('/admin/site', { method: 'POST', body: form(configured) })).status).toBe(303)
     const signed = await signIn()
     expect((await signed('/admin/site')).status).toBe(200)
-    expect(await (await signed('/')).text()).toContain('class="top__admin" href="/admin/site"')
+    expect(await (await signed('/')).text()).toContain('class="admin-link" href="/admin/site"')
     expect(
       (
         await signed('/admin/site', {

@@ -75,12 +75,10 @@ mediaRoutes.get('/media', async (c) => {
   return c.html(
     <AdminLayout title="画像と容量" active="site" account={c.get('account')}>
       <div class="admin-head">
-        <div class="admin-head__title">
-          <a class="crumbs" href="/admin/site">
-            ← サイト設定
-          </a>
-          <h1>画像と容量</h1>
-        </div>
+        <a class="crumbs" href="/admin/site">
+          ← サイト設定
+        </a>
+        <h1>画像と容量</h1>
       </div>
       <section class="usage" aria-labelledby="usage-title">
         <h2 id="usage-title">容量</h2>
@@ -121,8 +119,8 @@ mediaRoutes.get('/media', async (c) => {
                       class="row__thumb"
                       src={fileHref(one)}
                       alt=""
-                      width={112}
-                      height={70}
+                      width={64}
+                      height={40}
                       loading="lazy"
                     />
                   ) : (

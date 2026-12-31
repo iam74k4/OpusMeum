@@ -210,19 +210,17 @@ const MemberForm = (props: {
       latestHref={member ? `/admin/members/${member.id}/edit` : undefined}
       live
     >
-      <div class="admin-head">
-        <div class="admin-head__title">
-          {/* 1人のサイトは一覧を通らない（/admin/members がこの画面へ送る）ので、戻る手を出さない */}
-          {props.solo ? null : (
-            <a
-              class="crumbs"
-              href={member ? `/admin/members#member-row-${member.id}` : '/admin/members'}
-            >
-              ← プロフィール
-            </a>
-          )}
-          <h1>{member ? member.name : '新しいメンバー'}</h1>
-        </div>
+      <div class="admin-head admin-head--item">
+        {/* 1人のサイトは一覧を通らない（/admin/members がこの画面へ送る）ので、戻る手を出さない */}
+        {props.solo ? null : (
+          <a
+            class="crumbs"
+            href={member ? `/admin/members#member-row-${member.id}` : '/admin/members'}
+          >
+            ← プロフィール
+          </a>
+        )}
+        <h1>{member ? member.name : '新しいメンバー'}</h1>
         {/*
           見る手は公開ページだけ（保存済みの内容は、開いた直後の横の完成形と「保存前にプレビュー」が
           同じものを描く）。1人のサイトは一覧を通らないので、2人目を足す手をここに置く

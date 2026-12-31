@@ -171,9 +171,9 @@ describe('スタイルシートの分け方', () => {
     expect(tab).toContain('min-height: var(--tap)')
     expect(tab).toContain('flex: none')
     // 選んだ部品は墨の四角（色だけでなく aria-selected で言う）
-    expect(bodyOf(adminSheet, ".parts__tab[aria-selected='true'] {")).toContain(
-      'background: var(--accent)',
-    )
+    expect(
+      ruleWith(adminSheet, 'linear-gradient(var(--accent), var(--accent))').selector,
+    ).toContain(".parts__tab[aria-selected='true']")
     // 切り替えが動いているあいだだけ、畳んだ欄の頭を出さない（JS なしでは頭を押して開ける）
     expect(
       bodyOf(adminSheet, '.form[data-parted] .part > .form-details > .form-details__summary {'),
@@ -181,6 +181,29 @@ describe('スタイルシートの分け方', () => {
     expect(adminSheet).not.toMatch(
       /(?<!\[data-parted\] \.part > \.form-details > )\.form-details__summary \{\s*display: none/,
     )
+  })
+
+  it('管理画面の骨格は公開ページと同じ——上の帯と左の柱、いまの画面は同じ墨の四角', () => {
+    /*
+      左の列の頭にロゴを置き、一覧と欄を枠の箱で囲んでいたころは、公開ページと行き来するたびに
+      別のサイトに見えた。帯の高さ・罫線・目次の印は公開ページと同じ段を読む
+    */
+    const wide = blockAt(adminSheet, '@media (min-width: 900px)')
+    expect(bodyOf(adminSheet, '.admin-top {')).toContain('border-bottom: 1px solid var(--line)')
+    expect(bodyOf(adminSheet, '.admin-nav__brand {')).toContain('min-height: var(--top-h)')
+    expect(bodyOf(wide, '.admin-nav {')).toContain('border-inline-end: 1px solid var(--line)')
+    // 目次と底の手は2組あり、見えるのは片方だけ（900 未満は帯と足元、以上は柱）
+    expect(blockAt(adminSheet, '.admin-nav {')).toContain('display: none')
+    expect(wide).toMatch(/\.admin-top > \.admin-nav__links,\s*\.admin-foot \{\s*display: none;/)
+    // 目次と部品の切り替えの印は1本の規則で、公開ページの目次と同じ帯の高さと動き
+    const chip = ruleWith(adminSheet, 'linear-gradient(var(--accent), var(--accent))')
+    expect(chip.selector).toContain(".admin-nav__links a[aria-current='page']")
+    expect(chip.body).toContain('var(--toc-chip-h)')
+    expect(chip.body).toContain('animation: chip-fill')
+    // 一覧の行と欄の並びは箱に入れない（公開ページと同じく罫線で区切る）
+    for (const selector of ['.row {', '.form-grid {', '.login {', '.confirm {']) {
+      expect(bodyOf(adminSheet, selector), selector).not.toMatch(/\bborder: 1px/)
+    }
   })
 
   it('プレビューの見る幅の切り替えは広い画面でだけ出し、「スマホ」は枠を電話の幅にする', () => {
@@ -657,8 +680,8 @@ describe('ページの外枠', () => {
   it('上の帯の目次は1行のまま横に送る。切れている端をぼかし、最後の行き先は薄めない', () => {
     /*
       帯の段の数を中身で変えない（折り返すと帯が2段になり、貼り付いた帯が画面の上を
-      食う）。切れた先に気づく手がかりはこのぼかししか無い——帯は横にしか動かず、
-      タッチ端末ではスクロールバーも出ない
+      食う）。600 以上で切れた先に気づく手がかりはこのぼかししか無い——帯は横にしか動かず、
+      タッチ端末ではスクロールバーも出ない。電話は 320 まで溢れない（npm run check:fit）
     */
     const toc = bodyOf(sheet, '.toc {')
     for (const decl of [
@@ -666,7 +689,6 @@ describe('ページの外枠', () => {
       'min-width: 0',
       'overflow-x: auto',
       'justify-content: safe flex-end',
-      'mask-image: var(--fade-right)',
     ]) {
       expect(toc, decl).toContain(decl)
     }
@@ -675,8 +697,10 @@ describe('ページの外枠', () => {
       ぼかしの幅だけ右に空きを持ち、同じだけ右の余白へはみ出す。溢れていなければ
       ぼかしは空きに掛かるだけで、最後の行き先（Contact）は薄まらない
     */
-    expect(toc).toContain('padding-inline-end: var(--fade-w)')
-    expect(toc).toContain('margin-inline-end: calc(var(--fade-w) * -1)')
+    const faded = bodyOf(blockAt(sheet, '@media (min-width: 600px)'), '.toc {')
+    expect(faded).toContain('mask-image: var(--fade-right)')
+    expect(faded).toContain('padding-inline-end: var(--fade-w)')
+    expect(faded).toContain('margin-inline-end: calc(var(--fade-w) * -1)')
     // ぼかしの幅は余白に収まる幅（はみ出してもページを横に動かさない）
     expect(bodyOf(sheet, ':root {')).toContain('--fade-w: min(var(--sp-6), var(--gutter))')
 
@@ -1050,17 +1074,18 @@ describe('部品の作法', () => {
         rule.decls.some(([name, value]) => name === 'display' && value === 'none'),
     )
     expect(folds.map((rule) => rule.selectors.join(', '))).toEqual([
-      '.menu-btn, .menu:popover-open',
+      '.foot > .admin-link',
       'body[data-pillar] :is(.top .toc, .foot)',
       "body[data-pillar='owner'] .hero--cover > .eyebrow",
     ])
-    const [menu, ...pillarFolds] = folds
+    const [admin, ...pillarFolds] = folds
     for (const rule of pillarFolds) expect(rule.context.join(' ')).toContain('min-width: 900px')
-    /*
-      600 未満の目次（ボタンで開くパネル。Layout.tsx の SiteMenu）も同じ形。帯の目次を畳むのは
-      popover を知っているブラウザの 600 未満だけで、600 以上はボタンとパネルを畳んで帯の目次を出す
-    */
-    expect(menu?.context.join(' ')).toContain('min-width: 600px')
+    // 管理画面への入口も2組。電話では足元、600 以上は上の帯
+    expect(admin?.context.join(' ')).toContain('min-width: 600px')
+    expect(bodyOf(sheet, '.top > .admin-link {')).toContain('display: none')
+    expect(bodyOf(blockAt(sheet, '@media (min-width: 600px)'), '.top > .admin-link {')).toContain(
+      'display: inline-flex',
+    )
     /*
       高さで畳むものは持たない（前は柱の底の音楽の札を、背の低い窓で畳んでいた。札は持ち主が
       外した）。同じ中身の2組のどちらかは、いつも出ている
@@ -1071,13 +1096,9 @@ describe('部品の作法', () => {
         rule.decls.some(([name, value]) => name === 'display' && value === 'none'),
     )
     expect(heightFolds).toEqual([])
-    const popover = blockAt(sheet, '@supports selector(:popover-open)')
-    expect(bodyOf(popover, '.top .toc {')).toContain('display: none')
-    expect(bodyOf(popover, '.menu-btn {')).toContain('display: inline-flex')
-    expect(bodyOf(sheet, '.menu-btn {')).toContain('display: none')
-    expect(bodyOf(blockAt(sheet, '@media (min-width: 600px)'), '.top .toc {')).toContain(
-      'display: flex',
-    )
+    // 目次は電話でも畳まない。3つの行き先を、押して開くメニューに隠さない
+    expect(bodyOf(sheet, '.toc {')).toContain('display: flex')
+    expect(sheet).not.toMatch(/popover|\.menu\b/)
     // 柱は素で畳み、出すのは 900 以上だけ（畳む相手と同じ括り）
     expect(bodyOf(sheet, '.pillar {')).toContain('display: none')
     const wide = blockAt(blockAt(sheet, '@media screen'), '@media (min-width: 900px)')
@@ -1241,7 +1262,7 @@ describe('部品の作法', () => {
       --tap が 40px / 44px に変わる（iPad の横向きも指）
     */
     expect(bodyOf(sheet, '.toc a {')).toContain('min-height: var(--tap)')
-    expect(bodyOf(sheet, '.top__admin {')).toContain('min-height: var(--tap)')
+    expect(bodyOf(sheet, '.admin-link {')).toContain('min-height: var(--tap)')
     expect(bodyOf(blockAt(sheet, '@media (pointer: coarse)'), ':root {')).toContain('--tap: 44px')
   })
 
@@ -1277,19 +1298,43 @@ describe('部品の作法', () => {
     expect(name.body).not.toContain('min-height')
   })
 
-  it('管理画面への入口は目次のぼかしに触れず、電話の幅では鉛筆だけ', () => {
+  it('管理画面への入口は目次のぼかしに触れず、字は目次の行き先と同じ', () => {
     /*
       目次は右のぼかしのぶん負の margin で右の余白へはみ出す。後ろに入口が続くときも
-      はみ出すと、帯の箱が入口の手前の間を食い、溢れた行き先のぼかしが鉛筆に触れた
+      はみ出すと、帯の箱が入口の手前の間を食い、溢れた行き先のぼかしが入口の字に触れた
     */
-    expect(bodyOf(sheet, '.toc {')).toContain('margin-inline-end: calc(var(--fade-w) * -1)')
-    expect(bodyOf(sheet, '.toc:has(+ .top__admin) {')).toContain('margin-inline-end: 0')
-    // 600 未満は名前を畳み（読み上げは aria-label）、的は --tap の四角のまま
-    expect(bodyOf(sheet, '.top__admin-label {')).toContain('display: none')
-    expect(bodyOf(sheet, '.top__admin {')).toContain('min-width: var(--tap)')
-    expect(bodyOf(blockAt(sheet, '@media (min-width: 600px)'), '.top__admin-label {')).toContain(
-      'display: inline',
-    )
+    const wide = blockAt(sheet, '@media (min-width: 600px)')
+    expect(bodyOf(wide, '.toc:has(+ .admin-link) {')).toContain('margin-inline-end: 0')
+    /*
+      鉛筆の印と小さな和文の札だったころは、目次の仲間に見えなかった。大きさは目次と一緒に
+      変わる（電話 --fs-base、600 以上 --fs-md）。管理画面の帯の同じ右端の「公開サイト ↗」も同じ字
+    */
+    const entry = bodyOf(sheet, '.admin-link {')
+    const back = bodyOf(adminSheet, '.admin-top__site {')
+    for (const same of [
+      'color: var(--ink);',
+      'font-family: var(--font-display);',
+      'font-weight: 500;',
+    ]) {
+      expect(bodyOf(sheet, '.toc a {')).toContain(same)
+      expect(entry).toContain(same)
+      expect(back).toContain(same)
+    }
+    for (const selector of ['.toc a {', '.admin-link {']) {
+      expect(bodyOf(sheet, selector), selector).toContain('font-size: var(--fs-base)')
+    }
+    for (const body of [bodyOf(wide, '.toc a {'), blockAt(wide, '.top > .admin-link {'), back]) {
+      expect(body).toContain('font-size: var(--fs-md)')
+    }
+    expect(entry).toContain('min-width: var(--tap)')
+  })
+
+  it('電話の帯の目次は、ぼかさずに、最後の行き先の字を版面の右端にそろえる', () => {
+    // ぼかすと、いまのページの四角（Contact に居るとき）の右側が薄れる
+    const band = bodyOf(sheet, '.toc {')
+    expect(band).toContain('margin-inline-end: calc(var(--toc-pad) * -1)')
+    expect(band).not.toContain('mask-image')
+    expect(bodyOf(sheet, '.toc a {')).toContain('padding-inline: var(--toc-pad)')
   })
 
   it('目次のいまのページは、帯の見えている幅の中で開く', () => {
@@ -1304,15 +1349,12 @@ describe('部品の作法', () => {
     expect(marker.body).toContain('scroll-margin-inline: var(--fade-w)')
     /*
       左の柱の目次も同じ（目次の長いサイトや背の低い窓では、柱の中だけを縦に送る。印が柱の下に
-      隠れたまま開かない）。600 未満のメニューのパネルも同じ。使うのは帯・柱・メニューの3か所だけ
+      隠れたまま開かない）。使うのは帯と柱の2か所だけ
     */
     const pillar = bodyOf(frame, ".pillar__nav a[aria-current='page'] {")
     expect(pillar).toContain('scroll-initial-target: nearest')
     expect(pillar).toContain('scroll-margin-block: var(--page-pad)')
-    expect(bodyOf(sheet, ".menu a[aria-current='page'] {")).toContain(
-      'scroll-initial-target: nearest',
-    )
-    expect(sheet.split('scroll-initial-target').length).toBe(4)
+    expect(sheet.split('scroll-initial-target').length).toBe(3)
   })
 
   it('読まれない値を :root に置かない', () => {
@@ -2165,14 +2207,12 @@ describe('動き', () => {
     // 帯のロゴの幅は高さ × --wordmark-ratio。ロゴの形（viewBox）と同じ比で、着地の横の位置に使う
     const [, , width, height] = WORDMARK.viewBox.split(' ').map(Number)
     expect(value('--wordmark-ratio')).toBeCloseTo((width ?? 0) / (height ?? 1), 3)
-    // 帯のロゴの隣の線（目次の3本線）はロゴの字と同じ太さ。比はロゴの線 ÷ viewBox の高さ
-    expect(value('--logo-stroke-ratio')).toBeCloseTo(WORDMARK.stroke / (height ?? 1), 3)
-    expect(root).toContain('--menu-icon-stroke: calc(var(--brand-h) * var(--logo-stroke-ratio));')
-    // 移り終えた大きさは帯のロゴと同じ（倍率 = 帯のロゴの高さ ÷ 幕のロゴの高さ）
-    expect(value('--opening-land-scale')).toBeCloseTo(
-      value('--brand-h') / value('--opening-mark-h'),
-      3,
-    )
+    // 移り終えた大きさは帯のロゴと同じ（幕のロゴの高さ = 帯のロゴの高さ ÷ 倍率。狭い電話で帯のロゴが縮んでも）
+    expect(root).toContain('--opening-mark-h: calc(var(--brand-h) / var(--opening-land-scale));')
+    // 帯のロゴは 15px まで（幕のロゴは 26px）。狭い電話でだけ縮む
+    const brand = Number(root.match(/--brand-h: clamp\([^;]*, ([\d.]+)px\);/)?.[1])
+    expect(brand).toBe(15)
+    expect(brand / value('--opening-land-scale')).toBeCloseTo(26, 1)
     // 道のりは幕の箱の大きさ（cqw / cqh）から出す。画面の単位はスクロールバーや Safari の道具の列でずれる
     expect(bodyOf(sheet, '.opening {')).toContain('container-type: size')
     const land = keyframesOf('opening-land')
