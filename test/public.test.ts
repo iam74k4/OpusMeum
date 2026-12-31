@@ -852,28 +852,42 @@ describe('技術の小見出しと、英語の塊', () => {
     expect(html).toContain('<h2>Skills</h2>')
   })
 
-  it('塊の中は添えごとの行。添えは行に1度だけで、項目の列と dt / dd で結ぶ', async () => {
+  it('ロゴの無い項目は添えごとの行。添えは行に1度だけで、項目の列と dt / dd で結ぶ', async () => {
     /*
       項目ごとに添えを出していたころは、seed の技術で「3年以上」が11回並んでいた。
       添えは行の頭に1度だけ。読み上げで添えがその行の項目に結び付くよう、
       dt（添え）と dd（項目の列）の組にする。添えの無い項目は dl の外の最後の行
     */
     await seedMember({
-      skillsText: 'LANGUAGES:\nC# | 3年以上\nSQL | 3年以上\nPython | 1年以上\nTypeScript\nSwift',
+      skillsText: 'PRACTICE:\n設計 | 3年以上\n実装 | 3年以上\n要件定義 | 1年以上\nレビュー\n登壇',
     })
 
     const html = mainOf(await okText('/members/okazaki'))
     expect(html.match(/3年以上/g)).toHaveLength(1)
     expect(html).toContain(
-      '<div class="skill-row"><dt class="skill-row__note">3年以上</dt><dd><ul class="skill-list"><li>C#</li><li>SQL</li></ul></dd></div>',
+      '<div class="skill-row"><dt class="skill-row__note">3年以上</dt><dd><ul class="skill-list"><li>設計</li><li>実装</li></ul></dd></div>',
     )
     expect(html).toContain(
-      '<div class="skill-row"><dt class="skill-row__note">1年以上</dt><dd><ul class="skill-list"><li>Python</li></ul></dd></div>',
+      '<div class="skill-row"><dt class="skill-row__note">1年以上</dt><dd><ul class="skill-list"><li>要件定義</li></ul></dd></div>',
     )
     // 添えの無い行は最後。dt を持たない dd は置けないので dl の外
-    expect(html).toContain('</dl><ul class="skill-list"><li>TypeScript</li><li>Swift</li></ul>')
+    expect(html).toContain('</dl><ul class="skill-list"><li>レビュー</li><li>登壇</li></ul>')
     // 項目の中に添えを重ねて出さない（前の .exp）
     expect(html).not.toContain('class="exp"')
+  })
+
+  it('ロゴのある技術は、ロゴ・名前・添えの格子。ロゴの無い項目は同じ塊の下に字で並ぶ', async () => {
+    await seedMember({ skillsText: 'LANGUAGES:\nC# | 3+ yrs\n設計\nSwift / SwiftUI\nDocker' })
+
+    const html = mainOf(await okText('/members/okazaki'))
+    // ロゴは読み上げに渡さない。名前は必ず字で添える（ロゴだけを出さない）
+    expect(html).toMatch(
+      /<ul class="tech"><li><svg class="tech__logo" viewBox="[^"]+" aria-hidden="true" focusable="false"><path d="[^"]+"><\/path><\/svg><span class="tech__name">C#<\/span><span class="tech__note">3\+ yrs<\/span><\/li>/,
+    )
+    const names = [...html.matchAll(/<span class="tech__name">([^<]+)<\/span>/g)].map((m) => m[1])
+    expect(names).toEqual(['C#', 'Swift / SwiftUI', 'Docker'])
+    expect(html.match(/class="tech__logo"/g)).toHaveLength(names.length)
+    expect(html).toContain('</li></ul><ul class="skill-list"><li>設計</li></ul>')
   })
 
   it('日本語の中の英語の塊に lang="en"。日本語の見出しには付けない', async () => {

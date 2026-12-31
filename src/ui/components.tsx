@@ -72,6 +72,7 @@ import {
 } from './icons'
 import { iconSvg } from './logo'
 import { PictureFrame } from './pictures'
+import { type TechMark, techMark } from './tech-logos'
 
 /*
   画面はこの部品だけで組む。新しい見た目が要るときは、まずここに足してから使う。
@@ -1581,7 +1582,10 @@ export const Nameplate = ({
   要素が <p> だと、読み上げの見出し移動で塊に降りられない（個人ページでいちばん
   密度が高い節）。ページの h1 → Skills の h2 の下なので h3。
 
-  塊の中は、経験の添え（「3年以上」）ごとの行に並べる（src/lib/format.ts の
+  塊の中は、ロゴのある技術の格子（TechList）と、ロゴの無い項目の字の並び。どちらになるかは名前で
+  決まる（tech-logos.ts の techMark）。
+
+  字の並びは、経験の添え（「3年以上」）ごとの行に並べる（src/lib/format.ts の
   skillRows）。添えは行の頭に1度だけ置く——項目ごとに付けていたころは、同じ
   「3年以上」がページに11回並び、項目の名前より添えのほうが目に入っていた。
 
@@ -1595,6 +1599,36 @@ export const Nameplate = ({
   無い添えを字で埋める（「その他」）と、書いた人が付けていない分類をこちらが
   足すことになる。
 */
+/*
+  ロゴのある技術（tech-logos.ts）。ロゴの下に名前、その下に添え。ロゴは飾りで、読み上げは名前と
+  添えだけを読む。添えは項目ごとに置く——ロゴの格子は1つずつ拾って見るもので、添えの列を左に
+  立てると、同じ種類の技術が年数で別の格子に割れる
+*/
+type MarkedSkill = SkillGroup['skills'][number] & { mark: TechMark }
+
+export const TechLogo = ({ mark }: { mark: TechMark }) =>
+  'letters' in mark ? (
+    <span class="tech__letters" aria-hidden="true">
+      {mark.letters}
+    </span>
+  ) : (
+    <svg class="tech__logo" viewBox={mark.box} aria-hidden="true" focusable="false">
+      <path fill-rule={mark.evenOdd ? 'evenodd' : undefined} d={mark.path} />
+    </svg>
+  )
+
+const TechList = ({ skills }: { skills: MarkedSkill[] }) => (
+  <ul class="tech">
+    {skills.map((skill) => (
+      <li key={skill.label}>
+        <TechLogo mark={skill.mark} />
+        <span class="tech__name">{skill.label}</span>
+        {skill.note ? <span class="tech__note">{skill.note}</span> : null}
+      </li>
+    ))}
+  </ul>
+)
+
 const SkillList = ({ labels }: { labels: string[] }) => (
   <ul class="skill-list">
     {labels.map((label) => (
@@ -1606,7 +1640,14 @@ const SkillList = ({ labels }: { labels: string[] }) => (
 export const SkillGroups = ({ groups }: { groups: SkillGroup[] }) => (
   <div class="skills">
     {groups.map((group) => {
-      const rows = skillRows(group.skills)
+      const marked: MarkedSkill[] = []
+      const plain: SkillGroup['skills'] = []
+      for (const skill of group.skills) {
+        const mark = techMark(skill.label)
+        if (mark) marked.push({ ...skill, mark })
+        else plain.push(skill)
+      }
+      const rows = skillRows(plain)
       const noted = rows.filter((row) => row.note !== '')
       const bare = rows.find((row) => row.note === '')
       return (
@@ -1616,6 +1657,7 @@ export const SkillGroups = ({ groups }: { groups: SkillGroup[] }) => (
               {group.heading}
             </h3>
           ) : null}
+          {marked.length ? <TechList skills={marked} /> : null}
           {noted.length ? (
             <dl class="skill-rows">
               {noted.map((row) => (

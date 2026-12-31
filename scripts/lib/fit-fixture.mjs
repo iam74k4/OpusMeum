@@ -88,27 +88,36 @@ const insert = (table, rows) => {
 
 /* ------------------------------------------------------------ メンバー */
 
+// ロゴの格子（名前の長いもの・添えのあるもの）と、ロゴの無い項目の字の並びを、同じ塊に混ぜる
 const SKILLS = `LANGUAGES:
-C# | 3年以上
-SQL | 3年以上
-JavaScript | 3年以上
-HTML / CSS | 3年以上
-Python | 1年以上
+C# | 3+ yrs
+SQL | 3+ yrs
+JavaScript | 3+ yrs
+HTML | 3+ yrs
+CSS | 3+ yrs
+Python | 1+ yrs
+PowerShell | 1+ yrs
+Shell | 1+ yrs
 TypeScript
-Swift
+Swift / SwiftUI
+Java
+VB.NET
+VBA
 FRAMEWORKS / INFRA:
-.NET Framework | 3年以上
-ASP.NET | 3年以上
-SQL Server | 3年以上
-Oracle Database | 3年以上
-Docker
+.NET / ASP.NET | 3+ yrs
+WinForms / WPF | 1+ yrs
+SQL Server | 3+ yrs
+Oracle Database | 3+ yrs
+IIS / Windows Server | 1+ yrs
+GitHub Actions
+Cloudflare Workers
 Google Cloud
+PostgreSQL | 3年以上
 PRACTICE:
 生成AI・開発効率化
 基本設計 / 詳細設計 | 3年以上
 開発・実装 | 3年以上
 テスト（単体〜シナリオ） | 3年以上
-Git / GitHub Actions
 Playwright`
 
 const YEAR = '2024.03 — 現在' // 12字。経歴の年月でいちばん長い書き方

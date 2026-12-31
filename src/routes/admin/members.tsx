@@ -396,13 +396,13 @@ const MemberForm = (props: {
               name="skillsText"
               value={value('skillsText')}
               rows={10}
-              placeholder={'Languages:\nSwift | 3年以上\nTypeScript | 3年以上'}
+              placeholder={'Languages:\nSwift | 3+ yrs\nTypeScript | 3+ yrs'}
               /*
-                補足（「3年以上」）は公開ページで行の頭にまとまる（components.tsx の
-                SkillGroups）。書き方は変わらないが、同じ補足は同じ字で書かないと
-                別の行に分かれる
+                ロゴになる名前は src/ui/tech-logos.ts の表。無い名前は字の並びになり、補足が行の
+                頭にまとまる（components.tsx の SkillGroups）——同じ補足は同じ字で書かないと別の行に
+                分かれる
               */
-              hint="末尾が : の行はグループの見出し。ほかは「表示名 | 補足」。同じ補足の項目は1行にまとまる"
+              hint="末尾が : の行はグループの見出し。ほかは「名前 | 補足」。C#・Docker のような知っている名前にはロゴが付き、ほかは字のまま並ぶ（同じ補足の項目は1行にまとまる）"
             />
           </FormDetails>
         </FormPart>

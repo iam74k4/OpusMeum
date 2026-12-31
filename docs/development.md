@@ -238,6 +238,7 @@ src/
     components.tsx   画面を組む部品。main の直接の子は Screen / Hero だけが作る
                      外枠はどれも HtmlDocument で <html> を開く（DOCTYPE を出す）
     pictures.tsx     個人ページの About の小見出しに載せる絵（ロゴ・マス目・流れ・問答・発表・アプリ）
+    tech-logos.ts    Skills に出す技術のロゴの表（名前・形・出どころ）。足すのも外すのもここ
     icons.tsx        インライン SVG（ロゴの Wordmark。上の帯・ログイン・管理画面が同じ1つを描き、
                      読み込みの幕は左の語・点・右の語に分けて重ねる）
     letters.ts       字の形の正（ロゴの OPUS・MEUM と英大文字の書体 OpusMeum Display の同じ1組。JSX を持たない）
