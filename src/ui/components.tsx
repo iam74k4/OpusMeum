@@ -267,7 +267,7 @@ export const Brand = ({ href = '/' }: { href?: string } = {}) => (
 )
 
 /*
-  公開ページから管理画面への入口。ログインしている人にだけ上の帯に出る
+  公開ページから管理画面への入口。ログインしている人にだけ出る
   （出すかどうかと行き先は src/routes/public/page.tsx の adminHref が決める）。
   行き先は「いま見ているページを直す場所」——/projects なら項目の一覧、
   作品1件のページならその作品の編集。
@@ -276,11 +276,12 @@ export const Brand = ({ href = '/' }: { href?: string } = {}) => (
   行き来の片方は同じタブ、片方は別タブになる。こちらまで別タブにすると、
   直して見に来るたびにタブが1枚ずつ増えていく。
 
+  上の帯と足元に1組ずつ置き、見えるのは片方だけ（app.css の .admin-link が幅で切り替える）。
   名前は目次の行き先と同じ英語の1語（公開ページの押す手は英語）。鉛筆の印と小さな和文の札
   だったころは目次の仲間に見えず、電話では印だけで、何の手か読めなかった。
 */
 export const AdminLink = ({ href }: { href: string }) => (
-  <a class="top__admin" href={href} lang="en">
+  <a class="admin-link" href={href} lang="en">
     Admin
   </a>
 )

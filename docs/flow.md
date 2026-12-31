@@ -88,10 +88,10 @@ flowchart LR
     Docs -.->|"文書が空 / 非公開 / 知らない slug"| NotFound
     NotFound -->|"Home"| Top
 
-    Top -.->|"上の帯の「Admin」（ログイン中だけ）"| Admin
-    Screen -.->|"上の帯の「Admin」（ログイン中だけ）"| Admin
-    Item -.->|"上の帯の「Admin」（ログイン中だけ）"| Admin
-    Profile -.->|"上の帯の「Admin」（ログイン中だけ）"| Admin
+    Top -.->|"「Admin」（ログイン中だけ）"| Admin
+    Screen -.->|"「Admin」（ログイン中だけ）"| Admin
+    Item -.->|"「Admin」（ログイン中だけ）"| Admin
+    Profile -.->|"「Admin」（ログイン中だけ）"| Admin
 ```
 
 目次には番号を振らない。目次は `src/lib/sequence.ts` の `tableOfContents` が、サイトの
@@ -164,7 +164,7 @@ Projects、個人ページは Profile か Team）。入口へはロゴで戻り�
 全部の節を1枚に積んだページ（前の `/all`）は無い。画面ごとに分かれているはずのものが1枚に
 まとまって見えるのでやめ、URL は入口へ送る。
 
-管理画面へは、**ログインしている人にだけ**上の帯に出る「Admin」から行く（訪問者の
+管理画面へは、**ログインしている人にだけ**上の帯（電話は足元）に出る「Admin」から行く（訪問者の
 見た目は変わらない）。目次のすぐ後ろ（帯の右端）に置く。
 行き先は「いま見ているページを直す場所」で、`src/routes/public/page.tsx` の `blockAdminPath`
 が決める。
@@ -228,7 +228,7 @@ flowchart TD
 
     Items -->|"公開ページ ↗（公開中の行）"| Public
     Members -->|"公開ページ ↗（公開中の行）"| Public
-    Public -->|"上の帯の「Admin」（ログイン中だけ。その画面を直す場所へ）"| Members
+    Public -->|"「Admin」（ログイン中だけ。その画面を直す場所へ）"| Members
 
     Members -->|"名前 / ＋ メンバーを追加"| MForm
     MForm -->|"POST → 303 /:id/edit?saved=1 / ?saved=draft<br>（同じ編集画面の同じ位置へ）"| MForm

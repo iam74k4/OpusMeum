@@ -240,13 +240,12 @@
   /* 目次のいまのページを塗る帯の高さ（指の的 --tap より低い） */
   --toc-chip-h: 32px;
   /*
-    600 未満の目次（ボタンで開くパネル。「骨格」の .menu）。行き先1行の高さは指の的（--tap）より
-    1段大きく、ボタンの3本線（開くと ×）の幅・線どうしの間・太さ（太さは帯のロゴの線と同じ）
+    電話の帯の、目次の行き先の左右の余白。320 の --sp-2 から 390 の --sp-3 まで、幅に合わせて
+    まっすぐ広がる（ロゴ --brand-h も同じ幅で縮む）。320 までロゴと3つの行き先が1行に収まる
+    ことを npm run check:fit が測る。字の幅を1字ずつ整数に丸める環境では3つで約10px 広くなるので、
+    そのぶんの空きも見込む
   */
-  --menu-row-h: 56px;
-  --menu-icon-w: 20px;
-  --menu-icon-gap: 6px;
-  --menu-icon-stroke: calc(var(--brand-h) * var(--logo-stroke-ratio));
+  --toc-pad: clamp(var(--sp-2), calc(5.72vw - 14.3px), var(--sp-3));
   /* 入口の大見出しの下の短い太い線の太さ */
   --rule-bold: 3px;
   /*
@@ -270,17 +269,11 @@
   /*
     上の帯のロゴ（ワードマーク OPUS・MEUM）の字の高さ。字の幅は字の高さの --wordmark-ratio 倍
     （15px で 140px。src/ui/logo.ts の WORDMARK の viewBox の幅 ÷ 高さ。test/theme.test.ts が
-    突き合わせる）。ログイン画面のワードマークも同じ規則（.brand__word）
+    突き合わせる）。ログイン画面のワードマークも同じ規則（.brand__word）。390 より狭い電話では、
+    隣の目次に場所を譲って縮む（320 で 10px）
   */
-  --brand-h: 15px;
+  --brand-h: clamp(10px, calc(7.15vw - 12.88px), 15px);
   --wordmark-ratio: 9.311;
-  /*
-    帯のロゴの線の太さ（字の高さに対する線の太さ。WORDMARK の stroke ÷ viewBox の高さ。
-    test/theme.test.ts が突き合わせる）。ロゴの隣に並ぶ線（600 未満の目次の3本線と ×）を、
-    ロゴの字と同じ太さで引く——細い線を並べると、ロゴだけが太字に見えた
-  */
-  --logo-stroke-ratio: 0.1261;
-
   /*
     段落（.bio の p と箇条書き。紹介文・メモ・作品の説明と本文）の1行の長さ。約40字で止める。
 
@@ -438,7 +431,7 @@
     見せるための間だけなので、伸ばすなら入口に着くたびの待ちと引き換え）。そのあいだに、ロゴの
     点が現れ（--opening-dot）、左右の語が点から外へ開き（--opening-words）、開き終えると同時に
     幕が動く。--opening-open は幕が上下に開く長さ。入口の字は幕が開き始めると同時に現れ始める
-    （--reveal-from。幕の無いページでは 0）。--opening-mark-h は幕のロゴの高さ、--opening-ground は
+    （--reveal-from。幕の無いページでは 0）。--opening-ground は
     幕の色（真っ黒。持ち主の指定——字や押し手の墨 --mono ではなく黒。墨の幕は、開く前の一瞬が
     灰色がかって見えた）。
     --opening-word と --opening-gap は、語の箱が点の側をぼかす所（ロゴの幅に対する、語の内側の
@@ -447,8 +440,9 @@
     節の .opening）。
     --ease-curtain は幕の開きの曲線。
     --opening-land は幕が開き始めてから、幕のロゴが上の帯のロゴへ移り終えるまで。
-    --opening-land-scale は移り終えたときの倍率（上の帯のロゴの高さ --brand-h ÷ 幕のロゴの高さ
-    --opening-mark-h。test/theme.test.ts が突き合わせる）。
+    --opening-land-scale は移り終えたときの倍率。幕のロゴの高さ（--opening-mark-h。26px）は、帯の
+    ロゴの高さ（--brand-h）をこの倍率で割って出す——狭い電話で帯のロゴが縮んでも、移り終えた
+    大きさが帯のロゴとそろう。
     入口の字が出始めるまで 0.7 秒（2 秒近く待たせていたころは、入口に着くたびに黒い画面が
     長く残った）。幕は 0.36 秒で開き、ロゴはそこから 0.64 秒で帯に収まる
   */
@@ -458,7 +452,7 @@
   --opening-open: 360ms;
   --opening-land: 640ms;
   --opening-land-scale: 0.5769;
-  --opening-mark-h: 26px;
+  --opening-mark-h: calc(var(--brand-h) / var(--opening-land-scale));
   --opening-word: 43.4%;
   --opening-gap: 48.2%;
   --opening-edge: 8px;
@@ -800,7 +794,7 @@ body[data-site] > .frame {
 .top {
   display: flex;
   align-items: center;
-  gap: var(--sp-5);
+  gap: var(--sp-3);
   min-height: var(--top-h);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
@@ -814,7 +808,7 @@ body[data-site] > .frame {
   color: var(--ink);
 }
 
-/* ロゴの右の余りは全部ロゴが持つ。目次が畳まれた幅でも、管理画面の入口とメニューのボタンは帯の右端に寄る */
+/* ロゴの右の余りは全部ロゴが持つ。目次が畳まれた幅でも、受付状況と管理画面の入口は帯の右端に寄る */
 .top > .brand {
   margin-inline-end: auto;
 }
@@ -834,50 +828,38 @@ body[data-site] > .frame {
   1行のまま横に送れる帯で、折り返さない——折り返すと帯が2段になり、貼り付いた帯が
   画面の上を食う（帯の段の数を中身で変えない）。
 
-  右端のぼかし（--fade-right）のぶん、帯は右に空き（padding）を持ち、同じだけ右の
-  余白へはみ出して置く（負の margin）。溢れていなければ最後の行き先は薄まらず、
-  版面の右端（ほかの行の右端と同じ縦の線）にそろう。理由は :root の --fade-w。
+  電話でも畳まない。行き先は3つなので、押して開くメニューに隠すと、移るたびに1回余計に押す。
+  最後の行き先は、字の右端を版面の右端（ほかの行の右端と同じ縦の線）にそろえる——的の余白の
+  ぶんだけ右の余白へはみ出す。右端のぼかしは、溢れうる 600 以上だけ（電話では、いまのページの
+  四角がぼかしの下に入ってしまう）
 */
 .toc {
   display: flex;
   flex: 1 1 0;
   justify-content: safe flex-end;
-  gap: var(--sp-1);
   min-width: 0;
-  margin-inline-end: calc(var(--fade-w) * -1);
-  padding-inline-end: var(--fade-w);
+  margin-inline-end: calc(var(--toc-pad) * -1);
   overflow-x: auto;
   scrollbar-width: none;
-  mask-image: var(--fade-right);
-}
-
-/*
-  後ろに管理画面への入口（.top__admin）が続くときは、右の余白へはみ出さない。はみ出すと
-  帯の箱が入口の手前の間（gap）を食い、溢れた行き先のぼかしが入口の字に触れて、目次の続きの
-  ように見えた。ぼかしの空き（padding）は残すので、溢れていなければ最後の行き先は薄まらない。
-  :has を知らないブラウザはこの1本を捨てる（はみ出したまま）
-*/
-.toc:has(+ .top__admin) {
-  margin-inline-end: 0;
 }
 
 /*
   目次に番号は振らない。目次の番号は並び順でしかなく、読む人に言う
   ことが無い（src/ui/Layout.tsx の目次の注記）。
 
-  行き先の名前は本文の書体のまま、本文の1段上（--fs-md）。英字だけの行き先を等幅の
-  小さな大文字（11px）にしていたころは、ページを移る主な手がページでいちばん読みにくい
-  字だった。lang="en" は読み上げの発音のために残る（Layout.tsx が langOf で付ける）。
+  行き先の名前は 600 以上で本文の1段上（--fs-md）、電話ではロゴと1行に並ぶ --fs-base。英字だけの
+  行き先を等幅の小さな大文字（11px）にしていたころは、ページを移る主な手がページでいちばん
+  読みにくい字だった。lang="en" は読み上げの発音のために残る（Layout.tsx が langOf で付ける）。
 */
 .toc a {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
   min-height: var(--tap);
-  padding-inline: var(--sp-4);
+  padding-inline: var(--toc-pad);
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: 500;
   transition:
     color var(--dur-fast) var(--ease),
@@ -906,29 +888,31 @@ body[data-site] > .frame {
 }
 
 /*
-  管理画面への入口（AdminLink）。ログインしている人にだけ、目次の右に出る。字は目次の行き先
-  （.toc a）と同じ段にそろえ、左の空きも同じだけ持つ（並ぶ間が目次の続きになる）。右の空きは
-  持たない——字の右端を版面の右の縦の線にそろえる。
-  npm run check:fit はログインした姿でも測る。
+  管理画面への入口（AdminLink）。ログインしている人にだけ出る。字は目次の行き先（.toc a）と
+  同じ段にそろえる。600 以上は上の帯の目次の右、電話では足元——電話の帯は、ロゴと3つの
+  行き先で1行が埋まる。2組置き、同時に見えるのは片方だけ。npm run check:fit はログインした
+  姿でも測る。
 */
-.top__admin {
+.admin-link {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
   flex-shrink: 0;
   min-width: var(--tap);
   min-height: var(--tap);
-  padding-inline-start: var(--sp-4);
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: 500;
   transition: scale var(--dur-spring) var(--ease-spring);
 }
 
+.top > .admin-link {
+  display: none;
+}
+
 /*
   受付状況（Layout.tsx の status）。目次を左の柱が受けて帯が空く幅でだけ、帯の右に出す
-  （「ページの外枠」の body[data-pillar] の括り）。狭い帯では目次とメニューに場所を譲る
+  （「ページの外枠」の body[data-pillar] の括り）。狭い帯では目次に場所を譲る
 */
 .top__status {
   display: none;
@@ -937,173 +921,6 @@ body[data-site] > .frame {
   color: var(--ink-mid);
   font-size: var(--fs-sm);
   text-underline-offset: var(--sp-1);
-}
-
-/*
-  600 未満の目次（src/ui/Layout.tsx の SiteMenu）。帯の右端の3本線のボタンで、帯のすぐ下に行き先を
-  縦に並べたパネルを開く。ボタンは線だけで字を持たない（名前「Menu」は aria-label が読み上げに渡す）。
-  的は --tap の四角で、線は的の右端に寄せる（版面の右の縦の線にそろう）。電話の幅ではロゴ・行き先・管理画面の入口が1行に収まらず、横に送る
-  帯の最後の行き先が切れていた。
-
-  開け閉めは popover 属性だけ（script は無い。外を押す・Esc で閉じるのもブラウザが持つ）。
-  ボタンを出して帯の目次を畳むのは、popover を知っているブラウザだけ（下の @supports）——
-  知らないブラウザでは、押しても開かないボタンの代わりに今までの横に送る帯が残る。
-*/
-.menu-btn {
-  display: none;
-  align-items: center;
-  justify-content: flex-end;
-  min-width: var(--tap);
-  min-height: var(--tap);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-  transition: scale var(--dur-spring) var(--ease-spring);
-}
-
-/*
-  3本線。真ん中の線は要素そのものの上の枠線で、上下の2本（::before / ::after）は真ん中に重ねてから
-  --menu-icon-gap だけ上下へずらす。開いている間は真ん中が消え、上下が真ん中へ戻って × に回る。
-  線は背景ではなく枠線で描く（強制色では背景が地の色に塗り替えられ、線が消える）
-*/
-.menu-btn__icon {
-  position: relative;
-  width: var(--menu-icon-w);
-  border-top: var(--menu-icon-stroke) solid;
-  transition: border-color var(--dur) var(--ease);
-}
-
-.menu-btn__icon::before,
-.menu-btn__icon::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  top: calc(var(--menu-icon-stroke) * -1);
-  border-top: var(--menu-icon-stroke) solid;
-  transition:
-    translate var(--dur) var(--ease),
-    rotate var(--dur) var(--ease);
-}
-
-.menu-btn__icon::before {
-  translate: 0 calc(var(--menu-icon-gap) * -1);
-}
-
-.menu-btn__icon::after {
-  translate: 0 var(--menu-icon-gap);
-}
-
-.top:has(.menu:popover-open) .menu-btn__icon {
-  border-top-color: transparent;
-}
-
-.top:has(.menu:popover-open) .menu-btn__icon::before {
-  translate: 0 0;
-  rotate: 45deg;
-}
-
-.top:has(.menu:popover-open) .menu-btn__icon::after {
-  translate: 0 0;
-  rotate: -45deg;
-}
-
-/*
-  開いたパネル。帯のすぐ下から画面の幅いっぱいに下ろし、帯（とボタン）は覆わない——同じ
-  ボタンで閉じられる。閉じている間はブラウザが display: none にしているので、開いた姿にだけ
-  形を書く（.menu に display を書くと、閉じたパネルが出てしまう）。行き先が多ければパネルの
-  中だけを縦に送る。箱（影）は持たず、下の罫線で本文と分ける
-*/
-.menu:popover-open {
-  display: flex;
-  flex-direction: column;
-  position: fixed;
-  inset: var(--top-h) 0 auto;
-  width: auto;
-  height: auto;
-  max-height: calc(100% - var(--top-h));
-  margin: 0;
-  padding: var(--sp-5) 0 var(--sp-6);
-  overflow-y: auto;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--ink);
-  transition:
-    opacity var(--dur) var(--ease),
-    translate var(--dur) var(--ease);
-}
-
-/* 開くときだけ、少し上から入る（閉じるときはすぐ消える） */
-@starting-style {
-  .menu:popover-open {
-    opacity: 0;
-    translate: 0 calc(var(--sp-3) * -1);
-  }
-}
-
-/* 帯の下の本文は薄い白で覆う（管理画面のダイアログと同じ）。押せばパネルは閉じる */
-.menu::backdrop {
-  top: var(--top-h);
-  background: var(--bg);
-  opacity: 0.8;
-}
-
-/*
-  行き先は罫線で区切った行。いまのページは行ごと墨で塗る（目次の墨の四角と同じ印。強制色では
-  下線。末尾の強制色の節）。矢印はサイトの中の続きの →。行き先が多くてパネルの中を縦に送る
-  ときも、いまのページの行が見える位置で開く（左の柱の目次と同じ。知らないブラウザは頭から開く）
-*/
-.menu a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  min-height: var(--menu-row-h);
-  padding-inline: var(--gutter);
-  border-bottom: 1px solid var(--line);
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: var(--fs-display-xs);
-  font-weight: 500;
-}
-
-.menu a:first-child {
-  border-top: 1px solid var(--line);
-}
-
-.menu a::after {
-  content: '→';
-  color: var(--ink-weak);
-  font-size: var(--fs-md);
-}
-
-.menu a[aria-current='page'] {
-  /* biome-ignore lint/correctness/noUnknownProperty: CSS Scroll Snap 2 の性質で、Biome の一覧にまだ無い（Chromium 133 から）。知らないブラウザは捨てる */
-  scroll-initial-target: nearest;
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.menu a[aria-current='page']::after {
-  color: inherit;
-}
-
-/* 行は画面の幅いっぱいなので、フォーカスの輪郭は行の内側に描く */
-.menu a:focus-visible {
-  outline-offset: calc(var(--focus-ring) * -1);
-}
-
-@supports selector(:popover-open) {
-  .top .toc {
-    display: none;
-  }
-
-  .menu-btn {
-    display: inline-flex;
-  }
 }
 
 /* --- 足元 --- */
@@ -4525,25 +4342,49 @@ button.cta[aria-disabled] {
     justify-content: space-between;
   }
 
-  /*
-    上の帯の間隔。600 未満は1段詰めて、電話（390）でも3つの行き先（Projects /
-    Profile / Contact）とロゴが1行に収まるようにする
-  */
-  .top,
-  .toc {
+  /* 上の帯の間隔。電話は、ロゴと3つの行き先が1行に収まるよう詰める（素の規則） */
+  .top {
     gap: var(--sp-6);
   }
 
   /*
-    幅があれば目次は帯の中に1行で並ぶ。ボタンとパネルは畳む（開いたまま窓を広げても、
-    パネルが帯の目次と2組並ばない）
+    右端のぼかし（--fade-right）のぶん、目次は右に空き（padding）を持ち、同じだけ右の余白へ
+    はみ出して置く（負の margin）。溢れていなければ最後の行き先は薄まらず、版面の右端にそろう。
+    理由は :root の --fade-w
   */
-  .top .toc {
-    display: flex;
+  .toc {
+    gap: var(--sp-6);
+    margin-inline-end: calc(var(--fade-w) * -1);
+    padding-inline-end: var(--fade-w);
+    mask-image: var(--fade-right);
   }
 
-  .menu-btn,
-  .menu:popover-open {
+  /*
+    後ろに管理画面への入口（.admin-link）が続くときは、右の余白へはみ出さない。はみ出すと
+    帯の箱が入口の手前の間（gap）を食い、溢れた行き先のぼかしが入口の字に触れて、目次の続きの
+    ように見えた。ぼかしの空き（padding）は残すので、溢れていなければ最後の行き先は薄まらない。
+    :has を知らないブラウザはこの1本を捨てる（はみ出したまま）
+  */
+  .toc:has(+ .admin-link) {
+    margin-inline-end: 0;
+  }
+
+  .toc a {
+    padding-inline: var(--sp-4);
+    font-size: var(--fs-md);
+  }
+
+  /*
+    管理画面への入口は、帯に場所があれば帯に出し、足元のほうを畳む。左の空きは目次の行き先と
+    同じだけ持つ（並ぶ間が目次の続きになる）。右は持たず、字の右端を版面の右の縦の線にそろえる
+  */
+  .top > .admin-link {
+    display: inline-flex;
+    padding-inline-start: var(--sp-4);
+    font-size: var(--fs-md);
+  }
+
+  .foot > .admin-link {
     display: none;
   }
 
@@ -4666,9 +4507,7 @@ button.cta[aria-disabled] {
 .socials a:active,
 .toc a:active,
 .pillar__nav a:active,
-.top__admin:active,
-.menu-btn:active,
-.menu a:active,
+.admin-link:active,
 .band:active,
 .member:active,
 .back:active,
@@ -4795,7 +4634,7 @@ button.cta[aria-disabled] {
     color: var(--ink);
   }
 
-  .top__admin:hover {
+  .admin-link:hover {
     text-decoration: underline;
     text-underline-offset: var(--sp-1);
   }
@@ -6051,7 +5890,7 @@ body[data-opening] .top > .brand {
     text-underline-offset: var(--sp-2);
   }
 
-  :is(.toc, .pillar__nav, .menu) a[aria-current='page'] {
+  :is(.toc, .pillar__nav) a[aria-current='page'] {
     text-decoration: underline;
     text-underline-offset: var(--sp-3);
   }

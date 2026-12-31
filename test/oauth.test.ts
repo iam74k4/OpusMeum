@@ -645,8 +645,8 @@ describe('セッション', () => {
     数えると、共用の端末に閉じ忘れたクッキーは、誰かがサイトを見ている限り放置で切れない
     （src/routes/public/page.tsx の adminHref は touch: false）
   */
-  // 上の帯の管理画面への入口（AdminLink）
-  const ADMIN_ENTRY = 'class="top__admin"'
+  // 管理画面への入口（AdminLink）
+  const ADMIN_ENTRY = 'class="admin-link"'
 
   it('公開ページを見ても、最後に使った時刻は書き直さない（入口は出す）', async () => {
     const signed = await signedSession()
