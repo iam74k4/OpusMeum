@@ -3,7 +3,7 @@
 
   形の正は src/ui/logo.ts（ページのロゴはそこから直に SVG を描く）。ここは、ページの
   外で使う素材——ファイルとしての SVG（ワードマーク・favicon）と、SVG を読めない所に
-  渡す PNG（favicon・検索結果の印・iPhone のホーム画面・共有カード）——を同じ形から作る。
+  渡す PNG（favicon・検索結果の印・iPhone のホーム画面・共有カード・README の印）——を同じ形から作る。
   手で描き直さない（test/public.test.ts が SVG の中身を logo.ts と突き合わせる）。
 
   PNG はブラウザ（Playwright の Chromium）で SVG を描いて撮る。共有カード（1200×630）の
@@ -18,11 +18,11 @@ import { ROOT } from '../lib/dev-server.mjs'
 import { importTs } from '../lib/ts-import.mjs'
 
 const logo = await importTs('src/ui/logo.ts')
-const ASSETS = `${ROOT}public/assets/`
+const ASSETS = 'public/assets/'
 
 const files = new Map([
-  ['opusmeum-wordmark.svg', logo.wordmarkSvg()],
-  ['favicon.svg', logo.iconSvg()],
+  [`${ASSETS}opusmeum-wordmark.svg`, logo.wordmarkSvg()],
+  [`${ASSETS}favicon.svg`, logo.iconSvg('tab')],
 ])
 
 const sized = (svg, width, height) =>
@@ -30,16 +30,18 @@ const sized = (svg, width, height) =>
 
 const browser = await chromium.launch()
 try {
-  for (const [file, size, shape] of [
-    ['favicon-32.png', 32, 'rounded'],
+  for (const [file, size, use] of [
+    [`${ASSETS}favicon-32.png`, 32, 'tile'],
     // 検索結果の印。Google は 48px の倍数の正方形を求める（32 は満たさない。SVG は大きさを問わない）
-    ['favicon-96.png', 96, 'rounded'],
+    [`${ASSETS}favicon-96.png`, 96, 'tile'],
     // iPhone のホーム画面は角を丸めない（iOS が自分で丸める。src/ui/logo.ts の iconSvg）
-    ['apple-touch-icon.png', 180, 'square'],
+    [`${ASSETS}apple-touch-icon.png`, 180, 'home'],
+    // README の頭（96px で出す。高い解像度の画面でもぼけない大きさ）
+    ['docs/images/icon.png', 256, 'large'],
   ]) {
     const shot = await browser.newPage({ viewport: { width: size, height: size } })
     await shot.setContent(
-      `<!doctype html><style>html,body{margin:0;background:transparent}svg{display:block}</style>${sized(logo.iconSvg(shape), size, size)}`,
+      `<!doctype html><style>html,body{margin:0;background:transparent}svg{display:block}</style>${sized(logo.iconSvg(use), size, size)}`,
     )
     files.set(file, await shot.screenshot({ omitBackground: true }))
     await shot.close()
@@ -57,11 +59,11 @@ try {
         letter-spacing:0.02em;color:${logo.LOGO_COLORS.ink};opacity:0.6}
     </style>${sized(logo.cardSvg(), width, height)}<p>opusmeum.dev</p>`,
   )
-  files.set('opusmeum-card.png', await card.screenshot())
+  files.set(`${ASSETS}opusmeum-card.png`, await card.screenshot())
   await card.close()
 } finally {
   await browser.close()
 }
 
-for (const [file, content] of files) await writeFile(`${ASSETS}${file}`, content)
+for (const [file, content] of files) await writeFile(`${ROOT}${file}`, content)
 console.log(`書き出した: ${[...files.keys()].join('・')}`)

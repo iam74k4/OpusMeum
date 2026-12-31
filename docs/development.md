@@ -241,7 +241,7 @@ src/
     icons.tsx        インライン SVG（ロゴの Wordmark。上の帯・ログイン・管理画面が同じ1つを描き、
                      読み込みの幕は左の語・点・右の語に分けて重ねる）
     letters.ts       字の形の正（ロゴの OPUS・MEUM と英大文字の書体 OpusMeum Display の同じ1組。JSX を持たない）
-    logo.ts          ロゴの字の並びと点・印・共有カードと素材に焼く色の正（印は額と落款の絵。JSX を持たない）
+    logo.ts          ロゴの字の並びと点・印・共有カードと素材に焼く色の正（印はねじれた輪の O。JSX を持たない）
 public/
   app.css            全画面のスタイル。値は :root のトークンだけで決める
                      末尾の「ページの外枠」が足元の位置と貼り付く上の帯、900 以上の左の柱
@@ -284,7 +284,7 @@ scripts/
   touch-site.mjs     公開ページの写しの版を上げる（npm run site:touch / db:seed:local の最後）
   font/              build.mjs と outline.py。英大文字の書体 OpusMeum Display を src/ui/letters.ts から
                      組む（線を太らせて輪郭にするのは Python。上の「見出しの書体を組み直す」）
-  logo/              export.mjs。ロゴの素材（SVG と favicon・iPhone のホーム画面・共有カードの PNG）を
+  logo/              export.mjs。ロゴの素材（SVG と favicon・iPhone のホーム画面・共有カード・README の印の PNG）を
                      src/ui/logo.ts から書く（node scripts/logo/export.mjs。PNG は Playwright の Chromium で撮る）
   lib/               check-fit と check-admin の共通部分。dev サーバの立て方と使い捨ての D1（dev-server.mjs）、
                      設計サイズ（viewports.mjs）。写しを2本持たない
