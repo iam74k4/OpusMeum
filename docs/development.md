@@ -86,6 +86,19 @@ npm test   # test/headers.test.ts が名前の版と中身を突き合わせる
 頭8桁）は形を変えたときだけ変わる。変わると `build.mjs` が前のファイルを消し、`public/app.css` の
 `@font-face`・`public/_headers`・`Stylesheets` の preload の名前を書き換える。
 
+### 世界地図を組み直す
+
+管理画面の「アクセス」の世界地図は、国の形を四角い点の格子に落としたもので、組み上がったデータを
+`src/ui/world-dots.ts` に置いてある。組み直すのは点の細かさや地図の真ん中を変えたときだけ（ふだんの開発・
+テスト・デプロイには要らない）。元の形は world-atlas（Natural Earth。パブリックドメイン）で、部品はリポジトリの外に
+入れる。
+
+```bash
+npm install --prefix ~/.opusmeum-map world-atlas@2 topojson-client@3 d3-geo@3 i18n-iso-countries@7
+MAP_MODULES=~/.opusmeum-map node scripts/map/build.mjs
+npm test   # test/visits.test.ts が幅と国の記号を見る
+```
+
 ## 確かめる
 
 ```bash
@@ -240,11 +253,13 @@ src/
     PreviewLayout.tsx プレビューの案内と公開ページの外枠
     AdminForm.tsx    管理画面のフォームの部品（罫線の行の欄・書き方・部品の切り替え・公開のトグル・さがす欄・確認）
     AdminImages.tsx  画像を扱う行（アイコン・アバターの1行と、作品の画像の並び）
-    AdminVisits.tsx  アクセスの画面の棒グラフと多い順の並び
+    AdminVisits.tsx  アクセスの画面の棒グラフ・地図・多い順の並び
+    world-dots.ts    世界地図の点（国ごと）。scripts/map/build.mjs が書く
     admin-behavior.ts 保存前プレビュー・横の完成形・移る前の確認・エラー導線の最小補助・CSPの固定ハッシュ
     site-behavior.ts 公開ページの補助（さがす欄・横の見本・ショーケース・入口の作品・Contact の手）・CSPの固定ハッシュ
     viewer-behavior.ts 画像を画面いっぱいで見る枠（site-behavior.ts の1本に入る）
     form-behavior.ts 編集画面の部品の切り替え・字数・一覧をさがす欄（admin-behavior.ts の1本に入る）
+    order-behavior.ts 作品の一覧の並べ替え（長押し・つかむ・↑↓。同じく1本に入る）
     shots-behavior.ts 画像の並べ替え・差し替えの見本・まとめて足す（同じく1本に入る）
     components.tsx   画面を組む部品。main の直接の子は Screen / Hero だけが作る
                      外枠はどれも HtmlDocument で <html> を開く（DOCTYPE を出す）
@@ -296,6 +311,7 @@ scripts/
   touch-site.mjs     公開ページの写しの版を上げる（npm run site:touch / db:seed:local の最後）
   font/              build.mjs と outline.py。英大文字の書体 OpusMeum Display を src/ui/letters.ts から
                      組む（線を太らせて輪郭にするのは Python。上の「見出しの書体を組み直す」）
+  map/               build.mjs。アクセスの世界地図の点（src/ui/world-dots.ts）を国の形から組む（上の「世界地図を組み直す」）
   logo/              export.mjs。ロゴの素材（SVG と favicon・iPhone のホーム画面・共有カード・README の印の PNG）を
                      src/ui/logo.ts から書く（node scripts/logo/export.mjs。PNG は Playwright の Chromium で撮る）
   lib/               check-fit と check-admin の共通部分。dev サーバの立て方と使い捨ての D1（dev-server.mjs）、

@@ -18,12 +18,13 @@
   - 公開のスイッチ（AdminForm.tsx の PublishSwitch）: 一覧の行で押したら、画面を移らずに送り、返って
     きた一覧（303 の行き先）から変わった行と件数だけを写す——さがす欄に打った語と、見ている位置が残る。
     つまみは押した瞬間に動かす。続けて押したぶんは1つずつ順に送り、最後の返事で描き直す（途中の
-    返事で描くと、まだ送っていない行が前の姿に戻る）。関門で止まった（行き先が編集画面）・ログインが
+    返事で描くと、まだ送っていない行が前の姿に戻る）。行の並びも返事に合わせる。関門で止まった（行き先が編集画面）・ログインが
     切れていたときは、その行き先へ移る。届かなかったら読み直して、本当の状態を出す
 
   返すのは、部品を外から扱う口（show: その要素が見えるように部品を選び、畳んだ欄を開く /
   now: いま選んでいる部品の手 / pick: 名前で選ぶ / picked: 選んだときに呼ぶもの。置くのは
-  admin-behavior.ts で、横の完成形をその部品の出る所へ動かす）。
+  admin-behavior.ts で、横の完成形をその部品の出る所へ動かす）と、一覧の行の変更を送る口（send。
+  並べ替えの order-behavior.ts も同じ列に並ぶ——別々に送ると、追い越した返事が前の姿を描く）。
 
   ユーザーの入力をコードへ埋め込まない。CSP は ADMIN_BEHAVIOR 全文の SHA-256 だけを許すので、
   ここを変えたら ADMIN_CSP も直す（test/headers.test.ts が突き合わせる）
@@ -108,30 +109,23 @@ export const FORM_INIT = `(document) => {
   let waiting = 0
   let page = null
   let leave = null
-  document.addEventListener('submit', (event) => {
-    const form = event.target.closest('.row__publish')
-    if (!form) return
-    event.preventDefault()
-    const action = form.action
-    const body = new URLSearchParams(new FormData(form))
-    const id = form.closest('.row').id
-    const field = form.elements.published
-    form.querySelector('button').setAttribute('aria-checked', String(field.value === '1'))
-    field.value = field.value ? '' : '1'
+  const send = (action, body, id, done) => {
     waiting += 1
     queue = queue.then(async () => {
       try {
         const response = await fetch(action, { method: 'POST', body })
         if (!response.ok) throw response
         page = new DOMParser().parseFromString(await response.text(), 'text/html')
-        if (!page.getElementById(id)) leave = () => location.assign(response.url)
+        if (page.getElementById(id)) done?.()
+        else leave = () => location.assign(response.url)
       } catch {
         leave = () => location.reload()
       }
       waiting -= 1
       if (waiting) return
       if (leave) return leave()
-      const held = document.activeElement?.closest('.row__publish')?.closest('.row').id
+      const held = document.activeElement?.closest('.row__publish, .row__grip')
+      const back = held && [held.closest('.row').id, held.matches('.row__grip') ? '.row__grip' : '.row__publish button']
       const copy = (old, fresh) => {
         if (old && fresh && old.innerHTML !== fresh.innerHTML) old.replaceChildren(...fresh.childNodes)
       }
@@ -141,10 +135,24 @@ export const FORM_INIT = `(document) => {
         if (row && fresh.dataset.search) row.dataset.search = fresh.dataset.search
         copy(row, fresh)
       })
-      if (held) document.getElementById(held)?.querySelector('.row__publish button').focus({ preventScroll: true })
+      const rows = [...page.querySelectorAll('.row[id]')].map((fresh) => document.getElementById(fresh.id)).filter(Boolean)
+      if (rows.some((row, index) => row.parentElement.children[index] !== row)) rows[0].parentElement.append(...rows)
+      if (back) document.getElementById(back[0])?.querySelector(back[1])?.focus({ preventScroll: true })
     })
+  }
+  document.addEventListener('submit', (event) => {
+    const form = event.target.closest('.row__publish')
+    if (!form) return
+    event.preventDefault()
+    const action = form.action
+    const body = new URLSearchParams(new FormData(form))
+    const field = form.elements.published
+    form.querySelector('button').setAttribute('aria-checked', String(field.value === '1'))
+    field.value = field.value ? '' : '1'
+    send(action, body, form.closest('.row').id)
   })
   return Object.assign(api, {
+    send,
     show: (node) => {
       const set = sets.get(node.closest('form'))
       const tab = set?.holding(node)

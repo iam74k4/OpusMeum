@@ -59,7 +59,7 @@ import {
 import { IMAGE_ERROR_FIELDS, type ImageRow, ImageRows, LineImage } from '../../ui/AdminImages'
 import { AdminLayout, EditHead } from '../../ui/AdminLayout'
 import { itemDocumentHref, itemHref } from '../../ui/components'
-import { ExternalIcon } from '../../ui/icons'
+import { ExternalIcon, GripIcon } from '../../ui/icons'
 import {
   commitWithImage,
   discardImages,
@@ -116,8 +116,8 @@ itemRoutes.get('/items', async (c) => {
     itemOrder）。並び順だけで並べていたころは、ここで先頭に見えている作品が
     公開ページでは年に負けて後ろにいて、公開の並びをどこでも確かめられなかった。
 
-    同じ年の中の順は、編集画面の「並び順」の数で決める（一覧の ↑↓ は外した——同じ数を
-    2か所から変えられ、行ごとに押し手が2つ増えていた）
+    同じ年の中の順は、行を長押しして動かすか（order-behavior.ts → POST /items/order）、編集画面の
+    「並び順」の数で決める。行ごとの ↑↓ は置かない（押し手が2つずつ増え、1つずつしか動かない）
   */
   const rows = await db(c).query.items.findMany({
     orderBy: itemOrder,
@@ -134,6 +134,11 @@ itemRoutes.get('/items', async (c) => {
   const thumbOf = (item: (typeof rows)[number]) =>
     item.iconUrl ?? item.imageUrl ?? item.shots.find((shot) => !isVideoUrl(shot.url))?.url
   const framed = rows.some(thumbOf)
+  // 同じ年の行が2つ以上あるか（1つずつなら、動かせる行が無い）。年が分かれていれば、動ける範囲も言う
+  const years = new Set(rows.map((row) => row.yearFrom))
+  const movable = years.size < rows.length
+  const alone = (item: (typeof rows)[number]) =>
+    !rows.some((row) => row !== item && row.yearFrom === item.yearFrom)
 
   return c.html(
     <AdminLayout title="作品" active="items" account={c.get('account')} flash={flashFor(c)}>
@@ -154,6 +159,13 @@ itemRoutes.get('/items', async (c) => {
       */}
       {rows.length >= SEARCH_FROM ? <ListSearch label="作品をさがす" rows=".row--project" /> : null}
 
+      {/* 補助が動いてから出す。移したあとは、同じ所で何番目に置いたかを言う */}
+      {movable ? (
+        <p class="order-note" role="status" data-reorder-note="" hidden>
+          {years.size > 1 ? '長押しで、同じ年の中を並べ替えられます' : '長押しで並べ替えられます'}
+        </p>
+      ) : null}
+
       {rows.length === 0 ? (
         <div class="empty-state">
           <p>作品はまだありません</p>
@@ -162,7 +174,7 @@ itemRoutes.get('/items', async (c) => {
           </a>
         </div>
       ) : (
-        <ul class="rows">
+        <ul class="rows" data-reorder={movable ? '/admin/items/order' : undefined}>
           {rows.map((item) => {
             const thumb = thumbOf(item)
             // 公開ページの行の札と同じ順。担当は2人以上で分かれているときだけ
@@ -177,6 +189,7 @@ itemRoutes.get('/items', async (c) => {
                 class="row row--project"
                 key={item.id}
                 id={`item-row-${item.id}`}
+                data-year={item.yearFrom ?? ''}
                 // さがす欄が当てる字（行に出ている札と、行に出していない説明・技術）
                 data-search={[
                   item.title,
@@ -188,6 +201,23 @@ itemRoutes.get('/items', async (c) => {
                   .filter(Boolean)
                   .join(' ')}
               >
+                {/*
+                  つかむ所。キーボードで動かす口でもある。CSS が、補助の動いた一覧（data-movable）の、
+                  マウスのある画面でだけ出す（指は行のどこでも長押しできる）。hidden で置かないのは、
+                  スイッチを押すたびにサーバーの行へ描き直すため
+                */}
+                {movable && alone(item) ? (
+                  // 動かせない行（その年に1つだけ）は、題の頭をそろえる空きだけ
+                  <span class="row__grip" aria-hidden="true" />
+                ) : movable ? (
+                  <button
+                    type="button"
+                    class="row__grip"
+                    aria-label={`${item.title} を並べ替える（上下の矢印キーで動かす）`}
+                  >
+                    <GripIcon />
+                  </button>
+                ) : null}
                 {thumb ? (
                   <img
                     class={item.iconUrl ? 'row__thumb' : 'row__thumb row__thumb--picture'}
@@ -261,6 +291,45 @@ itemRoutes.get('/items', async (c) => {
       </nav>
     </AdminLayout>,
   )
+})
+
+/*
+  一覧の行を動かした（order-behavior.ts）。「id の作品を、before の作品の前へ」（空なら、その年のいちばん
+  後ろ）を受け取り、同じ年の並び順を 10 刻みで振り直す。書くのは数の変わった行だけ。
+
+  全部の順を受け取る形にしない——ほかの画面で変えたばかりの順を、古い一覧の順で上書きする。前に置く
+  相手がもう同じ年に居なければ 409（一覧が古い。補助は読み直して、いまの順を出す）。
+
+  updated_at も進める。進めないと、開いたままの編集画面を保存したときに、前の並び順へ黙って戻る
+*/
+itemRoutes.post('/items/order', async (c) => {
+  const form = await c.req.formData()
+  const id = parseId(str(form.get('id')))
+  const before = str(form.get('before'))
+  if (!id) return c.notFound()
+  const database = db(c)
+  const rows = await database.query.items.findMany({
+    columns: { id: true, yearFrom: true, sortOrder: true, updatedAt: true },
+    orderBy: itemOrder,
+  })
+  const item = rows.find((row) => row.id === id)
+  if (!item) return c.notFound()
+  const others = rows.filter((row) => row !== item && row.yearFrom === item.yearFrom)
+  const at = before ? others.findIndex((row) => row.id === parseId(before)) : others.length
+  if (at < 0) return c.text('一覧が古くなっています。読み直してください', 409)
+  const writes = others
+    .toSpliced(at, 0, item)
+    .map((row, index) => ({ ...row, next: (index + 1) * 10 }))
+    .filter((row) => row.sortOrder !== row.next)
+    .map((row) =>
+      database
+        .update(schema.items)
+        .set({ sortOrder: row.next, updatedAt: nextUpdatedAt(row.updatedAt) })
+        .where(eq(schema.items.id, row.id)),
+    )
+  const [first, ...rest] = writes
+  if (first) await database.batch([first, ...rest])
+  return c.redirect(`/admin/items?saved=1#item-row-${id}`, 303)
 })
 
 /*

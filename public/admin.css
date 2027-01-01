@@ -525,6 +525,50 @@ body:has(> .admin-shell) {
 }
 
 /*
+  並べ替えられる一覧（作品。src/ui/order-behavior.ts）。長押しで字が選ばれたり、リンクの吹き出しが出たりすると
+  動かせない。つかむ所は、補助の動いた一覧の、指で触らない画面にだけ出す
+*/
+.rows[data-movable] > .row {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.row__grip {
+  display: none;
+}
+
+.rows[data-movable] > .row:has(> button.row__grip),
+.rows[data-movable] button.row__grip {
+  cursor: grab;
+}
+
+.rows[data-movable] .row__grip {
+  display: grid;
+  place-items: center;
+  width: var(--sp-6);
+  min-height: var(--tap);
+  margin-inline-start: calc(var(--sp-2) * -1);
+  border: 0;
+  background: none;
+  color: var(--ink-weak);
+}
+
+/* 持っている行は、ほかの行の上に墨の線で囲んで浮かせる。ほかの行は空いた所へ寄る */
+.rows[data-sorting] > .row {
+  cursor: grabbing;
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.rows[data-sorting] > .row[data-held] {
+  position: relative;
+  z-index: 1;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--accent);
+  transition: none;
+}
+
+/*
   一覧の行の名前は編集画面へのリンクで、編集へ入る手はこれだけ。字の色は名前のまま、
   触ったときに下線で押せることを見せる。
 */
@@ -862,6 +906,110 @@ body:has(> .admin-shell) {
   font-size: var(--fs-meta);
 }
 
+/* 地図2つ。都道府県のマスが字の入る幅（--japan-w）を取れて、世界にも半分近く残るときだけ横に並べる */
+.visit-maps {
+  container: visit-maps / inline-size;
+}
+
+.visit-maps__pair {
+  display: grid;
+  gap: var(--sp-7);
+}
+
+.visit-maps [data-level='0'] {
+  --heat: var(--heat-0);
+}
+
+.visit-maps [data-level='1'] {
+  --heat: var(--heat-1);
+}
+
+.visit-maps [data-level='2'] {
+  --heat: var(--heat-2);
+}
+
+.visit-maps [data-level='3'] {
+  --heat: var(--heat-3);
+}
+
+.visit-maps [data-level='4'] {
+  --heat: var(--heat-4);
+}
+
+.heat-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.heat-key > span {
+  width: var(--sp-4);
+  height: var(--sp-4);
+  background: var(--heat);
+}
+
+.world {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.world [data-level] {
+  stroke: var(--heat);
+}
+
+.tiles {
+  container: tiles / inline-size;
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: var(--sp-1);
+  max-width: var(--japan-w);
+}
+
+.tile {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  aspect-ratio: 1;
+  background: var(--heat);
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.tile[data-level='0'] {
+  color: var(--ink-mid);
+}
+
+.tile[data-level='3'],
+.tile[data-level='4'] {
+  color: var(--accent-ink);
+}
+
+.tile__name,
+.tile__count--wide {
+  display: none;
+}
+
+.tile__count {
+  font-weight: 600;
+}
+
+@container tiles (min-width: 520px) {
+  .tile__name,
+  .tile__count--wide {
+    display: block;
+  }
+}
+
+@container visit-maps (min-width: 960px) {
+  .visit-maps__pair {
+    grid-template-columns: minmax(0, 1fr) var(--japan-w);
+  }
+}
+
 /* 並び3つ。縦に積むか、横に3つ（600 以上）のどちらか。2列にすると1つだけ下に余る */
 .rankings {
   display: grid;
@@ -1108,6 +1256,12 @@ body:has(> .admin-shell) {
 .list-search[hidden],
 .row[hidden] {
   display: none;
+}
+
+/* 並べ替えの案内と、移したあとの知らせ（src/ui/order-behavior.ts） */
+.order-note {
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
 }
 
 .list-search__none {
@@ -2571,6 +2725,11 @@ html:has(.admin-shell) {
 
 /* タッチ端末では行の間を広げる。iPad の横向きは幅が広くてもこちら */
 @media (pointer: coarse) {
+  /* 指は行のどこでも長押しできる。つかむ所は狭い行の幅を取るだけ */
+  .rows[data-movable] .row__grip {
+    display: none;
+  }
+
   .row {
     padding-block: var(--sp-5);
   }

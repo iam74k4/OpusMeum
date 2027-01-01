@@ -1,16 +1,17 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MAX_CHARS } from '../src/blocks'
+import { itemOrder } from '../src/db/queries'
 import * as schema from '../src/db/schema'
-import { db, form, resetDb, seedItem, seedMember, signIn } from './helpers'
+import { db, form, okText, resetDb, seedItem, seedMember, signIn } from './helpers'
 
 beforeEach(resetDb)
 
 /*
   作品の一覧（src/routes/admin/items.tsx）。公開ページと同じ1つの並びで、区分は行の札が言う。
 
-  区分のタブ・区分ごとの「追加」・↑↓ は外した——5件の一覧に見方が3つあり、同じ並び順を
-  一覧と編集画面の2か所から変えられ、行ごとに押し手が7つ並んでいた。並び順は編集画面の数、
+  区分のタブ・区分ごとの「追加」・↑↓ は外した——5件の一覧に見方が3つあり、行ごとに押し手が7つ
+  並んでいた。並び順は行の長押し（src/ui/order-behavior.ts。動きは check:admin が見る）か編集画面の数、
   区分は追加のフォームの中で選ぶ
 */
 describe('作品の一覧', () => {
@@ -112,6 +113,80 @@ describe('作品の一覧', () => {
     // 理由がもう無ければ、ふつうの編集画面
     const fine = await (await signed(`/admin/items/${ready.id}/edit?publish=blocked`)).text()
     expect(fine).not.toContain('公開できませんでした')
+  })
+})
+
+describe('作品の並べ替え', () => {
+  const order = async () =>
+    (await db().query.items.findMany({ orderBy: itemOrder })).map(
+      ({ title, sortOrder }) => `${title} ${sortOrder}`,
+    )
+  const move = async (id: number, before: number | '') =>
+    (await signIn())('/admin/items/order', {
+      method: 'POST',
+      body: form({ id: String(id), before: String(before) }),
+    })
+
+  it('同じ年の中で前の作品の前へ置き、10 刻みで振り直す。公開ページの並びも変わる', async () => {
+    const a = await seedItem({ title: 'A', slug: 'a', year: '2026', sortOrder: 10 })
+    const b = await seedItem({ title: 'B', slug: 'b', year: '2026', sortOrder: 12 })
+    const c = await seedItem({ title: 'C', slug: 'c', year: '2026', sortOrder: 12, type: 'work' })
+    const old = await seedItem({ title: '前の年', slug: 'old', year: '2025', sortOrder: 7 })
+    const moved = await move(c.id, a.id)
+    expect(moved.status).toBe(303)
+    expect(moved.headers.get('location')).toBe(`/admin/items?saved=1#item-row-${c.id}`)
+    // 違う年の数には触らない
+    expect(await order()).toEqual(['C 10', 'A 20', 'B 30', '前の年 7'])
+    const html = await okText('/projects')
+    const at = [c, a, b, old].map(({ slug }) => html.indexOf(`id="item-${slug}"`))
+    expect(at.every((place) => place > 0)).toBe(true)
+    expect(at).toEqual([...at].sort((x, y) => x - y))
+    // 前に置く相手が空なら、その年のいちばん後ろ
+    await move(c.id, '')
+    expect(await order()).toEqual(['A 10', 'B 20', 'C 30', '前の年 7'])
+  })
+
+  it('開いたままの編集画面は 409 になる（前の並び順へ黙って戻さない）。動かなかった行は触らない', async () => {
+    const a = await seedItem({ title: 'A', slug: 'a', year: '2026', sortOrder: 10 })
+    const b = await seedItem({ title: 'B', slug: 'b', year: '2026', sortOrder: 20 })
+    const c = await seedItem({ title: 'C', slug: 'c', year: '2026', sortOrder: 30 })
+    await move(b.id, a.id)
+    const version = async (id: number) =>
+      (await db().query.items.findFirst({ where: eq(schema.items.id, id) }))?.updatedAt
+    expect(await version(a.id)).not.toBe(a.updatedAt)
+    expect(await version(b.id)).not.toBe(b.updatedAt)
+    expect(await version(c.id)).toBe(c.updatedAt)
+    const signed = await signIn()
+    const late = await signed(`/admin/items/${a.id}`, {
+      method: 'POST',
+      body: form({ _version: a.updatedAt, type: 'app', title: 'A', year: '2026', sortOrder: '10' }),
+    })
+    expect(late.status).toBe(409)
+    expect(await order()).toEqual(['B 10', 'A 20', 'C 30'])
+  })
+
+  it('年をまたぐ・もう無い相手は 409、無い作品は 404 で、どれも書かない', async () => {
+    const a = await seedItem({ title: 'A', slug: 'a', year: '2026', sortOrder: 10 })
+    const b = await seedItem({ title: 'B', slug: 'b', year: '2026', sortOrder: 20 })
+    const old = await seedItem({ title: '前の年', slug: 'old', year: '2025', sortOrder: 10 })
+    expect((await move(b.id, old.id)).status).toBe(409)
+    expect((await move(b.id, 9999)).status).toBe(409)
+    expect((await move(9999, a.id)).status).toBe(404)
+    expect(await order()).toEqual(['A 10', 'B 20', '前の年 10'])
+  })
+
+  it('動かせる行があるときだけ案内とつかむ所を出し、補助が動くまで隠す', async () => {
+    const list = async () => (await (await signIn())('/admin/items')).text()
+    await seedItem({ title: 'A', slug: 'a', year: '2026' })
+    await seedItem({ title: '前の年', slug: 'old', year: '2025' })
+    expect(await list()).not.toMatch(/data-reorder=|class="row__grip"/)
+    await seedItem({ title: 'B', slug: 'b', year: '2026' })
+    const html = await list()
+    expect(html).toContain('<ul class="rows" data-reorder="/admin/items/order">')
+    expect(html).toMatch(/data-reorder-note="" hidden="">\s*長押しで、同じ年の中を並べ替えられます/)
+    // その年に1つだけの作品は動かせないので、つかむ所を出さない
+    expect(html.match(/<button type="button" class="row__grip"/g)).toHaveLength(2)
+    expect(html).not.toContain('aria-label="前の年 を並べ替える')
   })
 })
 
