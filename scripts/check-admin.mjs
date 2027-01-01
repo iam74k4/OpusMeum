@@ -32,6 +32,8 @@ const paths = [
   '/admin/platforms',
   '/admin/platforms/web/delete',
   '/admin/media',
+  '/admin/visits?days=7',
+  '/admin/visits?days=90',
 ]
 try {
   dev = await devServer(undefined, Number(process.env.ADMIN_PORT ?? 8816), state.dir)

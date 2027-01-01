@@ -11,6 +11,7 @@ import { previewRoutes } from './preview'
 import { readAdminForm } from './request'
 import { requireAuth, sameOrigin } from './session'
 import { siteSettingsRoutes } from './site-settings'
+import { visitRoutes } from './visits'
 
 /*
   管理画面（/admin/*）の組み立て。ルートそのものは資源ごとのモジュールにあり、
@@ -46,6 +47,7 @@ walled.route('/', memberRoutes)
 walled.route('/', itemRoutes)
 walled.route('/', platformRoutes)
 walled.route('/', mediaRoutes)
+walled.route('/', visitRoutes)
 walled.route('/', siteSettingsRoutes)
 walled.route('/', accountRoutes)
 

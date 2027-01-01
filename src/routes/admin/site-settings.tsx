@@ -204,6 +204,7 @@ const SiteSettingsPage = (props: {
       左の柱の底にもあるが、そちらは自分の名前だけで、鍵を作りに来た人には行き先が分からない
     */}
     <nav class="more-links" aria-label="そのほかの設定">
+      <a href="/admin/visits">アクセス →</a>
       <a href="/admin/media">画像と容量 →</a>
       <a href="/admin/account">アカウントと Claude の鍵 →</a>
     </nav>
