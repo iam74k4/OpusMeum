@@ -5,6 +5,7 @@ import { saveSiteSettings } from '../src/db/queries'
 import * as schema from '../src/db/schema'
 import { documentBlocks, documentLanguages } from '../src/lib/markdown'
 import { SITE_CSP } from '../src/ui/site-behavior'
+import { TECH_CSP } from '../src/ui/tech-behavior'
 import {
   db,
   form,
@@ -125,8 +126,10 @@ describe('プライバシーポリシーのページ', () => {
     await seedAppMixer()
     const response = await get('/apps/item/appmixer/privacy')
     expect(response.status).toBe(200)
-    // 公開ページの決まり（補助1本のハッシュだけ）のまま
-    expect(response.headers.get('content-security-policy')).toContain(`script-src '${SITE_CSP}'`)
+    // 公開ページの決まり（補助のハッシュだけ）のまま
+    expect(response.headers.get('content-security-policy')).toContain(
+      `script-src '${SITE_CSP}' '${TECH_CSP}'`,
+    )
     const html = await response.text()
     const main = mainOf(html)
 

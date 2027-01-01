@@ -2105,6 +2105,19 @@ describe('動き', () => {
     expect(bodyOf(screen, ".picture[data-motion='wait'] {")).toContain('--play: paused')
   })
 
+  it('Skills のロゴは、補助が動かすあいだだけ隠す。紙と、動きを減らす設定と、強制色では隠さない', () => {
+    const prelude =
+      '@media only screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {'
+    const motion = blockAt(sheet, prelude)
+    expect(bodyOf(motion, '.tech li[data-motion] > .tech__logo {')).toContain('visibility: hidden')
+    // 括りの外に隠す規則があると、JS の無い画面と紙でロゴが消える
+    const hidden = sheet.split('.tech li[data-motion]')
+    expect(hidden).toHaveLength(2)
+    expect(bodyOf(sheet, '.tech__motion {')).toContain('display: none')
+    // 面は隣の名前に重なるので、押すのは下の行に任せる
+    expect(bodyOf(motion, '.tech__motion {')).toContain('pointer-events: none')
+  })
+
   it('ページを移るたびの動きは、現れる動きより短い段で持つ', () => {
     // 移るたびに待たされる（持ち主の「もっさり」）。切り替え 0.2 秒・目次の印 0.36 秒
     const root = bodyOf(sheet, ':root {')

@@ -136,6 +136,7 @@ export async function renderMemberScreen(c: Context<AppEnv>, slug: string, rest:
     */
     nav: tableOfContents(links, inSite ? PROFILE_KEY : 'team'),
     node: page.node,
+    logos: page.logos,
     description: page.description,
     /*
       1人のサイトでは載せない——この人の Person はサイトの名乗りとして入口が持っている。

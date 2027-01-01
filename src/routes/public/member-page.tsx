@@ -19,6 +19,7 @@ import {
   SectionHead,
   SkillGroups,
 } from '../../ui/components'
+import { moves } from '../../ui/tech-logos'
 import { describe, nameWithRole, sentences } from './meta'
 
 /*
@@ -157,5 +158,8 @@ export function memberPage(
     </>
   )
 
-  return { node, description }
+  // ロゴが1つも動かないなら、動きの補助を載せない（src/ui/Layout.tsx の logos）
+  const logos = skills.some((group) => group.skills.some((skill) => moves(skill.label)))
+
+  return { node, description, logos }
 }
