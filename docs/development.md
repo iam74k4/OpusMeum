@@ -107,7 +107,7 @@ npm run lint      # 警告も落とす（--error-on-warnings）。直すなら n
 npm test          # workerd 上で D1・KV ごと動かす
 npm run check:fit # レイアウト——はみ出し・切り取り・上の帯の貼り付け（ブラウザで実測）
 npm run check:admin # 管理画面の実フォーム——入力・競合・プレビュー・スマホ表示（ブラウザで実測）
-npm run check:site  # 公開ページの補助——ショーケース・画面いっぱいの画像・さがす欄・横の見本・入口の作品・個人ページの図の動き・写す手と相談のメール・アクセスの記録・JS 無し・CSP（ブラウザで実測）
+npm run check:site  # 公開ページの補助——ショーケース・画面いっぱいの画像・さがす欄・横の見本・入口の作品・個人ページの図の動き・Skills のロゴの動き（全部のロゴの終わりの姿）・写す手と相談のメール・アクセスの記録・JS 無し・CSP（ブラウザで実測）
 npm run check:restore  # deploy が残す D1 の写しを、空の D1 に戻せるか
 npm run check:media-restore # 削除画像の控えから戻せるか
 ```
@@ -257,6 +257,7 @@ src/
     world-dots.ts    世界地図の点（国ごと）。scripts/map/build.mjs が書く
     admin-behavior.ts 保存前プレビュー・横の完成形・移る前の確認・エラー導線の最小補助・CSPの固定ハッシュ
     site-behavior.ts 公開ページの補助（さがす欄・横の見本・ショーケース・入口の作品・Contact の手）・CSPの固定ハッシュ
+    tech-behavior.ts Skills のロゴの動き（ロゴごとに1つ）・CSPの固定ハッシュ。動くロゴのある個人ページにだけ載る
     viewer-behavior.ts 画像を画面いっぱいで見る枠（site-behavior.ts の1本に入る）
     form-behavior.ts 編集画面の部品の切り替え・字数・一覧をさがす欄（admin-behavior.ts の1本に入る）
     order-behavior.ts 作品の一覧の並べ替え（長押し・つかむ・↑↓。同じく1本に入る）
@@ -264,7 +265,7 @@ src/
     components.tsx   画面を組む部品。main の直接の子は Screen / Hero だけが作る
                      外枠はどれも HtmlDocument で <html> を開く（DOCTYPE を出す）
     pictures.tsx     個人ページの About の小見出しに載せる絵（ロゴ・マス目・流れ・問答・発表・アプリ）
-    tech-logos.ts    Skills に出す技術のロゴの表（名前・形・出どころ）。足すのも外すのもここ
+    tech-logos.ts    Skills に出す技術のロゴの表（名前・形・動きの名前・出どころ）。足すのも外すのもここ
     icons.tsx        インライン SVG（ロゴの Wordmark。上の帯・ログイン・管理画面が同じ1つを描き、
                      読み込みの幕は左の語・点・右の語に分けて重ねる）
     letters.ts       字の形の正（ロゴの OPUS・MEUM と英大文字の書体 OpusMeum Display の同じ1組。JSX を持たない）

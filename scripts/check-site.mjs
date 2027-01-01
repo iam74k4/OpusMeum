@@ -1,5 +1,5 @@
 /*
-  公開ページの補助（src/ui/site-behavior.ts）の実ブラウザ検査。使い捨ての D1 / KV で、
+  公開ページの補助（src/ui/site-behavior.ts と tech-behavior.ts）の実ブラウザ検査。使い捨ての D1 / KV で、
   作品のページのショーケース、Projects のページのさがす欄・横の見本、Contact の写す手・相談の
   メールの送信、入口の作品と帯の受付状況の出し分けを、操作・JS 無効・
   印刷・CSP について確かめる（npm test は workerd の中で、DOM も版面も持たない）。
@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { devServer, ROOT, scratchState } from './lib/dev-server.mjs'
+import { importTs } from './lib/ts-import.mjs'
 
 // 図は6種類とも動かすので、見本の人の紹介文を、図を全部載せたものに替える
 const PICTURES = `紹介の文です。
@@ -48,9 +49,14 @@ const PICTURES = `紹介の文です。
 図 | アプリ
 
 アプリの文です。`
+// ロゴも全部動かすので、技術は表（src/ui/tech-logos.ts）の全部に替える。塊は4つに割る
+const { TECHS } = await importTs('src/ui/tech-logos.ts')
+const { TECH_MOTIONS } = await importTs('src/ui/tech-behavior.ts')
+const LOGOS = TECHS.filter((tech) => tech.motion)
+const SKILLS = TECHS.map(({ names }, n) => (n % 10 ? '' : `GROUP ${n / 10 + 1}:\n`) + names[0])
 const state = await scratchState('site', [
   await readFile(`${ROOT}seed.sql`, 'utf8'),
-  `UPDATE members SET bio = '${PICTURES}' WHERE slug = 'mihon';`,
+  `UPDATE members SET bio = '${PICTURES}', skills_text = '${SKILLS.join('\n')}' WHERE slug = 'mihon';`,
 ])
 
 // いま見えている行の id（さがす欄が隠していない行）
@@ -614,7 +620,7 @@ try {
   const first = lively.all.first()
   const cell = lively.page.locator('.picture__grid--on > i').last()
   const opacity = () => cell.evaluate((el) => getComputedStyle(el).opacity)
-  assert.equal(await lively.page.locator('[data-motion="wait"]').count(), total)
+  assert.equal(await lively.page.locator('.picture[data-motion="wait"]').count(), total)
   assert.equal(await opacity(), '0')
   await lively.page.emulateMedia({ media: 'print' })
   assert.equal(await opacity(), '1', '待っている図が紙に空で出る')
@@ -624,7 +630,7 @@ try {
     await lively.all.nth(index).scrollIntoViewIfNeeded()
   }
   await lively.page.locator('.picture[data-motion]').first().waitFor({ state: 'attached' })
-  await lively.page.waitForFunction(() => !document.querySelector('[data-motion]'), null, {
+  await lively.page.waitForFunction(() => !document.querySelector('.picture[data-motion]'), null, {
     timeout: 15000,
   })
   assert.equal(await lively.count.textContent(), amount)
@@ -632,10 +638,118 @@ try {
   await first.click()
   assert.equal(await first.getAttribute('data-motion'), 'play')
   await lively.page.emulateMedia({ reducedMotion: 'reduce' })
-  await lively.page.waitForFunction(() => !document.querySelector('[data-motion]'))
+  await lively.page.waitForFunction(() => !document.querySelector('.picture[data-motion]'))
   assert.deepEqual([...still.errors, ...lively.errors], [])
   await still.page.close()
   await lively.page.close()
+
+  /*
+    Skills のロゴ（src/ui/tech-behavior.ts）。塊が画面に入ると1つずつ1回だけ動き、押すともう一度動く。
+    時計を止めて進めるので、どのロゴも決まった時刻の絵を見られる
+  */
+  const logoPage = async (options) => {
+    const viewport = { width: 1440, height: 600 }
+    const page = await browser.newPage({ viewport, reducedMotion: 'no-preference', ...options })
+    const errors = watch(page)
+    const items = page.locator('.tech li')
+    return { page, errors, items, canvases: page.locator('.tech canvas') }
+  }
+  const visible = (page) => page.locator('.tech__logo').filter({ visible: true }).count()
+  for (const options of [{ reducedMotion: 'reduce' }, { forcedColors: 'active' }]) {
+    const quietLogos = await logoPage(options)
+    await quietLogos.page.goto(`${server.base}/members/mihon`)
+    assert.equal(
+      await quietLogos.page.locator('.tech [data-motion], .tech [data-replay]').count(),
+      0,
+    )
+    assert.equal(await visible(quietLogos.page), LOGOS.length)
+    await quietLogos.page.close()
+  }
+  const plain = await logoPage({ javaScriptEnabled: false })
+  await plain.page.goto(`${server.base}/members/mihon`)
+  assert.equal(await visible(plain.page), LOGOS.length)
+  await plain.page.close()
+
+  const { page: stage, errors: stageErrors, items, canvases } = await logoPage()
+  await stage.clock.install()
+  await stage.goto(`${server.base}/members/mihon`)
+  assert.equal(await stage.locator('.tech li[data-motion="wait"]').count(), LOGOS.length)
+  assert.equal(await visible(stage), 0)
+  await stage.emulateMedia({ media: 'print' })
+  assert.equal(await visible(stage), LOGOS.length, '待っているロゴが紙に出ない')
+  await stage.emulateMedia({ media: 'screen' })
+  await stage.setViewportSize({ width: 1440, height: 2400 })
+  await stage.locator('#skills').scrollIntoViewIfNeeded()
+  await stage.locator('.tech li[data-motion="play"]').first().waitFor()
+  await stage.waitForFunction(() => !document.querySelector('.tech [data-motion="wait"]'))
+  await stage.clock.pauseAt((await stage.evaluate(() => Date.now())) + 10000)
+  assert.equal(await stage.locator('.tech [data-motion]').count(), 0)
+  assert.equal(await canvases.count(), 0)
+  assert.equal(await visible(stage), LOGOS.length)
+
+  /*
+    動きの最後の1コマは、終わったあとに戻る SVG と同じ絵。ずれていると、戻る瞬間に跳ねて見える。
+    縁のぼかしの差（濃さの差が4割まで）は数えない
+  */
+  const skills = stage.locator('.skills')
+  const seconds = (name) => Number(TECH_MOTIONS[name].match(/^\[([\d.]+),/)[1])
+  const places = await items.evaluateAll((all) => {
+    const from = document.querySelector('.skills').getBoundingClientRect()
+    return all.map((item) => {
+      const logo = item.querySelector('.tech__logo')
+      const { x, y } = logo.getBoundingClientRect()
+      return { name: logo.dataset.logo, x: x - from.x - 20, y: y - from.y - 20 }
+    })
+  })
+  const shot = async () => (await skills.screenshot()).toString('base64')
+  const table = await browser.newPage()
+  for (const length of new Set(LOGOS.map(({ motion }) => seconds(motion)))) {
+    await items.evaluateAll((all) => {
+      for (const item of all) item.click()
+    })
+    await stage.clock.runFor(length * 1000 - 1)
+    const ending = places.filter(({ name }) => seconds(name) === length)
+    for (const { name } of ending) {
+      assert.equal(await stage.locator(`li:has([data-logo="${name}"]) > canvas`).count(), 1, name)
+    }
+    const before = await shot()
+    await stage.clock.runFor(3000)
+    assert.equal(await canvases.count(), 0)
+    const jumps = await table.evaluate(
+      async ([images, all]) => {
+        const [a, b] = await Promise.all(
+          images.map(async (data) => {
+            const image = new Image()
+            image.src = `data:image/png;base64,${data}`
+            await image.decode()
+            const canvas = new OffscreenCanvas(image.width, image.height)
+            const context = canvas.getContext('2d')
+            context.drawImage(image, 0, 0)
+            return context
+          }),
+        )
+        return all
+          .map(({ name, x, y }) => {
+            const [one, two] = [a, b].map((c) => c.getImageData(x, y, 84, 84).data)
+            return [name, one.filter((v, i) => i % 4 === 0 && Math.abs(v - two[i]) > 102).length]
+          })
+          .filter(([, count]) => count > 0)
+      },
+      [[before, await shot()], ending],
+    )
+    assert.deepEqual(jumps, [], '動きの最後が、ロゴの形と違う')
+  }
+  // 動いている途中で動きを減らす設定に替わったら、その場でロゴに戻る
+  await items.first().click()
+  await stage.clock.runFor(300)
+  assert.equal(await canvases.count(), 1)
+  await stage.emulateMedia({ reducedMotion: 'reduce' })
+  await stage.clock.runFor(50)
+  assert.equal(await canvases.count(), 0)
+  assert.equal(await visible(stage), LOGOS.length)
+  assert.deepEqual(stageErrors, [])
+  await table.close()
+  await stage.close()
 
   /*
     アクセスの記録（src/lib/visits.ts）。人の開いた画面かどうかは、本物のブラウザが付けるヘッダで
@@ -676,7 +790,7 @@ try {
   await visitor.close()
 
   console.log(
-    '✓ 公開ページの補助: ショーケース（3寸法・サムネイル・キーボード・前後・動画の停止・印刷・JS無し）、画面いっぱいの画像（前後・拡大・払い・閉じたあとの焦点・1枚の作品・JS無し）、さがす欄（打った語とサーバーの ?q= が同じ行・件数・0件・URL と絞り込みの手に残る・JS無しの送信）、横の見本（出し分け・行に重ねる・画像の無い作品・キーボード・動画の出し入れ）、Contact（写す・種類と件名と手がかり・送る・送れないとき・二重に送らない・戻っても残る・キーボード・印刷・JS無し）、入口（1画面・作品と受付状況の出し分け・番号で替える）、個人ページの図（見えたら1回・押してもう一度・終わりの姿・動きを減らす設定・印刷・JS無し）、アクセスの記録（人の開いた画面だけ・来た先・中の移動）、CSP を確認',
+    '✓ 公開ページの補助: ショーケース（3寸法・サムネイル・キーボード・前後・動画の停止・印刷・JS無し）、画面いっぱいの画像（前後・拡大・払い・閉じたあとの焦点・1枚の作品・JS無し）、さがす欄（打った語とサーバーの ?q= が同じ行・件数・0件・URL と絞り込みの手に残る・JS無しの送信）、横の見本（出し分け・行に重ねる・画像の無い作品・キーボード・動画の出し入れ）、Contact（写す・種類と件名と手がかり・送る・送れないとき・二重に送らない・戻っても残る・キーボード・印刷・JS無し）、入口（1画面・作品と受付状況の出し分け・番号で替える）、個人ページの図（見えたら1回・押してもう一度・終わりの姿・動きを減らす設定・印刷・JS無し）、Skills のロゴ（見えたら1回・押してもう一度・全部のロゴの終わりの姿・動きを減らす設定・強制色・印刷・JS無し）、アクセスの記録（人の開いた画面だけ・来た先・中の移動）、CSP を確認',
   )
 } finally {
   await browser?.close()

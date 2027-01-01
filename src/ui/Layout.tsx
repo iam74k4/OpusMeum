@@ -15,6 +15,7 @@ import {
 } from './components'
 import { Wordmark } from './icons'
 import { SITE_BEHAVIOR } from './site-behavior'
+import { TECH_BEHAVIOR } from './tech-behavior'
 
 // 上の帯の受付状況の行き先と状態（src/routes/public/site.ts の statusLink が決める）
 export type StatusLink = { href: string; state: AvailabilityState }
@@ -208,6 +209,8 @@ export const Layout = (props: {
     サイトの中から入口へ戻るたびにも出すと、移るたびに幕を待たされる
   */
   opening?: boolean
+  // 動くロゴ（Skills）のあるページ。その補助（tech-behavior.ts）を足す
+  logos?: boolean
   // 認証済みプレビューの案内。検索・共有用のメタ情報は出さない。
   preview?: Child
   /*
@@ -343,9 +346,13 @@ export const Layout = (props: {
         {props.opening && !props.preview ? <Opening /> : null}
         {/*
           公開ページの補助（さがす欄・横の見本・作品のショーケース。site-behavior.ts）。どのページにも
-          同じ全文を置き、CSP はそのハッシュだけを許す（src/index.tsx）。プレビューでは実行しない
+          同じ全文を置き、CSP はそのハッシュだけを許す（src/index.tsx）。プレビューでは実行しない。
+          ロゴの動き（tech-behavior.ts）だけは、ロゴのあるページにだけ置く
         */}
         {props.preview ? null : <script dangerouslySetInnerHTML={{ __html: SITE_BEHAVIOR }} />}
+        {props.logos && !props.preview ? (
+          <script dangerouslySetInnerHTML={{ __html: TECH_BEHAVIOR }} />
+        ) : null}
       </body>
     </HtmlDocument>
   )

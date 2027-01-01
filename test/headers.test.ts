@@ -13,6 +13,7 @@ import { LEGACY_HOSTS, SITE } from '../src/site'
 import { ADMIN_BEHAVIOR, ADMIN_CSP } from '../src/ui/admin-behavior'
 import { ICON_STYLE } from '../src/ui/logo'
 import { SITE_BEHAVIOR, SITE_CSP } from '../src/ui/site-behavior'
+import { TECH_BEHAVIOR, TECH_CSP } from '../src/ui/tech-behavior'
 import {
   db,
   ensureOwner,
@@ -60,7 +61,7 @@ function expectPageHeaders(
   const csp = directives(response.headers.get('content-security-policy'))
   const html = /^text\/html/.test(response.headers.get('content-type') ?? '')
   expect(csp['script-src'], label).toBe(
-    admin ? `'${ADMIN_CSP}'` : kind === 'public' && html ? `'${SITE_CSP}'` : "'none'",
+    admin ? `'${ADMIN_CSP}'` : kind === 'public' && html ? `'${SITE_CSP}' '${TECH_CSP}'` : "'none'",
   )
   expect(csp['default-src'], label).toBe("'self'")
   expect(csp['object-src'], label).toBe("'none'")
@@ -119,27 +120,31 @@ describe('応答のヘッダ', () => {
     expectPageHeaders(response, '500')
   })
 
-  it('公開ページはどれも同じ補助を1本だけ持ち、その全文のハッシュだけを許す', async () => {
+  it('公開ページはどれも同じ補助を持ち、ロゴの動きだけを個人ページに足す。許すのはその2本のハッシュ', async () => {
     /*
       さがす欄・横の見本・作品のショーケース（src/ui/site-behavior.ts）。ページごとに別の全文を
-      配ると、許すハッシュをページの URL から決めることになる（足したページだけ動かない）
+      配ると、許すハッシュをページの URL から決めることになる（足したページだけ動かない）。
+      Skills のロゴの動き（src/ui/tech-behavior.ts）は重いので、動くロゴのあるページにだけ載せる
     */
-    await seedMember()
+    const sha = async (text: string) => {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+      return `sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}`
+    }
+    await seedMember({ skillsText: 'LANGUAGES:\nC#\n設計' })
+    // 動くロゴが1つも無い人のページには載せない
+    await seedMember({ slug: 'aoki', skillsText: '設計' })
     await seedItem({ slug: 'appmixer' })
-    for (const path of ['/', '/projects', '/apps/item/appmixer', '/members/okazaki']) {
+    const paths = ['/', '/projects', '/apps/item/appmixer', '/members/aoki', '/members/okazaki']
+    for (const path of paths) {
       const html = await okText(path)
       const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
       const executable = scripts.filter((script) => script[1] !== ' type="application/ld+json"')
       expect(
         executable.map((script) => script[2]),
         path,
-      ).toEqual([SITE_BEHAVIOR])
-      const digest = await crypto.subtle.digest(
-        'SHA-256',
-        new TextEncoder().encode(executable[0]?.[2]),
-      )
-      expect(SITE_CSP, path).toBe(`sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}`)
+      ).toEqual(path === '/members/okazaki' ? [SITE_BEHAVIOR, TECH_BEHAVIOR] : [SITE_BEHAVIOR])
     }
+    expect([SITE_CSP, TECH_CSP]).toEqual([await sha(SITE_BEHAVIOR), await sha(TECH_BEHAVIOR)])
   })
 
   it('管理画面の補助も配った全文の SHA-256 だけを許す', async () => {

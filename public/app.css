@@ -377,8 +377,11 @@
     添えの長さ（「1年以上」と取得年の「2021」）が違っても、塊をまたいで項目の頭がそろう
   */
   --skill-note: 4em;
-  /* 技術のロゴの大きさと、1列の幅の下限（.tech。電話で4列、1280 の本文の列で7列） */
-  --tech-logo: 32px;
+  /*
+    技術のロゴの大きさと、1列の幅の下限（.tech。電話で4列、1280 の本文の列で7列）。32 では、画面に
+    入ったときの動き（tech-behavior.ts）が小さくて見えなかった
+  */
+  --tech-logo: 44px;
   --tech-col: 76px;
   /* 経歴の塊（Experience / Education）を横に並べるときの1列の幅の下限（.career-groups） */
   --career-col: 280px;
@@ -3506,6 +3509,7 @@ body[data-site] > .frame {
 }
 
 .tech li {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -3538,7 +3542,13 @@ body[data-site] > .frame {
   background: var(--accent);
   color: var(--accent-ink);
   font-family: var(--font-latin);
+  font-size: var(--fs-md);
   font-weight: 600;
+}
+
+/* ロゴの動きを描く面（tech-behavior.ts が足す）。見せるのは「動き」の節の括りの中だけ */
+.tech__motion {
+  display: none;
 }
 
 .tech__name {
@@ -5332,7 +5342,7 @@ body[data-opening] .top > .brand {
   止める）、動くあいだは "play"、終わったら印を外す。どの動きも、印の無い素の姿で終わる。
 
   紙・強制色・動きを減らす設定では括りごと効かない——まだ動いていない図を刷ると、始まりの姿
-  （空の枠）が紙に出てしまう。
+  （空の枠）が紙に出てしまう。Skills のロゴの動きも同じ括りに入れる（末尾）。
 
   時刻は拍（--beat）で数える。マスと客席の --at は、並びの何番目か（0〜1。補助が渡す）
 */
@@ -5496,6 +5506,32 @@ body[data-opening] .top > .brand {
 
   .picture[data-motion] .picture__msg:nth-of-type(5) {
     animation-delay: calc(var(--beat) * 14.2);
+  }
+
+  /*
+    Skills のロゴ（src/ui/tech-behavior.ts）。塊が画面に入ると順に1回だけ動き、押すともう一度動く。
+    描くのは補助で、ここは面を重ねて、そのあいだ下のロゴを隠すだけ。待つあいだは "wait"、動く
+    あいだは "play"、終わったら面も印も外れて、サーバーが描いたロゴに戻る。
+
+    面はロゴより四方に --sp-6 ずつ広い（外から入る部品を見せる）。隣の名前に重なるので、押すのは
+    下の行に任せる。幅に端数が出る広さにしない——動くあいだだけロゴがぼけ、終わると締まって見える
+  */
+  .tech li[data-replay] {
+    cursor: pointer;
+  }
+
+  .tech li[data-motion] > .tech__logo {
+    visibility: hidden;
+  }
+
+  .tech__motion {
+    display: block;
+    position: absolute;
+    top: calc(var(--sp-6) * -1);
+    left: calc(var(--sp-6) * -1);
+    width: calc(var(--tech-logo) + var(--sp-6) * 2);
+    height: calc(var(--tech-logo) + var(--sp-6) * 2);
+    pointer-events: none;
   }
 }
 

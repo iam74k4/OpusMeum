@@ -22,6 +22,7 @@ import {
   Stylesheets,
 } from './ui/components'
 import { SITE_CSP } from './ui/site-behavior'
+import { TECH_CSP } from './ui/tech-behavior'
 
 const app = new Hono<AppEnv>()
 
@@ -31,8 +32,11 @@ const app = new Hono<AppEnv>()
 
   CSP は、注入口（受け入れる前に上がった SVG・javascript: の href・本文の抜け）が
   1つ見つかってもスクリプトを走らせない最後の壁。
-  - 公開ページ（HTML）は SITE_BEHAVIOR の SHA-256 だけを許す（さがす欄・横の見本・作品の
-    ショーケース。src/ui/site-behavior.ts）。どれも無くても内容と導線は成り立つ。HTML でない応答
+  - 公開ページ（HTML）は SITE_BEHAVIOR（さがす欄・横の見本・作品のショーケース。
+    src/ui/site-behavior.ts）と TECH_BEHAVIOR（Skills のロゴの動き。src/ui/tech-behavior.ts）の
+    SHA-256 だけを許す。後ろの1本を載せるのはロゴのある個人ページだけだが、許すものはどの
+    ページも同じにする（ページごとに変えると、URL から決めることになる）。どれも無くても
+    内容と導線は成り立つ。HTML でない応答
     （転送・robots・sitemap）とログインの画面は script-src 'none'。管理内のプレビューは親のコードが
     初期化する（sandbox 内の script は禁止）。管理画面は ADMIN_BEHAVIOR の SHA-256 だけを許す。
     JSON-LD（type="application/ld+json"）は実行されないデータなので、どの約束でも止まらない
@@ -106,7 +110,7 @@ app.use(async (c, next) => {
               "img-src 'self' blob:",
             )
           : !admin && /^text\/html/.test(headers.get('content-type') ?? '')
-            ? PAGE_CSP.replace("script-src 'none'", `script-src '${SITE_CSP}'`)
+            ? PAGE_CSP.replace("script-src 'none'", `script-src '${SITE_CSP}' '${TECH_CSP}'`)
             : PAGE_CSP,
     )
   }
