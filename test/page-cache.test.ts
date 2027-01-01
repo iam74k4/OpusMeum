@@ -9,6 +9,11 @@ import app from '../src/index'
 import { HOST_SESSION_COOKIE } from '../src/lib/auth'
 import { CACHE_STATE_HEADER, SITE_VERSION_KEY } from '../src/lib/page-cache'
 import { SITE_BEHAVIOR, SITE_CSP } from '../src/ui/site-behavior'
+import { TECH_CSP } from '../src/ui/tech-behavior'
+
+// 公開ページの HTML が許す補助（src/index.tsx）
+const SCRIPTS = `script-src '${SITE_CSP}' '${TECH_CSP}'`
+
 import { db, form, get, resetDb, seedItem, signIn, touch, uncachedEnv, withCookie } from './helpers'
 
 beforeEach(resetDb)
@@ -58,7 +63,7 @@ describe('公開ページの写し', () => {
     await seedItem({ title: 'AppMixer', slug: 'appmixer' })
     const first = await get('/projects')
     expect(state(first)).toBe('miss')
-    expect(first.headers.get('content-security-policy')).toContain(`script-src '${SITE_CSP}'`)
+    expect(first.headers.get('content-security-policy')).toContain(SCRIPTS)
     expect(await first.text()).toContain('AppMixer')
 
     await retitle('改名した題')
@@ -76,7 +81,7 @@ describe('公開ページの写し', () => {
     expect(second.headers.get('x-opusmeum-version')).toBeNull()
     expect(second.headers.get('x-opusmeum-stored')).toBeNull()
     // ヘッダの1本（src/index.tsx）は写しにも同じものを付ける
-    expect(second.headers.get('content-security-policy')).toContain(`script-src '${SITE_CSP}'`)
+    expect(second.headers.get('content-security-policy')).toContain(SCRIPTS)
 
     // 版を上げると描き直す
     await touch()
@@ -186,7 +191,7 @@ describe('公開ページの写し', () => {
     const response = await run('/projects', broken)
     expect(response.status).toBe(200)
     expect(state(response)).toBe('stale')
-    expect(response.headers.get('content-security-policy')).toContain(`script-src '${SITE_CSP}'`)
+    expect(response.headers.get('content-security-policy')).toContain(SCRIPTS)
     expect(await response.text()).toContain('AppMixer')
     const sitemap = await run('/sitemap.xml', broken)
     expect(sitemap.status).toBe(200)
@@ -305,7 +310,7 @@ describe('公開ページの写し', () => {
       // 写しから返すときも応答のヘッダは付く。404 の画面は公開ページ、転送と sitemap は script を持たない
       for (const response of [miss, hit]) {
         expect(response.headers.get('content-security-policy'), path).toContain(
-          path === '/members/nobody' ? `script-src '${SITE_CSP}'` : "script-src 'none'",
+          path === '/members/nobody' ? SCRIPTS : "script-src 'none'",
         )
       }
     }

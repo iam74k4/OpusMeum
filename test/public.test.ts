@@ -878,9 +878,9 @@ describe('技術の小見出しと、英語の塊', () => {
     await seedMember({ skillsText: 'LANGUAGES:\nC# | 3+ yrs\n設計\nSwift / SwiftUI\nDocker' })
 
     const html = mainOf(await okText('/members/okazaki'))
-    // ロゴは読み上げに渡さない。名前は必ず字で添える（ロゴだけを出さない）
+    // ロゴは読み上げに渡さない。名前は必ず字で添える（ロゴだけを出さない）。data-logo は動きの名前
     expect(html).toMatch(
-      /<ul class="tech"><li><svg class="tech__logo" viewBox="[^"]+" aria-hidden="true" focusable="false"><path d="[^"]+"><\/path><\/svg><span class="tech__name">C#<\/span><span class="tech__note">3\+ yrs<\/span><\/li>/,
+      /<ul class="tech"><li><svg class="tech__logo" viewBox="[^"]+" data-logo="csharp" aria-hidden="true" focusable="false"><path d="[^"]+"><\/path><\/svg><span class="tech__name">C#<\/span><span class="tech__note">3\+ yrs<\/span><\/li>/,
     )
     const names = [...html.matchAll(/<span class="tech__name">([^<]+)<\/span>/g)].map((m) => m[1])
     expect(names).toEqual(['C#', 'Swift / SwiftUI', 'Docker'])
@@ -1384,13 +1384,14 @@ describe('絞り込み', () => {
     expect(html).not.toContain('この人のアプリ')
   })
 
-  it('公開ページの script は JSON-LD（データ）と補助の1本だけ。内容と移動と絞り込みは SSR で成立する', async () => {
+  it('公開ページの script は JSON-LD（データ）と補助だけ。内容と移動と絞り込みは SSR で成立する', async () => {
     await seedMember()
     await seedItem({ platformKey: 'web' })
 
     for (const path of ['/', '/projects', '/contact']) {
       const html = await okText(path)
-      // 外のファイルを読まない。実行するのは、どのページも同じ全文の1本（src/ui/site-behavior.ts）
+      // 外のファイルを読まない。実行するのは、同じ全文の1本（src/ui/site-behavior.ts。ロゴの
+      // 動きを足す個人ページは test/headers.test.ts が見る）
       expect(html).not.toContain('<script src')
       const scripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)]
       expect(

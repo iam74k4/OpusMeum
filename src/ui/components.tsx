@@ -1574,7 +1574,8 @@ export const Nameplate = ({
 /*
   ロゴのある技術（tech-logos.ts）。ロゴの下に名前、その下に添え。ロゴは飾りで、読み上げは名前と
   添えだけを読む。添えは項目ごとに置く——ロゴの格子は1つずつ拾って見るもので、添えの列を左に
-  立てると、同じ種類の技術が年数で別の格子に割れる
+  立てると、同じ種類の技術が年数で別の格子に割れる。data-logo は動きの名前（tech-behavior.ts。
+  画面に入ると1回、押すともう一度）。動くのは飾りなので、押せることは読み上げに伝えない
 */
 type MarkedSkill = SkillGroup['skills'][number] & { mark: TechMark }
 
@@ -1584,7 +1585,13 @@ export const TechLogo = ({ mark }: { mark: TechMark }) =>
       {mark.letters}
     </span>
   ) : (
-    <svg class="tech__logo" viewBox={mark.box} aria-hidden="true" focusable="false">
+    <svg
+      class="tech__logo"
+      viewBox={mark.box}
+      data-logo={mark.motion}
+      aria-hidden="true"
+      focusable="false"
+    >
       <path fill-rule={mark.evenOdd ? 'evenodd' : undefined} d={mark.path} />
     </svg>
   )
