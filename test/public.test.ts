@@ -2234,9 +2234,16 @@ describe('個人ページは1ページ', () => {
       ].join('\n'),
     })
     const main = mainOf(await okText('/members/okazaki'))
-    expect(main).toContain('<li><span class="period">2024.03 — 現在</span>')
-    expect(main).toContain('<li><span class="period">2020.03 卒業</span>')
-    expect(main).toContain('<li><span class="period">2020.04 — 2024.03</span>')
+    // 名前が先、期間はその右（読み上げの順も見た目と同じ）
+    expect(main).toContain(
+      '<li><span class="title">入社</span><span class="period">2024.03 — 現在</span>',
+    )
+    expect(main).toContain(
+      '<li><span class="title">学科</span><span class="period">2020.03 卒業</span>',
+    )
+    expect(main).toContain(
+      '<li><span class="title">前の職</span><span class="period">2020.04 — 2024.03</span>',
+    )
     expect(main).not.toContain('career__now')
   })
 

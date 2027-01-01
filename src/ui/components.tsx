@@ -1920,7 +1920,7 @@ export const BackLink = ({ href, label }: { href: string; label: string }) => (
 
 /* ------------------------------------------------ 経歴と長い文章 */
 
-// 経歴の行（年月・何を・補足）
+// 経歴の行（何を・年月・補足）。書く順は「年月 | 何を | 補足」で、出すのは名前が先（app.css の .career）
 const Timeline = ({
   rows,
   details = [],
@@ -1932,8 +1932,8 @@ const Timeline = ({
   <ul class="career">
     {rows.map(([period = '', title, org], index) => (
       <li key={`${period}${title}`}>
-        <span class="period">{period}</span>
         <span class="title">{title}</span>
+        <span class="period">{period}</span>
         {org ? <span class="org">{org}</span> : null}
         {details[index]?.length ? (
           <div class="career__details">
@@ -1956,8 +1956,8 @@ const Timeline = ({
 
 /*
   経歴の塊（Experience / Education。src/lib/format.ts の parseCareer）。見出しの無い塊1つ
-  だけなら、前と同じ1本の経歴（Timeline）。塊が分かれていれば、塊ごとに小見出しを付け、
-  並べる幅があれば横に並べる（app.css の .career-groups。持ち主の「企業と Education を2列に」）。
+  だけなら、前と同じ1本の経歴（Timeline）。塊が分かれていれば、塊ごとに小見出しを付け、すぐ上の
+  Skills と同じ組み方で縦に積む（app.css の .career-groups。広い画面では小見出しが左の列）。
 */
 export const CareerGroups = ({ groups }: { groups: CareerGroup[] }) => {
   const [only] = groups
