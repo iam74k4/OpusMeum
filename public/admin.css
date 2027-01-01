@@ -373,6 +373,11 @@ body:has(> .admin-shell) {
   gap: var(--sp-2);
 }
 
+/* 頭の1語を持たない並び（アクセスの期間）。字の頭を左の軸にそろえる（的の余白ぶん外へ出す） */
+.tabs--edge {
+  margin-inline-start: calc(var(--sp-4) * -1);
+}
+
 /* 何の選択かを言う頭の1語（作品の追加の「区分」。下に部品の切り替えが並ぶ） */
 .tabs__label {
   display: inline-flex;
@@ -711,6 +716,176 @@ body:has(> .admin-shell) {
   color: var(--ink);
   font-size: var(--fs-sm);
   font-weight: 600;
+}
+
+/*
+  アクセスの画面（src/ui/AdminVisits.tsx）。2つの数・日ごとの棒・多い順の並び3つ。棒はどれも墨の
+  1色で、大小は長さだけで言う。並びの棒は「画像と容量」の細い棒（.usage__bar）
+*/
+.visits-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4) var(--sp-7);
+}
+
+.visits-sum dt {
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+}
+
+.visits-sum dd {
+  font-family: var(--font-display);
+  font-size: var(--fs-display-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.days {
+  position: relative;
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 目盛りの上端（左）と、いちばん多い日（右）。右は、棒に重ねるとその日の数（.days__now）に替わる */
+.days__top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding-bottom: var(--sp-2);
+  color: var(--ink-weak);
+}
+
+.days__plot {
+  display: flex;
+  gap: var(--sp-1);
+  height: var(--days-h);
+  margin-bottom: var(--sp-6);
+  border-block: 1px solid var(--line);
+  border-bottom-color: var(--ink);
+}
+
+.days[data-period='90'] .days__plot {
+  gap: 1px;
+}
+
+/* 1日ぶん。棒が無い日も、枠の上から下までが重ねる的 */
+.days__slot {
+  flex: 1;
+  min-width: 0;
+}
+
+.days__cell {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+}
+
+.days__bar {
+  width: 100%;
+  max-width: var(--sp-6);
+  background: var(--ink);
+}
+
+.days__tick {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  padding-top: var(--sp-2);
+  color: var(--ink-weak);
+  white-space: nowrap;
+  translate: -50% 0;
+}
+
+/* 日の枠が細いときは、右端の日付を枠の右にそろえる（真ん中だと本文の外へ出る） */
+.days:not([data-period='7']) .days__slot:last-child .days__tick {
+  right: 0;
+  left: auto;
+  translate: none;
+}
+
+/*
+  重ねた日の数。いつも図の右上（.days を基準に置く）——棒の上に浮かべると、端の日が画面の外へ出る。
+  「最多」の字の上に地ごと被せる
+*/
+.days__now {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding-inline-start: var(--sp-6);
+  background: var(--bg);
+  color: var(--ink);
+  visibility: hidden;
+}
+
+.days__slot:hover .days__cell {
+  background: var(--surface-hover);
+}
+
+.days__slot:hover .days__now {
+  visibility: visible;
+}
+
+.days-table > summary {
+  width: fit-content;
+  min-height: var(--tap);
+  color: var(--ink-mid);
+  font-size: var(--fs-sm);
+  line-height: var(--tap);
+  cursor: pointer;
+}
+
+.days-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.days-table th,
+.days-table td {
+  padding-block: var(--sp-3);
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  text-align: end;
+}
+
+.days-table th:first-child {
+  text-align: start;
+}
+
+.days-table thead th {
+  border-top: 0;
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+}
+
+/* 並び3つ。縦に積むか、横に3つ（600 以上）のどちらか。2列にすると1つだけ下に余る */
+.rankings {
+  display: grid;
+  gap: var(--sp-7);
+}
+
+.ranking__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-2) var(--sp-4);
+  padding-block: var(--sp-3);
+  font-size: var(--fs-sm);
+}
+
+.ranking__name {
+  overflow-wrap: anywhere;
+}
+
+.ranking__count {
+  font-variant-numeric: tabular-nums;
+}
+
+.ranking__row > .usage__bar {
+  grid-column: 1 / -1;
 }
 
 /* 控えは作品ごとに畳む。頭は名前と数だけで、右端の ＋ / − が開け閉め（形は CSS が出す） */
@@ -2127,6 +2302,11 @@ body[data-swaps] .swap__input,
 /* ============================================================ 600px 以上 */
 
 @media (min-width: 600px) {
+  .rankings {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--sp-6);
+  }
+
   .confirm__actions .btn {
     flex: 0 0 auto;
   }

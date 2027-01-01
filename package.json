@@ -1,10 +1,10 @@
 {
   "name": "opusmeum",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "wrangler dev --local",
     "deploy": "node scripts/check-ids.mjs && wrangler deploy",
     "check": "tsc --noEmit && wrangler deploy --dry-run",
     "typecheck": "tsc --noEmit",

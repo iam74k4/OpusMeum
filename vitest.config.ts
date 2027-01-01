@@ -178,6 +178,8 @@ export default defineConfig({
     sourcePlugin(),
     cloudflareTest({
       singleWorker: true,
+      // Analytics SQL は手元の実装が無く、つなぐと Cloudflare のログインを求める（wrangler.toml の [analytics]）
+      remoteBindings: false,
       wrangler: { configPath: './wrangler.toml' },
       miniflare: {
         bindings: {

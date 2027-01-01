@@ -52,7 +52,11 @@ async function waitForServer(base, gaveUp, limitMs = 120_000) {
   最後に 160 行のアクセスログが出ると、肝心の1行が読めなくなる。
 */
 function spawnServer(port, persistTo) {
-  const args = ['dev', '--port', String(port)]
+  /*
+    入口は本物の Worker を包んだもの（scripts/fixtures/check-entry.mjs）。--local は、手元の実装が無い
+    Analytics SQL（wrangler.toml の [analytics]）へつなごうとして、ログインを求めて止まるのを避ける
+  */
+  const args = ['dev', 'scripts/fixtures/check-entry.mjs', '--local', '--port', String(port)]
   if (persistTo) args.push('--persist-to', persistTo)
   const server = spawn(WRANGLER, [...WRANGLER_ARGS, ...args], {
     cwd: ROOT,

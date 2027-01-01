@@ -47,6 +47,13 @@ export type Env = {
   CONTACT_TO?: string
   CONTACT_RATE_LIMIT?: RateLimit
   /*
+    公開ページのアクセスの記録（src/lib/visits.ts）。VISITS は書く口、VISITS_SQL は管理画面が数える口
+    （どちらも wrangler.toml）。無い環境では書かず、画面は「読めない」と出す。手元では、書いたものは
+    捨てられ、読む口は無い（--local。scripts/lib/dev-server.mjs）
+  */
+  VISITS?: AnalyticsEngineDataset
+  VISITS_SQL?: AnalyticsSQLBinding
+  /*
     いま動いている Worker の版（wrangler.toml の [version_metadata]）。公開ページの
     写しの鍵に入れて、デプロイした日に前のコードの写しを出さない
     （src/lib/page-cache.ts）。無ければ 'local' として扱う

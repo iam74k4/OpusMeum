@@ -8,6 +8,7 @@
 | データ | D1（SQLite） | メンバーと Projects（個人開発 / 業務） |
 | 画像 | KV | アバター（`avatars/`）と作品の画像（メインの画像・アイコン・ほかの画像。`items/`）だけ。R2 が未有効なので当面こちら。受けるのは中身で確かめた PNG・JPEG・WebP・AVIF・GIF だけ。JPEG・PNG・WebP は付け足しを外す。ほかに写しの版の1行（`site:version`）が同居している |
 | 公開ページの写し | Cache API ＋ KV の版 | 訪問者の画面は D1 に聞かずに返し、D1 が落ちても前の写しを出す（[deploy.md](deploy.md) の「公開ページの写し」） |
+| アクセスの記録 | Workers Analytics Engine（書く）＋ Analytics SQL（数える） | 訪問者の画面を待たせずに書け、期限で自分から消える。API トークンを持たずに読める。残すものは [admin.md](admin.md) の「アクセスを見る」 |
 | 管理画面のログイン | GitHub / Google の OAuth。Claude は持ち主が作った鍵 | パスワードを持たない。本人は提供元の ID で照合する |
 | 言語 | TypeScript | |
 | ルーティング・描画 | Hono（JSX でサーバーサイドレンダリング） | クライアント側のフレームワークを持たない |
@@ -93,7 +94,7 @@ npm run lint      # 警告も落とす（--error-on-warnings）。直すなら n
 npm test          # workerd 上で D1・KV ごと動かす
 npm run check:fit # レイアウト——はみ出し・切り取り・上の帯の貼り付け（ブラウザで実測）
 npm run check:admin # 管理画面の実フォーム——入力・競合・プレビュー・スマホ表示（ブラウザで実測）
-npm run check:site  # 公開ページの補助——ショーケース・画面いっぱいの画像・さがす欄・横の見本・入口の作品・個人ページの図の動き・写す手と相談のメール・JS 無し・CSP（ブラウザで実測）
+npm run check:site  # 公開ページの補助——ショーケース・画面いっぱいの画像・さがす欄・横の見本・入口の作品・個人ページの図の動き・写す手と相談のメール・アクセスの記録・JS 無し・CSP（ブラウザで実測）
 npm run check:restore  # deploy が残す D1 の写しを、空の D1 に戻せるか
 npm run check:media-restore # 削除画像の控えから戻せるか
 ```
@@ -166,6 +167,10 @@ FIT_BASE=http://localhost:8787 npm run check:fit        # 立てっぱなしの 
 いくつものワークツリーで並べて回すときは、ポートを分けること。準備ができる前に
 wrangler が終わったときも同じく止まる（`scripts/lib/dev-server.mjs`）。
 
+立てる Worker の入口は `scripts/fixtures/check-entry.mjs`。中身は本物の `src/index.tsx` で、手元に実装の無い
+アクセスの記録の書く口と読む口だけを差し替える（書いたものは `/__check/visits` で読め、管理画面の「アクセス」には
+見本の数が出る）。`wrangler dev` を `--local` で立てるのも同じ理由で、外すと Analytics SQL がログインを求めて止まる。
+
 `check:restore` は、deploy が本番の D1 から取る写しと同じ形（定義と中身の2本）を、
 使い捨ての D1（seed と check:fit の fixture と、ログインまわり・転送表の行を入れたもの）
 から取り、別の空の D1 にdeploy.md の「戻す」の順で流して、全部の表の全部の行・表と索引の定義・
@@ -199,6 +204,7 @@ src/
     image.ts         受け取る画像の種類（IMAGE_FORMATS。中身の先頭のバイトで決める）
     image-metadata.ts 置く前に外す写真の付け足し（撮った場所など）と、位置を持つ AVIF・動画の判定
     media-retention.ts 消した画像の控え（archive/）を残す期間
+    visits.ts        アクセスの記録（数える条件・残す列）と、期間ごとの集計
   routes/
     public/          公開ページ
       routes.ts      URL の登録だけ（登録順の決まり。catch-all は最後）
@@ -225,6 +231,7 @@ src/
       items.tsx      作品（個人開発・業務）
       platforms.tsx  プラットフォームの選択肢（足す・直す・消す）
       media.tsx      画像と容量（使っている容量・外した画像の控え）
+      visits.tsx     アクセス（期間ごとの訪問・地域・参照元・ページ）
       site-settings.tsx 公開する文言と連絡先
       account.tsx    アカウント
   ui/
@@ -233,6 +240,7 @@ src/
     PreviewLayout.tsx プレビューの案内と公開ページの外枠
     AdminForm.tsx    管理画面のフォームの部品（罫線の行の欄・書き方・部品の切り替え・公開のトグル・さがす欄・確認）
     AdminImages.tsx  画像を扱う行（アイコン・アバターの1行と、作品の画像の並び）
+    AdminVisits.tsx  アクセスの画面の棒グラフと多い順の並び
     admin-behavior.ts 保存前プレビュー・横の完成形・移る前の確認・エラー導線の最小補助・CSPの固定ハッシュ
     site-behavior.ts 公開ページの補助（さがす欄・横の見本・ショーケース・入口の作品・Contact の手）・CSPの固定ハッシュ
     viewer-behavior.ts 画像を画面いっぱいで見る枠（site-behavior.ts の1本に入る）

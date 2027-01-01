@@ -86,6 +86,17 @@ name = "CONTACT_MAIL"
 destination_address = "iam74k4@gmail.com"
 allowed_sender_addresses = ["contact@opusmeum.dev"]
 
+# 公開ページのアクセスの記録（src/lib/visits.ts）。書く先は Workers Analytics Engine で、データセットは
+# 最初に書いたときに自分でできる。残るのは3か月、無料プランは1日 10 万件まで。
+[[analytics_engine_datasets]]
+binding = "VISITS"
+dataset = "opusmeum_visits"
+
+# その記録を管理画面が数える口（Analytics SQL。API トークンは要らない）。手元の実装は無く、いつも本物に
+# つなごうとしてログインを求めるので、wrangler dev は --local、vitest は remoteBindings: false で切る
+[analytics]
+binding = "VISITS_SQL"
+
 # 管理画面に最初に owner として紐づけてよいアカウント（src/env.ts）。どちらも公開してよい値。
 # GitHub は数値のユーザー id（ログイン名ではない）、Google は確認済みのメールアドレス。
 # 効くのは値ごとに最初の紐づけ1度だけ（使った記録は D1 の owner_claims）。以後は

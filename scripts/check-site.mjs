@@ -636,8 +636,47 @@ try {
   assert.deepEqual([...still.errors, ...lively.errors], [])
   await still.page.close()
   await lively.page.close()
+
+  /*
+    アクセスの記録（src/lib/visits.ts）。人の開いた画面かどうかは、本物のブラウザが付けるヘッダで
+    決まるので、ここで確かめる。ヘッドレスの Chromium は自分をロボットと名乗るので、人の名乗りに替える
+  */
+  const recorded = async () =>
+    (await (await fetch(`${server.base}/__check/visits`)).json()).map(({ blobs, doubles }) => [
+      blobs[1],
+      blobs[4],
+      doubles[0],
+    ])
+  const robot = await browser.newPage()
+  await recorded()
+  await robot.goto(server.base)
+  assert.deepEqual(await recorded(), [], 'ロボットを数えた')
+  const agent = (await robot.evaluate(() => navigator.userAgent)).replace('Headless', '')
+  await robot.close()
+  const visitor = await browser.newContext({
+    userAgent: agent,
+    viewport: { width: 1440, height: 900 },
+  })
+  const visit = await visitor.newPage()
+  await visit.goto(server.base, { referer: 'https://www.google.com/search?q=secret' })
+  await visit.locator('main a[href="/projects"]').first().click()
+  await visit.waitForURL('**/projects')
+  // 2回目は写しから返る。写しから返した画面も1回見られている
+  await visit.goto(`${server.base}/projects`)
+  await visit.goto(`${server.base}/projects/none`)
+  await visit.evaluate(() => fetch('/contact').then((response) => response.text()))
+  assert.deepEqual(await recorded(), [
+    ['/', 'google.com', 1],
+    ['/projects', '', 0],
+    ['/projects', '', 1],
+  ])
+  await visitor.addCookies([{ name: 'opusmeum_session', value: 'x', url: server.base }])
+  await visit.goto(server.base)
+  assert.deepEqual(await recorded(), [], 'ログイン中の自分を数えた')
+  await visitor.close()
+
   console.log(
-    '✓ 公開ページの補助: ショーケース（3寸法・サムネイル・キーボード・前後・動画の停止・印刷・JS無し）、画面いっぱいの画像（前後・拡大・払い・閉じたあとの焦点・1枚の作品・JS無し）、さがす欄（打った語とサーバーの ?q= が同じ行・件数・0件・URL と絞り込みの手に残る・JS無しの送信）、横の見本（出し分け・行に重ねる・画像の無い作品・キーボード・動画の出し入れ）、Contact（写す・種類と件名と手がかり・送る・送れないとき・二重に送らない・戻っても残る・キーボード・印刷・JS無し）、入口（1画面・作品と受付状況の出し分け・番号で替える）、個人ページの図（見えたら1回・押してもう一度・終わりの姿・動きを減らす設定・印刷・JS無し）、CSP を確認',
+    '✓ 公開ページの補助: ショーケース（3寸法・サムネイル・キーボード・前後・動画の停止・印刷・JS無し）、画面いっぱいの画像（前後・拡大・払い・閉じたあとの焦点・1枚の作品・JS無し）、さがす欄（打った語とサーバーの ?q= が同じ行・件数・0件・URL と絞り込みの手に残る・JS無しの送信）、横の見本（出し分け・行に重ねる・画像の無い作品・キーボード・動画の出し入れ）、Contact（写す・種類と件名と手がかり・送る・送れないとき・二重に送らない・戻っても残る・キーボード・印刷・JS無し）、入口（1画面・作品と受付状況の出し分け・番号で替える）、個人ページの図（見えたら1回・押してもう一度・終わりの姿・動きを減らす設定・印刷・JS無し）、アクセスの記録（人の開いた画面だけ・来た先・中の移動）、CSP を確認',
   )
 } finally {
   await browser?.close()
