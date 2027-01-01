@@ -3,7 +3,8 @@ import wranglerToml from 'virtual:repo:wrangler.toml'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import app from '../src/index'
 import { createSession, HOST_SESSION_COOKIE } from '../src/lib/auth'
-import { placeName, readPeriod, readVisits } from '../src/lib/visits'
+import { PREFECTURES, placeName, readPeriod, readVisits } from '../src/lib/visits'
+import { WORLD_COLUMNS, WORLD_POINTS, WORLD_ROWS } from '../src/ui/world-dots'
 import { db, ensureOwner, resetDb, seedItem, seedMember } from './helpers'
 
 /*
@@ -181,6 +182,12 @@ describe('アクセスを数える', () => {
       { name: '東京都', count: 2 },
       { name: '大阪府', count: 1 },
     ])
+    // 地図に塗る単位。国は記号で、都道府県は日本の番号だけ
+    expect(report?.countries[0]).toEqual({ name: 'JP', count: 3 })
+    expect(report?.prefectures).toEqual([
+      { name: '13', count: 2 },
+      { name: '27', count: 1 },
+    ])
     for (const { query, params } of asked) {
       // 書く側と読む側が同じ表を指す（wrangler.toml の dataset）
       const dataset = /^dataset = "(.+)"$/m.exec(wranglerToml)?.[1]
@@ -292,6 +299,58 @@ describe('管理画面の「アクセス」', () => {
     })
     const { html } = await page(sql)
     expect(html).toContain('<span class="ranking__name">ほか 2 地域</span>')
+  })
+
+  it('地図。国は点、都道府県はマスで、濃さは多い所から。点の無い小さな国も1点で出す', async () => {
+    const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10)
+    const { sql } = reader({
+      blob1: [{ blob1: today, visits: 1300, views: 1300 }],
+      'blob3, blob4': [
+        { blob3: 'JP', blob4: '13', views: 1200 },
+        { blob3: 'JP', blob4: '01', views: 3 },
+        { blob3: 'JP', blob4: '', views: 2 },
+        { blob3: 'SG', blob4: '', views: 90 },
+        { blob3: 'XX', blob4: '', views: 5 },
+      ],
+    })
+    const { html } = await page(sql)
+    const world = /<svg class="world".*?<\/svg>/s.exec(html)?.[0] ?? ''
+    const titles = [...world.matchAll(/<title>(.*?)<\/title>/g)].map((m) => m[1])
+    // 場所の分からない訪問は塗らない（読み上げと下の一覧には出る）
+    expect(titles.sort()).toEqual(['シンガポール 90', '日本 1,205'])
+    expect(world).toContain('aria-label="国ごとの訪問: 日本 1,205、シンガポール 90、不明 5"')
+    const tiles = [
+      ...html.matchAll(/style="grid-area: (\d+) \/ (\d+)" data-level="(\d)" title="(.*?)"/g),
+    ]
+    expect(tiles.map((m) => m[4]?.split(' ')[0])).toEqual([...PREFECTURES])
+    // 同じマスに2つの県を置かない
+    expect(new Set(tiles.map((m) => `${m[1]}/${m[2]}`)).size).toBe(47)
+    expect(tiles.filter((m) => m[3] !== '0').map((m) => `${m[4]} ${m[3]}`)).toEqual([
+      '北海道 3 1',
+      '東京都 1,200 4',
+    ])
+    expect(html).toContain('aria-label="都道府県ごとの訪問: 東京都 1,200、北海道 3"')
+    expect(html).toContain('<span class="tile__count tile__count--wide">1200</span>')
+    expect(html).toContain('<span class="tile__name">京都</span>')
+    expect(html).toContain('<span class="tile__name">北海道</span>')
+    // 訪問が無ければ、白い地図を出さない
+    expect((await page(reader({}).sql)).html).not.toContain('class="world"')
+  })
+
+  it('世界地図の点は、どの行も幅に収まり、国の記号だけを持つ', () => {
+    const codes = new Set<string>()
+    for (const row of WORLD_ROWS) {
+      const tokens = row.split(' ')
+      expect(tokens.every((token) => /^([A-Z]{2})?[1-9]\d*$/.test(token))).toBe(true)
+      const width = tokens.reduce((sum, token) => sum + Number(token.replace(/^[A-Z]+/, '')), 0)
+      expect(width).toBeLessThanOrEqual(WORLD_COLUMNS)
+      for (const token of tokens) if (/^[A-Z]/.test(token)) codes.add(token.slice(0, 2))
+    }
+    for (const code of ['JP', 'US', 'GB', 'CN', 'BR', 'AU', 'ZA']) expect(codes).toContain(code)
+    for (const [code, [x, y]] of Object.entries(WORLD_POINTS)) {
+      expect(codes.has(code)).toBe(false)
+      expect(x < WORLD_COLUMNS && y < WORLD_ROWS.length).toBe(true)
+    }
   })
 
   it('0件と、読めなかったときを言い分ける。壁の外からは開けない', async () => {

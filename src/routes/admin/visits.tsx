@@ -10,7 +10,7 @@ import {
   type VisitReport,
 } from '../../lib/visits'
 import { AdminLayout, EditHead } from '../../ui/AdminLayout'
-import { VisitChart, VisitRanking, VisitTotals } from '../../ui/AdminVisits'
+import { VisitChart, VisitJapan, VisitRanking, VisitTotals, VisitWorld } from '../../ui/AdminVisits'
 import { itemDocumentHref, itemHref } from '../../ui/components'
 import { db } from './request'
 
@@ -59,6 +59,14 @@ const Report = (props: {
   <>
     <VisitTotals visits={props.report.visits} views={props.report.views} />
     <VisitChart days={props.report.days} period={props.period} />
+    {props.report.visits > 0 ? (
+      <div class="visit-maps">
+        <div class="visit-maps__pair">
+          <VisitWorld countries={props.report.countries} />
+          <VisitJapan prefectures={props.report.prefectures} />
+        </div>
+      </div>
+    ) : null}
     <div class="rankings">
       <VisitRanking
         id="visits-places"

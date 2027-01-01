@@ -1,11 +1,13 @@
 import { CROP_INIT } from './crop-behavior'
 import { FORM_INIT } from './form-behavior'
 import { GALLERY_INIT } from './gallery-behavior'
+import { ORDER_INIT } from './order-behavior'
 import { SHOTS_INIT } from './shots-behavior'
 
 /*
   管理画面の補助。**どれも上に乗せるだけで、動かなくてもフォームは送れて、保存は 303 で終わる。**
-  フォームの部品の切り替え・字数・一覧をさがす欄は form-behavior.ts、画像の行は shots-behavior.ts、
+  フォームの部品の切り替え・字数・一覧をさがす欄は form-behavior.ts、作品の並べ替えは
+  order-behavior.ts、画像の行は shots-behavior.ts、
   顔の切り抜きは crop-behavior.ts（切り抜いた画像でファイル欄を入れ直すので、画像の行より先に動かす）。
   ここが受けるのは、プレビューと、書きかけの扱い。
 
@@ -48,6 +50,7 @@ export const ADMIN_BEHAVIOR = `(() => {
   (${CROP_INIT})(document);
   (${SHOTS_INIT})(document);
   const parts = (${FORM_INIT})(document);
+  (${ORDER_INIT})(document, parts.send);
 
   let look = {};
   const spot = (frame) => {
@@ -388,4 +391,4 @@ export const ADMIN_BEHAVIOR = `(() => {
   refresh();
 })();`
 
-export const ADMIN_CSP = 'sha256-z7j0qiPGnK1mlaUIQoPnKLYaOIU4ZICVPwKO12fxOp8='
+export const ADMIN_CSP = 'sha256-KNiDcBbym+p0FN1WpIA0P66S0WKK3J10/71JbkbOLNg='
