@@ -1,4 +1,14 @@
 /* 公開ページの部品は app.css のまま、管理プレビューの案内だけを加える。 */
+
+/*
+  ページの切り替え（app.css の @view-transition）をしない。プレビューは編集画面の枠の中で何度も読み込み
+  直すので、切り替えると直すたびに前の姿が重なる。その途中で枠の幅を替えると、ブラウザが切り替えを
+  中断してエラーを出した（名前を外すだけでは、切り替えそのものは始まる）
+*/
+@view-transition {
+  navigation: none;
+}
+
 .preview-notice {
   padding: var(--sp-4) var(--gutter);
   border-bottom: 1px solid var(--line-strong);
@@ -44,8 +54,7 @@
   管理画面で書きながら横に出す完成形（AdminLayout の live。Layout の still が body に
   data-still を立てる）。書くたびに読み込み直すので、動きを全部止める——入口の幕開けや
   行の入りが毎回動くと、直した字が読めない。止まった姿は動きの終わりの姿と同じ（app.css の
-  決まり）なので、出来上がりの見た目のまま。ページの切り替え（view transition）も、名前を
-  外して何もつながないようにする
+  決まり）なので、出来上がりの見た目のまま
 */
 body[data-still] *,
 body[data-still] *::before,
@@ -54,12 +63,6 @@ body[data-still] *::after {
   animation: none !important;
   /* biome-ignore lint/complexity/noImportantStyles: 同じ理由（触ったときの色の移り変わりも止める） */
   transition: none !important;
-  /* biome-ignore lint/complexity/noImportantStyles: 一覧の題は style 属性で名前を持つので、それより強く外す */
-  view-transition-name: none !important;
-}
-
-:root:has(> body[data-still]) {
-  view-transition-name: none;
 }
 
 @media print {
