@@ -383,8 +383,6 @@
   */
   --tech-logo: 44px;
   --tech-col: 76px;
-  /* 経歴の塊（Experience / Education）を横に並べるときの1列の幅の下限（.career-groups） */
-  --career-col: 280px;
   /* 足元の行き先のアイコンの大きさ（.socials。字を添えずアイコンだけで並べる。連絡先の表の札の印も同じ） */
   --social-icon: 18px;
   /*
@@ -618,6 +616,17 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+/*
+  字の大きさを端末に足させない。iPhone の Safari は、ページの表示を 85% などに縮めているときや
+  横向きのとき、幅いっぱいの段の小さい字だけを大きくする。個人ページの Career では、期間も所属も
+  小見出しも同じ大きさになり、章の見出しより小見出しのほうが大きく出た。
+  none にしない（読む人の拡大まで止める）
+*/
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 /*
@@ -1638,9 +1647,9 @@ body[data-site] > .frame {
 
 /*
   個人ページの About の小見出しの塊（Work / Personal。components.tsx の AboutParts）。並べる幅が
-  あれば横に並べ（1列が --about-col 以上入るとき）、無ければ縦に積む。経歴の塊
-  （.career-groups）と同じ決め方で、幅の括りを増やさない。段落の1行は列の幅か --measure の
-  狭いほう。塊は上にそろえる（長さが違っても、小見出しが同じ高さに並ぶ）
+  あれば横に並べ（1列が --about-col 以上入るとき）、無ければ縦に積む。列の数は箱の幅で決まり
+  （auto-fit）、幅の括りを増やさない。段落の1行は列の幅か --measure の狭いほう。塊は上に
+  そろえる（長さが違っても、小見出しが同じ高さに並ぶ）
 */
 .story-parts--columns {
   container: about-parts / inline-size;
@@ -3481,7 +3490,9 @@ body[data-site] > .frame {
   text-transform: uppercase;
 }
 
-.skills {
+/* 技術の塊と経歴の塊（Experience / Education）は同じ組み方 */
+.skills,
+.career-groups {
   display: flex;
   flex-direction: column;
   gap: var(--sp-6);
@@ -3489,12 +3500,13 @@ body[data-site] > .frame {
 }
 
 /*
-  塊と塊のあいだは1本の罫線（経歴の行と同じ --line）。線は下の塊の頭に引き、下の塊の
+  塊と塊のあいだは1本の罫線（--line）。線は下の塊の頭に引き、下の塊の
   側を詰める——線がどちらの塊の始まりかが分かる。余白だけで分けていたころは、小さな
   英字の小見出しが項目の字に紛れ、塊の境目が見えなかった。1つ目の上には引かない
   （節の見出しの線と2本並ぶ）
 */
-.skill-group + .skill-group {
+.skill-group + .skill-group,
+.career-group + .career-group {
   padding-top: var(--sp-5);
   border-top: 1px solid var(--line);
 }
@@ -3638,64 +3650,53 @@ body[data-site] > .frame {
   text-align: center;
 }
 
-.career li {
+/*
+  経歴の行。左に名前（会社・学校・資格）、右に期間、その下に役割・学科と中身。期間を名前の上に
+  置いていたころは、薄い数字が先に目に入り、行の数だけ段が増えた。
+  行と行は間だけで分ける。罫線は塊の境目だけに引く（行にも引くと、すぐ上の Skills では種類の
+  区切りだった線が、ここでは学校と学校のあいだを切って見えた）。
+  幅は1行の長さ（--measure）まで。広い画面で期間が名前から離れすぎない
+*/
+.career {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
-  padding-block: var(--sp-4);
+  gap: var(--sp-5);
+  max-width: var(--measure);
 }
 
-/*
-  行の区切りは行と行のあいだだけ。1行目の上に引くと、すぐ上の見出しの線（.head の
-  border-bottom）と 16px 離れて2本の罫線が並んでいた（個人ページの Career・
-  「できごと」のページ）。1行目の上の空きも詰める（見出しの線から離れすぎない）
-*/
-.career li + li {
-  border-top: 1px solid var(--line);
-}
-
-.career li:first-child {
-  padding-top: 0;
-}
-
-/*
-  経歴の塊（components.tsx の CareerGroups。Experience / Education）。並べる幅があれば横に
-  並べ（1列が --career-col 以上入るとき。1280 の本文の列で2列、電話と 900 前後では縦に積む）、
-  無ければ縦に積む。幅の括りを増やさず、列の数は箱の幅で決まる（auto-fit）
-*/
-.career-groups {
+.career li {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--career-col)), 1fr));
-  align-items: start;
-  gap: var(--sp-6) var(--sp-7);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-5);
+}
+
+.career :is(.org, .career__details) {
+  grid-column: 1 / -1;
 }
 
 /*
-  塊が3つ（Experience / Education / Certifications）のとき、2つ目を2段ぶんの高さに置く。3つ目が
-  1つ目のすぐ下に入る（行をそろえると、短い1つ目の下が、長い2つ目の高さまで白く空いた）。余った
-  高さは2段目が受け、1つ目の下の間は広がらない。縦に積む幅では、書いた順のまま変わらない
+  文節を知らないブラウザ（iPhone の Safari）では、空白と句読点でだけ折る（学科の名前が
+  「コンピュータサイエン / ス学科」と語の途中で折れた）。1行に入らない長い語は、そのまま折る
 */
-.career-groups:has(> :nth-child(3)) {
-  grid-template-rows: auto 1fr;
-}
-
-.career-group:nth-child(2):not(:last-child) {
-  grid-row: span 2;
+@supports not (word-break: auto-phrase) {
+  .career :is(.title, .org) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
 }
 
 /*
   経歴の行の中身（案件の相手とプロジェクト。parseCareer の「- 」と「・」の行）。行の下に、
-  左へ1本の罫線を引いた段で並べる。太いのは行の題（会社・学校）だけ——相手を太くしていた
-  ころは、会社名より業界のほうが先に目に入った。プロジェクトは「・」を頭に吊るした小さい字
-  （折り返した行は字の頭にそろう）
+  名前と同じ左の軸で並べる（罫線や字下げで囲わない）。太いのは行の題（会社・学校）だけ——
+  相手を太くしていたころは、会社名より業界のほうが先に目に入った。プロジェクトは「・」を頭に
+  吊るした小さい字（折り返した行は字の頭にそろう）
 */
 .career__details {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
-  margin-top: var(--sp-3);
-  padding-inline-start: var(--sp-4);
-  border-inline-start: 1px solid var(--line);
+  margin-top: var(--sp-4);
 }
 
 .career__client {
@@ -4447,18 +4448,19 @@ button.cta[aria-disabled] {
   }
 
   /*
-    技術の塊: 左に小見出しの列を立て、行をその右に積む（一覧の行の札の列と同じ幅と間）。
+    技術と経歴の塊: 左に小見出しの列を立て、行をその右に積む（一覧の行の札の列と同じ幅と間）。
     塊をまたいで小見出しの列と項目の列の縦の線がそろい、左の小見出しを上から下へ
     拾い読みできる。小見出しの無い塊（書き出しが「:」の行でない）も、行は右の列に置く
   */
-  .skill-group {
+  .skill-group,
+  .career-group {
     display: grid;
     grid-template-columns: var(--entry-meta) minmax(0, 1fr);
     column-gap: var(--sp-7);
     align-items: baseline;
   }
 
-  .skill-group > .side-head {
+  :is(.skill-group, .career-group) > .side-head {
     margin-bottom: 0;
   }
 
@@ -4474,7 +4476,7 @@ button.cta[aria-disabled] {
     line-height: var(--tech-logo);
   }
 
-  .skill-group > :not(.side-head) {
+  :is(.skill-group, .career-group) > :not(.side-head) {
     grid-column: 2;
   }
 

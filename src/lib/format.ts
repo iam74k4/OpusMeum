@@ -28,7 +28,7 @@ export function parseSkills(text: string): SkillGroup[] {
 /*
   経歴を塊に分ける。書き方は4種類の行:
     - 末尾が : の行（「|」を含まない）は塊の見出し（Experience: / Education:）。技術
-      （parseSkills）と同じ書き方。個人ページは塊を横に並べる（CareerGroups）
+      （parseSkills）と同じ書き方。個人ページの組み方も同じ（CareerGroups）
     - 「期間 | 会社・学校 | 役割・学科」の行（parseLines と同じ開き方）
     - 「- 」で始まる行は、すぐ上の行の中の小見出し（案件の相手。名前を控えるなら「大手ネット
       証券」のように書く）

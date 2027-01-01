@@ -792,11 +792,29 @@ describe('部品の作法', () => {
     expect(foot).toContain('justify-content: space-between')
   })
 
-  it('経歴の塊は、並べる幅があるときだけ横に並べる。幅の括りを増やさない', () => {
-    expect(bodyOf(sheet, '.career-groups {')).toContain(
-      'grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--career-col)), 1fr))',
-    )
-    expect(bodyOf(sheet, ':root {')).toContain('--career-col: 280px')
+  it('経歴の塊は、技術の塊と同じ組み方（縦に積み、600 以上は小見出しを左の列に）', () => {
+    /*
+      塊を横に並べ、行のあいだに罫線を引いていたころは、すぐ上の Skills で種類の区切りだった
+      線が、ここでは学校と学校のあいだを切って見えた
+    */
+    expect(sheet).toContain('.skills,\n.career-groups {')
+    expect(sheet).toContain('.skill-group + .skill-group,\n.career-group + .career-group {')
+    const wide = blockAt(sheet, '@media (min-width: 600px)')
+    expect(wide).toMatch(/\.skill-group,\s*\.career-group \{\s*display: grid/)
+    expect(wide).toContain(':is(.skill-group, .career-group) > .side-head {')
+  })
+
+  it('経歴の行は左に名前、右に期間。幅は1行の長さまで', () => {
+    expect(bodyOf(sheet, '.career li {')).toContain('grid-template-columns: minmax(0, 1fr) auto')
+    expect(bodyOf(sheet, '.career {')).toContain('max-width: var(--measure)')
+    expect(bodyOf(sheet, '.career :is(.org, .career__details) {')).toContain('grid-column: 1 / -1')
+  })
+
+  it('端末に字の大きさを足させない（iPhone の Safari は縮めた表示で小さい字だけを大きくする）', () => {
+    // Career の期間・所属・小見出しが同じ大きさになり、章の見出しを追い越した。none は拡大まで止める
+    const root = bodyOf(sheet, '\nhtml {')
+    expect(root).toContain('-webkit-text-size-adjust: 100%')
+    expect(root).toContain('\n  text-size-adjust: 100%')
   })
 
   it('Contact の連絡先の表は、行の面ごと押せて、矢印は行き先で決まる', () => {
@@ -1032,16 +1050,18 @@ describe('部品の作法', () => {
       余白だけで分けていたころは、小さな英字の小見出しが項目の字に紛れ、塊の境目が
       見えなかった。線は2つ目からの塊の頭にだけ（節の見出しの線と2本並べない）
     */
-    expect(bodyOf(sheet, '.skill-group + .skill-group {')).toContain(
+    expect(bodyOf(sheet, '.skill-group + .skill-group,')).toContain(
       'border-top: 1px solid var(--line)',
     )
     expect(sheet).not.toMatch(/^\.skill-group\s*\{/m)
     // 列の幅は一覧の行の札の列と同じ。行は小見出しの無い塊でも右の列
     const wide = blockAt(sheet, '@media (min-width: 600px)')
-    expect(bodyOf(wide, '.skill-group {')).toContain(
+    expect(bodyOf(wide, '.skill-group,')).toContain(
       'grid-template-columns: var(--entry-meta) minmax(0, 1fr)',
     )
-    expect(bodyOf(wide, '.skill-group > :not(.side-head) {')).toContain('grid-column: 2')
+    expect(bodyOf(wide, ':is(.skill-group, .career-group) > :not(.side-head) {')).toContain(
+      'grid-column: 2',
+    )
     // 600 未満は添えを項目の上に積む（添えの無い塊と項目の左端をそろえる）。600 以上は横に並べる
     expect(bodyOf(sheet, '.skill-row {')).toContain('flex-direction: column')
     const row = bodyOf(wide, '.skill-row {')
@@ -1066,19 +1086,10 @@ describe('部品の作法', () => {
     )
   })
 
-  it('経歴の塊が3つなら、3つ目は1つ目のすぐ下（2つ目の長さぶん白く空けない）', () => {
-    expect(bodyOf(sheet, '.career-groups:has(> :nth-child(3)) {')).toContain(
-      'grid-template-rows: auto 1fr',
-    )
-    expect(bodyOf(sheet, '.career-group:nth-child(2):not(:last-child) {')).toContain(
-      'grid-row: span 2',
-    )
-  })
-
   it('Story の塊は、技術の塊と同じ間隔で縦に積む（小見出しは同じ .side-head）', () => {
     const parts = bodyOf(sheet, '.story-parts {')
     expect(parts).toContain('flex-direction: column')
-    expect(parts).toContain(`gap: ${bodyOf(sheet, '.skills {').match(/gap: ([^;]+)/)?.[1]}`)
+    expect(parts).toContain(`gap: ${bodyOf(sheet, '.skills,').match(/gap: ([^;]+)/)?.[1]}`)
   })
 
   it('幅で畳むのは、同じ中身が左の柱に立っているものだけ。どの幅でも、どこかには出ている', () => {
@@ -1134,10 +1145,12 @@ describe('部品の作法', () => {
     expect(word).toContain('height: var(--brand-h)')
   })
 
-  it('経歴とできごとの罫線は行のあいだだけ。見出しの線と2本並べない', () => {
-    // 1行目の上にも引いていたころ、見出しの線のすぐ下にもう1本の罫線が並んでいた
-    expect(bodyOf(sheet, '.career li {')).not.toContain('border-top')
-    expect(bodyOf(sheet, '.career li + li {')).toContain('border-top: 1px solid var(--line)')
+  it('経歴の罫線は塊の境目だけ。行と中身には引かない', () => {
+    // 行のあいだと中身の左にも引いていたころ、線が4通りの意味を持った
+    for (const selector of ['.career {', '.career li {', '.career__details {']) {
+      expect(bodyOf(sheet, selector), selector).not.toContain('border')
+    }
+    expect(sheet).not.toMatch(/\.career li \+ li/)
   })
 
   it('行き先は押し手の四角。折り返した行のあいだも横と同じだけ空け、的は --tap 以上', () => {
