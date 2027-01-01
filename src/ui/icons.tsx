@@ -83,6 +83,13 @@ export const SearchIcon = () => (
   </svg>
 )
 
+// つかむ所（作品の一覧の並べ替え）。横の3本線
+export const GripIcon = () => (
+  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" {...stroke}>
+    <path d="M2.5 4.5H13.5M2.5 8H13.5M2.5 11.5H13.5" />
+  </svg>
+)
+
 // ごみ箱。蓋の線・取っ手・まっすぐな箱と、中の2本
 export const TrashIcon = () => (
   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" {...stroke}>

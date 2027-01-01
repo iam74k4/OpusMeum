@@ -110,6 +110,22 @@ try {
           `${width}: ${path} 最初の入力が遠い`,
         )
       }
+      if (path.startsWith('/admin/visits')) {
+        // 都道府県のマス。県名は 12px で入る幅のときだけで、数はどの幅でも枠に収まる
+        const tokyo = page.locator('.tile[title^="東京都"]')
+        assert.equal(await tokyo.locator('.tile__name').isVisible(), width >= 768, `${width}: 県名`)
+        assert.ok(await tokyo.locator('.tile__count').isVisible(), `${width}: 県の数`)
+        assert.deepEqual(
+          await page
+            .locator('.tile')
+            .evaluateAll((tiles) =>
+              tiles.filter((tile) => tile.scrollWidth > tile.clientWidth + 1).map((t) => t.title),
+            ),
+          [],
+          `${width}: マスから字がはみ出す`,
+        )
+        assert.ok((await page.locator('.world').boundingBox()).height > 100, `${width}: 世界の地図`)
+      }
       if (path === '/admin/items') {
         assert.ok(
           await page
@@ -563,6 +579,67 @@ try {
     await page.reload({ waitUntil: 'networkidle' })
     assert.equal(await publish.getAttribute('aria-checked'), 'true')
     assert.equal(await page.locator('.crumbs').textContent(), counted)
+    /*
+      並べ替え。指は名前の上でも長押しで持ち上がり、置いても編集画面へは移らない。長押しの前に動いた
+      指はふつうのスクロール。マウスはつかんで動かし、キーボードはつかむ所で ↑↓。どれも画面を移らずに
+      保存され、読み直しても残る
+    */
+    const names = () => page.locator('.row__title').allTextContents()
+    const middle = async (index) => {
+      const box = await page.locator('.row__title').nth(index).boundingBox()
+      return [box.x + 20, box.y + box.height / 2]
+    }
+    const told = (at) => page.getByText(`${at} 番目に移して保存しました`, { exact: true }).waitFor()
+    const [top, next, ...rest] = await names()
+    const [x, y] = await middle(0)
+    const [, to] = await middle(1)
+    if (width < 900) {
+      const cdp = await context.newCDPSession(page)
+      const touch = (type, at) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x, y: at }] : [] })
+      await touch('touchStart', y)
+      for (let step = 1; step <= 5; step++) await touch('touchMove', y - step * 20)
+      await page.waitForTimeout(450)
+      assert.equal(await page.locator('[data-held]').count(), 0, `${width}: 送る指で持ち上がる`)
+      await touch('touchEnd')
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+      await page.waitForFunction(() => scrollY === 0)
+      assert.deepEqual(await names(), [top, next, ...rest])
+      await touch('touchStart', y)
+      await page.locator('[data-held]').waitFor()
+      for (let step = 1; step <= 5; step++) await touch('touchMove', y + ((to - y + 8) * step) / 5)
+      assert.equal(await page.evaluate(() => scrollY), 0, `${width}: 並べ替えの指で画面が動く`)
+      await touch('touchEnd')
+    } else {
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x, to + 8, { steps: 5 })
+      // Esc でやめると、元の並びのまま
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      assert.deepEqual(await names(), [top, next, ...rest])
+      // 元の所へ滑って戻り終わるのを待つ（途中の行は、まだその高さに居ない）
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('.row')].every((row) => !row.getAnimations().length),
+      )
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x, to + 8, { steps: 5 })
+      await page.mouse.up()
+    }
+    await told(2)
+    assert.equal(page.url(), address, `${width}: 並べ替えで画面を移る`)
+    assert.deepEqual(await names(), [next, top, ...rest])
+    await page.reload({ waitUntil: 'networkidle' })
+    assert.deepEqual(await names(), [next, top, ...rest], `${width}: 順が保存されていない`)
+    const grip = page.getByRole('button', { name: `${top} を並べ替える` })
+    assert.equal(await grip.count(), width < 900 ? 0 : 1, `${width}: つかむ所の出方`)
+    if (width >= 900) {
+      await grip.press('ArrowUp')
+      await told(1)
+      assert.ok(await grip.evaluate((node) => node === document.activeElement))
+      assert.deepEqual(await names(), [top, next, ...rest])
+    }
     // 公開の関門で止まったら、理由の出る編集画面へ移る
     await page.getByRole('switch', { name: '説明の無い作品 の公開' }).click()
     await page.waitForURL('**/edit?publish=blocked')
@@ -682,6 +759,12 @@ try {
   assert.equal(await nativePage.locator('[name=sortOrder]').inputValue(), '15')
   await go(nativePage, '/admin/items')
   assert.ok(!(await nativePage.locator('.list-search').isVisible()), 'JS なしでさがす欄が出ている')
+  for (const part of ['[data-reorder-note]', '.row__grip'])
+    assert.equal(
+      await nativePage.locator(part).filter({ visible: true }).count(),
+      0,
+      `JS なしで並べ替えの手が出ている ${part}`,
+    )
   // 公開のスイッチは、補助が無ければふつうの送信。押した行へ戻り、状態が変わっている
   const nativeSwitch = nativePage.locator('.row--project').first().getByRole('switch')
   for (const next of ['false', 'true']) {
@@ -692,7 +775,7 @@ try {
   await native.close()
   assert.deepEqual(errors, [])
   console.log(
-    `✓ 管理画面 ${screens} 画面: 3寸法・入力位置・保存バー・部品の切り替え・字数・さがす欄・公開のスイッチ・画像・キーボード・プレビュー・競合・エラー・JS無しを確認`,
+    `✓ 管理画面 ${screens} 画面: 3寸法・入力位置・保存バー・部品の切り替え・字数・さがす欄・公開のスイッチ・並べ替え・地図・画像・キーボード・プレビュー・競合・エラー・JS無しを確認`,
   )
 } finally {
   await browser?.close()

@@ -131,19 +131,24 @@ export const readPeriod = (value: string | undefined): VisitPeriod =>
   VISIT_PERIODS.find((days) => String(days) === value) ?? 30
 
 // 都道府県。番号（JIS X 0401 = ISO 3166-2:JP）の順
-const PREFECTURES =
+export const PREFECTURES =
   '北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(
     ' ',
   )
 
 const countryNames = new Intl.DisplayNames('ja', { type: 'region', fallback: 'none' })
 
-// 地域の呼び名。T1 は Tor（出口の場所は、来た人の場所ではない）
-export function placeName(country: string, region: string): string {
-  if (country === 'JP') return PREFECTURES[Number(region) - 1] ?? '日本（都道府県は不明）'
+// 国の呼び名。T1 は Tor（出口の場所は、来た人の場所ではない）
+export function countryName(country: string): string {
   if (country === 'T1' || country === 'XX' || !/^[A-Z]{2}$/.test(country)) return '不明'
   return countryNames.of(country) ?? country
 }
+
+// 地域の呼び名。日本は都道府県、ほかは国
+export const placeName = (country: string, region: string): string =>
+  country === 'JP'
+    ? (PREFECTURES[Number(region) - 1] ?? '日本（都道府県は不明）')
+    : countryName(country)
 
 export type VisitTally = { name: string; count: number }
 export type VisitDay = { day: string; visits: number; views: number }
@@ -154,6 +159,9 @@ export type VisitReport = {
   views: number
   // 訪問を地域ごと・どこから来たかごとに。多い順。source の name が空なら直接
   places: VisitTally[]
+  // 同じ訪問を、地図に塗る単位で。name は国の記号（JP）と、都道府県の番号（13）
+  countries: VisitTally[]
+  prefectures: VisitTally[]
   sources: VisitTally[]
   // 表示をページごとに。name は path
   pages: VisitTally[]
@@ -215,6 +223,11 @@ export async function readVisits(
       views: filled.reduce((sum, { views }) => sum + views, 0),
       places: tally(places, (row) =>
         placeName(String(row[COLUMN.country]), String(row[COLUMN.region])),
+      ),
+      countries: tally(places, (row) => String(row[COLUMN.country])),
+      prefectures: tally(
+        places.filter((row) => row[COLUMN.country] === 'JP'),
+        (row) => String(row[COLUMN.region]),
       ),
       sources: tally(sources, (row) => String(row[COLUMN.source])),
       pages: tally(pages, (row) => String(row[COLUMN.path])),

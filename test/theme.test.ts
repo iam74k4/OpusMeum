@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import adminCss from '../public/admin.css'
 import css from '../public/app.css'
+import previewCss from '../public/preview.css'
 import * as schema from '../src/db/schema'
 import { ADMIN_BEHAVIOR } from '../src/ui/admin-behavior'
 import { GLYPHS } from '../src/ui/letters'
@@ -118,6 +119,15 @@ describe('スタイルシートの分け方', () => {
         .filter((selector) => !selector.startsWith('@') && !/^(from|to|\d+%)$/.test(selector))
         .flatMap((selector) => [...selector.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1])),
     )
+
+  it('管理画面とプレビューは、ページの切り替えの動きをしない', () => {
+    // プレビューの枠は直すたびに読み込み直す。切り替えの途中で枠の幅が変わると、ブラウザが中断して
+    // エラーを出した（check:admin が時々落ちた）
+    for (const source of [adminSheet, bare(previewCss)]) {
+      expect(source).toMatch(/@view-transition \{\s*navigation: none;\s*\}/)
+    }
+    expect(sheet).toMatch(/@view-transition \{\s*navigation: auto;\s*\}/)
+  })
 
   it('管理画面の部品の規則は admin.css にだけあり、app.css には無い', () => {
     const admin = classesOf(adminSheet)
