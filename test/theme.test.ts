@@ -1785,6 +1785,8 @@ describe('文字の段', () => {
     const bio = bodyOf(sheet, '.bio :is(p, ul) {')
     expect(bio).toContain('font-size: var(--fs-md)')
     expect(bio).toContain('max-width: var(--measure)')
+    // 字のまま載せた長い URL は途中で折り返す（電話でページが横に動いた。はみ出しは check:fit が測る）
+    expect(bio).toContain('overflow-wrap: anywhere')
     expect(bodyOf(sheet, ':root {')).toMatch(/--measure:\s*\d+em/)
   })
 

@@ -2918,12 +2918,17 @@ body[data-site] > .frame {
   字は --fs-md（15px）、1行は約40字（:root の --measure）で止める。13px で
   画面の幅いっぱいに流していたころは、1440 の About が1行約65字あり、小さい字の
   長い行を読み進めることになっていた。
+
+  切れ目の無い長い字（文書のページに字のまま載せた URL）は途中で折り返す。折り返さないと、
+  その1行の幅に列ごと広がって、電話でページが横に動く。break-word では列の最小の幅が
+  縮まないので anywhere
 */
 .bio :is(p, ul) {
   max-width: var(--measure);
   color: var(--ink-mid);
   font-size: var(--fs-md);
   line-height: 1.9;
+  overflow-wrap: anywhere;
 }
 
 /*
