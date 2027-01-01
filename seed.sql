@@ -162,7 +162,8 @@ UPDATE items SET status = 'available' WHERE id = 5;
 -- 作品の文書のページ（/apps/item/sample-mixer/privacy・…/support）。中身は形を測るための見本で、
 -- 本番のアプリの規約ではない（本番は管理画面の「プライバシーポリシーとサポートを書く」で書く）。
 -- 「## 日本語」「## English」で分けた文書の言語の切り替え、### の見出し、太字・箇条書き・
--- リンクを1つずつ持たせてある
+-- リンクを1つずつ持たせてある。日本語の側のリンクは URL をそのまま字にする——切れ目の無い長い字が、
+-- 電話の幅からはみ出さないことを check:fit が見る（ハイフンでは折り返せるので、URL に入れない）
 UPDATE items SET
   privacy = '最終更新日 / Last updated: 2026-11-12
 
@@ -182,7 +183,7 @@ UPDATE items SET
 
 ご質問はサポートのページからお寄せください。
 
-[サポート](/apps/item/sample-mixer/support)
+[https://example.com/samplemixer/support/questions/contact](https://example.com/samplemixer/support/questions/contact)
 
 ## English
 
